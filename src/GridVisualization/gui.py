@@ -14,6 +14,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolb
 from matplotlib.figure import Figure
 
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import Grid
 from GridGenerator.pandapower_export import export_grid_pandapower
 from GridGenerator.power_flow import PowerFlowResult, PowerFlowSettings, solve_power_flow
@@ -43,24 +44,45 @@ class GenerationSettings:
 
 def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> GenerationSettings:
     """Validate user input before starting any background work."""
-    if profile_name not in PROFILE_CATALOG:
-        raise ValueError("Выберите профиль из списка.")
+    errors = []
+    profile = get_profile(profile_name) if profile_name in PROFILE_CATALOG else None
+    if profile is None:
+        errors.append("Выберите профиль из списка.")
     try:
         bus_count = int(buses)
     except ValueError:
-        raise ValueError("Число узлов должно быть целым числом.") from None
-    minimum = 2 * len(get_profile(profile_name).voltage_levels)
-    if not minimum <= bus_count <= MAX_BUSES:
-        raise ValueError(
-            f"Для профиля {profile_name} задайте от {minimum} до {MAX_BUSES} узлов.\n"
-            "На каждый уровень напряжения требуется минимум два узла."
-        )
+        bus_count = None
+        errors.append("Число узлов должно быть целым числом.")
+    if bus_count is not None and bus_count > MAX_BUSES:
+        errors.append(f"Можно задать не более {MAX_BUSES} узлов.")
+    seed_error = "Seed должен быть целым числом или пустым полем."
     try:
         parsed_seed = int(seed) if seed.strip() else secrets.randbits(32)
     except ValueError:
-        raise ValueError("Seed должен быть целым числом или пустым полем.") from None
+        parsed_seed = None
+        errors.append(seed_error)
     if layout not in LAYOUTS:
-        raise ValueError("Выберите расположение узлов из списка.")
+        errors.append("Выберите расположение узлов из списка.")
+
+    if profile is not None:
+        count_options = {"bus_count": bus_count} if bus_count is not None else {}
+        try:
+            profile.validate(seed=parsed_seed, **count_options)
+        except ProfileValidationError as error:
+            profile_fields = []
+            for field, _ in error.errors:
+                if field == "bus_count":
+                    errors.append(f"Для профиля {profile_name} задайте от {profile.min_bus_count} до {MAX_BUSES} узлов.")
+                elif field == "seed":
+                    errors.append(seed_error)
+                else:
+                    profile_fields.append(field)
+            if profile_fields:
+                errors.append(f"Проверьте параметры профиля {profile_name} ({', '.join(profile_fields)}).")
+
+    if errors:
+        raise ValueError("\n".join(errors))
+    assert bus_count is not None and parsed_seed is not None
     return GenerationSettings(profile_name, bus_count, parsed_seed, LAYOUTS[layout])
 
 
@@ -318,7 +340,7 @@ class GridGeneratorApp:
         profile = get_profile(self.profile_var.get())
         topologies = {"mesh": "ячеистая", "ring": "кольцевая", "radial": "радиальная"}
         lines = [f"{level.voltage_kv:g} кВ — {topologies['radial' if profile.radial_overall else level.topology]}" for level in profile.voltage_levels]
-        lines.append(f"Минимум узлов: {2 * len(profile.voltage_levels)}")
+        lines.append(f"Минимум узлов: {profile.min_bus_count}")
         self.profile_info_var.set("\n".join(lines))
 
     def _set_busy(self, busy):

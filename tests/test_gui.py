@@ -7,6 +7,8 @@ import openpyxl
 import pandapower as pp
 import pytest
 
+from GridGenerator import get_profile
+from GridGenerator.grid_profile import GridProfile
 from GridGenerator.rg2_export import export_grid_to_rg2
 from GridVisualization.gui import GridGeneratorApp, parse_settings
 
@@ -29,6 +31,27 @@ def test_minimum_bus_count_depends_on_profile_and_blank_seed_is_reusable():
     assert parse_settings("simple_110", "2", str(settings.seed), "По окружностям") == settings
     with pytest.raises(ValueError, match="от 6"):
         parse_settings("M4", "4", "42", "Пружинная")
+
+
+def test_form_validates_parsed_generation_arguments_once(monkeypatch):
+    calls = []
+    validate = GridProfile.validate
+
+    def track_validation(profile, *, bus_count, seed):
+        calls.append((bus_count, seed))
+        validate(profile, bus_count=bus_count, seed=seed)
+
+    monkeypatch.setattr(GridProfile, "validate", track_validation)
+    settings = parse_settings("simple_110", "1000", "42", "Пружинная")
+    assert calls == [(settings.bus_count, settings.seed)] == [(1000, 42)]
+
+
+def test_form_reports_invalid_profile_fields_in_russian(monkeypatch):
+    profile = get_profile("simple_110")
+    profile.voltage_levels[0].line_r0 = (-1, 0.5)
+    monkeypatch.setattr("GridVisualization.gui.get_profile", lambda name: profile)
+    with pytest.raises(ValueError, match=r"Проверьте параметры профиля simple_110 .*line_r0"):
+        parse_settings("simple_110", "2", "42", "Пружинная")
 
 
 @pytest.fixture(scope="session")
@@ -148,10 +171,17 @@ def test_failed_generation_preserves_previous_result_and_recovers(app, monkeypat
     assert app.grid_model is not previous_grid
 
 
-def test_invalid_input_does_not_start_generation(app):
+def test_invalid_input_does_not_start_generation(app, monkeypatch):
+    monkeypatch.setattr("GridVisualization.gui.Thread", lambda **kwargs: pytest.fail("Started a worker"))
     app.buses_var.set("0")
+    app.seed_var.set("abc")
+    app.layout_var.set("unknown")
     app.generate()
-    assert app.errors
+    assert len(app.errors) == 1
+    _, message = app.errors[0]
+    assert "от 4" in message
+    assert "Seed должен быть целым числом" in message
+    assert "Выберите расположение узлов" in message
     assert app.grid_model is None
     assert not app.busy
 
