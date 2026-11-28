@@ -15,6 +15,7 @@ from typing import Callable
 
 from GridGenerator.grid_profile import (
     GridProfile,
+    Topology,
     TransformerConfig,
     VoltageLevelConfig,
 )
@@ -37,7 +38,7 @@ def profile_m1_110kv_urban_ring() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=220,
                 bus_fraction=0.15,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.3,
                 parallel_line_fraction=0.2,
                 line_r0=(0.059, 0.118),
@@ -55,7 +56,7 @@ def profile_m1_110kv_urban_ring() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=110,
                 bus_fraction=0.85,
-                topology="ring",
+                topology=Topology.RING,
                 ring_density=0.2,
                 parallel_line_fraction=0.15,
                 line_r0=(0.118, 0.422),
@@ -97,7 +98,7 @@ def profile_m2_220_110_regional() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=220,
                 bus_fraction=0.25,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.35,
                 parallel_line_fraction=0.25,
                 line_r0=(0.059, 0.118),
@@ -115,7 +116,7 @@ def profile_m2_220_110_regional() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=110,
                 bus_fraction=0.75,
-                topology="radial",
+                topology=Topology.MESH,
                 ring_density=0.1,
                 parallel_line_fraction=0.15,
                 line_r0=(0.118, 0.422),
@@ -157,7 +158,7 @@ def profile_m3_500_220_backbone() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=500,
                 bus_fraction=0.2,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.25,
                 parallel_line_fraction=0.3,
                 line_r0=(0.0197, 0.033),
@@ -175,7 +176,7 @@ def profile_m3_500_220_backbone() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=220,
                 bus_fraction=0.8,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.2,
                 parallel_line_fraction=0.2,
                 line_r0=(0.059, 0.118),
@@ -219,7 +220,7 @@ def profile_m4_750_intersystem() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=750,
                 bus_fraction=0.1,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.15,
                 parallel_line_fraction=0.25,
                 line_r0=(0.014, 0.024),
@@ -237,7 +238,7 @@ def profile_m4_750_intersystem() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=500,
                 bus_fraction=0.4,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.25,
                 parallel_line_fraction=0.25,
                 line_r0=(0.0197, 0.033),
@@ -255,7 +256,7 @@ def profile_m4_750_intersystem() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=330,
                 bus_fraction=0.5,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.2,
                 parallel_line_fraction=0.2,
                 line_r0=(0.0295, 0.059),
@@ -308,7 +309,7 @@ def profile_m5_220_long_radial() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=220,
                 bus_fraction=0.3,
-                topology="radial",
+                topology=Topology.RADIAL,
                 ring_density=0.0,
                 parallel_line_fraction=0.15,
                 line_r0=(0.059, 0.118),
@@ -326,7 +327,7 @@ def profile_m5_220_long_radial() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=110,
                 bus_fraction=0.7,
-                topology="radial",
+                topology=Topology.MESH,
                 ring_density=0.05,
                 parallel_line_fraction=0.1,
                 line_r0=(0.118, 0.422),
@@ -375,8 +376,8 @@ def profile_a_urban_10kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=10,
                 bus_fraction=0.35,
-                topology="ring",
-                ring_density=0.15,
+                topology=Topology.RADIAL,
+                ring_density=0.0,
                 # СПЭ-кабель 10 кВ, Al, 70-300 мм²
                 line_r0=(0.100, 0.443),
                 line_x0=(0.096, 0.119),
@@ -391,7 +392,7 @@ def profile_a_urban_10kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=0.4,
                 bus_fraction=0.65,
-                topology="radial",
+                topology=Topology.RADIAL,
                 ring_density=0.0,
                 # Кабель 0.4 кВ, Al
                 line_r0=(0.129, 3.100),
@@ -436,8 +437,8 @@ def profile_b_rural_10kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=10,
                 bus_fraction=0.35,
-                topology="radial",
-                ring_density=0.05,
+                topology=Topology.RADIAL,
+                ring_density=0.0,
                 # ВЛ 10 кВ, АС 25-150 мм²
                 line_r0=(0.194, 1.150),
                 line_x0=(0.349, 0.402),
@@ -452,7 +453,7 @@ def profile_b_rural_10kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=0.4,
                 bus_fraction=0.65,
-                topology="radial",
+                topology=Topology.RADIAL,
                 ring_density=0.0,
                 # СИП 0.4 кВ
                 line_r0=(0.129, 1.940),
@@ -497,8 +498,8 @@ def profile_c_mixed_10kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=10,
                 bus_fraction=0.35,
-                topology="ring",
-                ring_density=0.1,
+                topology=Topology.RADIAL,
+                ring_density=0.0,
                 # Смесь кабеля и ВЛ 10 кВ
                 line_r0=(0.100, 0.620),
                 line_x0=(0.083, 0.402),
@@ -513,7 +514,7 @@ def profile_c_mixed_10kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=0.4,
                 bus_fraction=0.65,
-                topology="radial",
+                topology=Topology.RADIAL,
                 ring_density=0.0,
                 # Смесь кабеля и СИП 0.4 кВ
                 line_r0=(0.129, 1.940),
@@ -564,7 +565,7 @@ def profile_simple_110kv() -> GridProfile:
             VoltageLevelConfig(
                 voltage_kv=110,
                 bus_fraction=1.0,
-                topology="mesh",
+                topology=Topology.MESH,
                 ring_density=0.2,
                 parallel_line_fraction=0.1,
                 line_r0=(0.118, 0.301),

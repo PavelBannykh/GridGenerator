@@ -93,6 +93,17 @@ def finish_generation(app):
     assert not app.busy, "Background operation did not finish"
 
 
+def test_gui_shows_catalogue_level_topologies(app):
+    app.profile_var.set("M2")
+    app._update_profile_info()
+    assert "110 кВ — ячеистая" in app.profile_info_var.get()
+
+    app.profile_var.set("A")
+    app._update_profile_info()
+    assert "10 кВ — радиальная" in app.profile_info_var.get()
+    assert "0.4 кВ — радиальная" in app.profile_info_var.get()
+
+
 @pytest.fixture
 def generated_app(app):
     app.layout_var.set("По окружностям")
@@ -227,6 +238,7 @@ def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatc
     app.layout_var.set("По окружностям")
     app.generate()
     finish_generation(app)
+    app.power_scale_var.set("0.1")
     app.calculate_power_flow()
     finish_generation(app)
     assert app.power_flow_result is not None

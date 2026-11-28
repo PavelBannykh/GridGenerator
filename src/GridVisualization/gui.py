@@ -13,7 +13,7 @@ from tkinter import filedialog, messagebox, ttk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
 from matplotlib.figure import Figure
 
-from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+from GridGenerator import PROFILE_CATALOG, Topology, generate_grid, get_profile
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import Grid
 from GridGenerator.pandapower_export import export_grid_pandapower
@@ -338,8 +338,8 @@ class GridGeneratorApp:
 
     def _update_profile_info(self, _event=None):
         profile = get_profile(self.profile_var.get())
-        topologies = {"mesh": "ячеистая", "ring": "кольцевая", "radial": "радиальная"}
-        lines = [f"{level.voltage_kv:g} кВ — {topologies['radial' if profile.radial_overall else level.topology]}" for level in profile.voltage_levels]
+        topologies = {Topology.MESH: "ячеистая", Topology.RING: "кольцевая", Topology.RADIAL: "радиальная"}
+        lines = [f"{level.voltage_kv:g} кВ — {topologies[level.topology]}" for level in profile.voltage_levels]
         lines.append(f"Минимум узлов: {profile.min_bus_count}")
         self.profile_info_var.set("\n".join(lines))
 
