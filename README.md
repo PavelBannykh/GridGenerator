@@ -21,7 +21,7 @@
 git clone https://github.com/PavelBannykh/GridGenerator.git
 cd GridGenerator
 python -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[visualization,pandapower,dev]"
+.venv/Scripts/python.exe -m pip install -e ".[gui,dev]"
 ```
 
 На Linux и macOS используйте `.venv/bin/python` вместо `.venv/Scripts/python.exe`.
