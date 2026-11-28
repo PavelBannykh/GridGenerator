@@ -159,6 +159,7 @@ def draw_grid(
     *,
     ax: Optional[Axes] = None,
     layout: str = "kamada_kawai",
+    pos: Optional[dict] = None,
     node_size: int = 700,
     font_size: int = 9,
     title: Optional[str] = None,
@@ -170,6 +171,7 @@ def draw_grid(
         ax: Оси matplotlib; если None — создаются автоматически.
         layout: Алгоритм раскладки ('kamada_kawai', 'spring',
             'spectral', 'planar', 'shell').
+        pos: Готовые позиции узлов; если заданы, расчёт раскладки пропускается.
         node_size: Размер маркера узла.
         font_size: Размер шрифта подписей.
         title: Заголовок графика.
@@ -180,7 +182,8 @@ def draw_grid(
     graph = grid.graph
 
     # --- Раскладка ---
-    pos = _compute_layout(graph, layout=layout)
+    if pos is None:
+        pos = _compute_layout(graph, layout=layout)
 
     # --- Создание осей ---
     if ax is None:

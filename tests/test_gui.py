@@ -1,0 +1,371 @@
+"""GUI input validation and integration with the existing grid generator."""
+
+import time
+
+import pytest
+
+tk = pytest.importorskip("tkinter")
+pytest.importorskip("matplotlib")
+
+from GridGenerator.rg2_export import export_grid_to_rg2
+from GridVisualization.gui import GridGeneratorApp, parse_settings
+
+
+@pytest.mark.parametrize("buses, seed, message", [
+    ("abc", "42", "целым"),
+    ("2.5", "42", "целым"),
+    ("3", "42", "от 4"),
+    ("1001", "42", "1000"),
+    ("24", "abc", "Seed"),
+])
+def test_invalid_generation_input(buses, seed, message):
+    with pytest.raises(ValueError, match=message):
+        parse_settings("M1", buses, seed, "Камада — Каваи")
+
+
+def test_minimum_bus_count_depends_on_profile_and_blank_seed_is_reusable():
+    settings = parse_settings("simple_110", "2", "  ", "По окружностям")
+    assert isinstance(settings.seed, int)
+    assert parse_settings("simple_110", "2", str(settings.seed), "По окружностям") == settings
+    with pytest.raises(ValueError, match="от 6"):
+        parse_settings("M4", "4", "42", "Пружинная")
+
+
+@pytest.fixture
+def app(monkeypatch):
+    try:
+        root = tk.Tk()
+    except tk.TclError as error:
+        pytest.skip(f"Tk display is unavailable: {error}")
+    root.withdraw()
+    application = GridGeneratorApp(root)
+    application.errors = []
+    monkeypatch.setattr("GridVisualization.gui.messagebox.showerror", lambda *args, **kwargs: application.errors.append(args))
+    yield application
+    application.close()
+
+
+def finish_generation(app):
+    deadline = time.monotonic() + 30
+    while app.busy and time.monotonic() < deadline:
+        app.root.update()
+        time.sleep(0.01)
+    assert not app.busy, "Background operation did not finish"
+
+
+def test_generate_regenerate_tables_navigation_and_export(app, monkeypatch, tmp_path):
+    app.layout_var.set("По окружностям")
+    app.generate()
+    assert app.busy
+    finish_generation(app)
+    assert not app.errors
+    assert len(app.grid_model.bus_list) == 24
+    assert len(app.bus_table.get_children()) == 24
+    assert len(app.line_table.get_children()) == len(app.grid_model.line_list)
+    assert len(app.figure.axes[0].texts) == 24
+
+    first_canvas = app.canvas
+    app.profile_var.set("simple_110")
+    app.buses_var.set("6")
+    app.seed_var.set("")
+    app.generate()
+    finish_generation(app)
+    assert not app.errors
+    assert len(app.grid_model.bus_list) == 6
+    assert len(app.bus_table.get_children()) == 6
+    assert len(app.figure.axes[0].texts) == 6
+    assert app.canvas is not first_canvas
+    assert app.toolbar.canvas is app.canvas
+    assert app.toolbar._id_press in app.canvas.callbacks.callbacks["button_press_event"]
+    app.toolbar.pan()
+    assert app.figure.axes[0].get_navigate_mode() == "PAN"
+    app.toolbar.pan()
+    assert str(app.settings.seed) in app.status_var.get()
+
+    output = tmp_path / "схема сети.png"
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+    app.save_figure()
+    assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert output.stat().st_size > 1000
+
+
+def test_failed_generation_preserves_previous_result_and_recovers(app, monkeypatch):
+    app.layout_var.set("По окружностям")
+    app.generate()
+    finish_generation(app)
+    previous_grid, previous_figure = app.grid_model, app.figure
+    with monkeypatch.context() as patch:
+        def fail(*args, **kwargs):
+            raise RuntimeError("Layout failed")
+        patch.setattr("GridVisualization.gui._compute_layout", fail)
+        app.generate()
+        finish_generation(app)
+    assert app.errors[-1][1] == "Layout failed"
+    assert app.grid_model is previous_grid
+    assert app.figure is previous_figure
+    assert str(app.generate_button["state"]) == "normal"
+    assert str(app.save_button["state"]) == "normal"
+    app.generate()
+    finish_generation(app)
+    assert app.grid_model is not previous_grid
+
+
+def test_invalid_input_does_not_start_generation(app):
+    app.buses_var.set("0")
+    app.generate()
+    assert app.errors
+    assert app.grid_model is None
+    assert not app.busy
+
+
+def test_gui_solves_current_grid_and_clears_stale_results(app):
+    pytest.importorskip("pandapower")
+    assert str(app.solve_button["state"]) == "disabled"
+    app.layout_var.set("По окружностям")
+    app.generate()
+    finish_generation(app)
+    grid = app.grid_model
+    original = [vars(bus).copy() for bus in grid.bus_list]
+    app.power_scale_var.set("0,1")
+    app.calculate_power_flow()
+    assert app.busy
+    assert str(app.generate_button["state"]) == "disabled"
+    finish_generation(app)
+    assert not app.errors
+    assert app.power_flow_result.net.converged
+    assert len(app.bus_result_table.get_children()) == len(grid.bus_list)
+    assert len(app.branch_result_table.get_children()) == len(grid.line_list)
+    assert app.source_result_table.get_children()
+    assert "сошёлся" in app.power_flow_summary_var.get()
+    assert "0.1" in app.power_flow_summary_var.get()
+    assert original == [vars(bus) for bus in grid.bus_list]
+
+    app.power_scale_var.set("0.2")
+    assert app.power_flow_result is None
+    assert not app.bus_result_table.get_children()
+    app.power_scale_var.set("0.1")
+    app.calculate_power_flow()
+    finish_generation(app)
+    assert app.power_flow_result is not None
+    app.generate()
+    finish_generation(app)
+    assert app.grid_model is not grid
+    assert app.power_flow_result is None
+    assert not app.branch_result_table.get_children()
+
+
+def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatch):
+    pytest.importorskip("pandapower")
+    from GridGenerator.power_flow import PowerFlowError
+    app.profile_var.set("simple_110")
+    app.layout_var.set("По окружностям")
+    app.generate()
+    finish_generation(app)
+    app.calculate_power_flow()
+    finish_generation(app)
+    assert app.power_flow_result is not None
+    grid = app.grid_model
+    with monkeypatch.context() as patch:
+        def fail(*args, **kwargs):
+            raise PowerFlowError("Расчёт не сошёлся")
+        patch.setattr("GridVisualization.gui.solve_power_flow", fail)
+        app.calculate_power_flow()
+        finish_generation(app)
+    assert app.errors[-1][1] == "Расчёт не сошёлся"
+    assert app.power_flow_result is None
+    assert not app.bus_result_table.get_children()
+    assert app.grid_model is grid
+    assert str(app.solve_button["state"]) == "normal"
+    app.calculate_power_flow()
+    finish_generation(app)
+    assert app.power_flow_result is not None
+
+
+def test_gui_rejects_invalid_scale_before_starting_worker(app, monkeypatch):
+    app.layout_var.set("По окружностям")
+    app.generate()
+    finish_generation(app)
+    def unexpected_call(*args):
+        pytest.fail("Invalid settings must not start the solver")
+    monkeypatch.setattr("GridVisualization.gui.solve_power_flow", unexpected_call)
+    app.power_scale_var.set("nan")
+    app.calculate_power_flow()
+    assert app.errors
+    assert not app.busy
+
+
+def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(app, monkeypatch, tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    assert str(app.export_button["state"]) == "disabled"
+    app.layout_var.set("По окружностям")
+    app.generate()
+    assert str(app.export_button["state"]) == "disabled"
+    finish_generation(app)
+    assert str(app.export_button["state"]) == "normal"
+    output = tmp_path / "исходная сеть.xlsx"
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+    # Unapplied controls must not replace the grid that is actually displayed.
+    app.buses_var.set("12")
+    app.power_scale_var.set("0.1")
+    app.export_button.invoke()
+    assert not app.errors
+    workbook = openpyxl.load_workbook(output, read_only=True)
+    try:
+        assert workbook["Узлы"].max_row == 25
+        assert workbook["Узлы"].cell(2, 4).value == pytest.approx(app.grid_model.bus_list[0].p_load)
+    finally:
+        workbook.close()
+    assert str(output) in app.status_var.get()
+    assert not app.busy
+
+    original = output.read_bytes()
+    previous_status = app.status_var.get()
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: "")
+    app.export_xlsx()
+    assert app.status_var.get() == previous_status
+    assert output.read_bytes() == original
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+    def access_denied(*args):
+        raise PermissionError("File is open in Excel")
+    monkeypatch.setattr("GridVisualization.gui.export_grid_xlsx", access_denied)
+    app.export_xlsx()
+    assert "Закройте" in app.errors[-1][1]
+    assert str(app.export_button["state"]) == "normal"
+    assert not app.busy
+    assert output.read_bytes() == original
+
+
+def test_gui_exports_native_pandapower_without_using_scaled_results(app, monkeypatch, tmp_path):
+    pp = pytest.importorskip("pandapower")
+    assert str(app.export_pandapower_button["state"]) == "disabled"
+    app.profile_var.set("simple_110")
+    app.layout_var.set("По окружностям")
+    app.generate()
+    finish_generation(app)
+    grid = app.grid_model
+    app.power_scale_var.set("0.1")
+    app.calculate_power_flow()
+    finish_generation(app)
+    result = app.power_flow_result
+    assert result is not None
+    output = tmp_path / "сеть pandapower.json"
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+    app.export_pandapower_button.invoke()
+    assert app.busy
+    assert str(app.export_pandapower_button["state"]) == "disabled"
+    finish_generation(app)
+    assert not app.errors
+    loaded = pp.from_json(str(output))
+    assert len(loaded.bus) == len(grid.bus_list)
+    assert loaded.load.p_mw.sum() == pytest.approx(sum(bus.p_load for bus in grid.bus_list))
+    assert not loaded.converged
+    assert app.power_flow_result is result
+    assert str(output) in app.status_var.get()
+    assert str(app.export_pandapower_button["state"]) == "normal"
+
+    before, status = output.read_bytes(), app.status_var.get()
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: "")
+    app.export_pandapower()
+    assert not app.busy
+    assert app.status_var.get() == status
+    assert output.read_bytes() == before
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+    def access_denied(*args):
+        raise PermissionError("File locked")
+    with monkeypatch.context() as patch:
+        patch.setattr("GridVisualization.gui.export_grid_pandapower", access_denied)
+        app.export_pandapower()
+        finish_generation(app)
+    assert "Нет доступа" in app.errors[-1][1]
+    assert not app.busy
+    assert app.power_flow_result is result
+    assert output.read_bytes() == before
+    assert str(app.export_pandapower_button["state"]) == "normal"
+
+
+def test_gui_routes_rg2_export_for_the_displayed_grid(app, monkeypatch, tmp_path):
+    def unexpected_dialog(**options):
+        pytest.fail("Save dialog opened before a grid was generated")
+
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", unexpected_dialog)
+    assert app.export_rg2_button["text"] == "Экспорт rg2"
+    assert str(app.export_rg2_button["state"]) == "disabled"
+    app.export_rg2()
+    app.profile_var.set("simple_110")
+    app.layout_var.set("По окружностям")
+    app.seed_var.set("42")
+    app.generate()
+    assert str(app.export_rg2_button["state"]) == "disabled"
+    finish_generation(app)
+    assert str(app.export_rg2_button["state"]) == "normal"
+
+    output = tmp_path / "исходная сеть.rg2"
+
+    def select_path(**options):
+        assert options["parent"] is app.root
+        assert options["defaultextension"] == ".rg2"
+        assert options["initialfile"] == "grid_simple_110_42.rg2"
+        assert options["filetypes"] == [("RastrWin (*.rg2)", "*.rg2")]
+        return str(output)
+
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", select_path)
+    displayed_grid = app.grid_model
+    app.seed_var.set("99")
+    app.power_scale_var.set("0.1")
+    exported = []
+
+    def export(grid, filename):
+        exported.append((grid, filename))
+        return export_grid_to_rg2(grid, filename)
+
+    monkeypatch.setattr("GridVisualization.gui.export_grid_to_rg2", export)
+    app.export_rg2_button.invoke()
+    assert app.busy
+    assert str(app.export_rg2_button["state"]) == "disabled"
+    app.export_rg2()
+    finish_generation(app)
+    assert len(exported) == 1
+    assert exported[0][0] is displayed_grid
+    assert exported[0][1] == str(output)
+    assert app.power_flow_result is None
+    assert not app.errors
+    assert output.read_bytes().startswith(b"JL\x1a")
+    assert str(output) in app.status_var.get()
+    assert str(app.export_rg2_button["state"]) == "normal"
+
+
+@pytest.mark.parametrize(
+    "error, message",
+    [(PermissionError("File locked"), "Нет доступа"), (OSError("Ошибка записи RG2"), "Ошибка записи RG2")],
+)
+def test_rg2_export_handles_cancel_and_backend_errors(app, monkeypatch, tmp_path, error, message):
+    app.layout_var.set("По окружностям")
+    app.generate()
+    finish_generation(app)
+    displayed_grid = app.grid_model
+    previous_status = app.status_var.get()
+    attempted = []
+
+    def fail_export(grid, filename):
+        attempted.append(filename)
+        raise error
+
+    monkeypatch.setattr("GridVisualization.gui.export_grid_to_rg2", fail_export)
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **options: "")
+    app.export_rg2_button.invoke()
+    assert app.status_var.get() == previous_status
+    assert not app.busy
+    assert not attempted
+
+    output = tmp_path / "существующая сеть.rg2"
+    output.write_bytes(b"existing file")
+    monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **options: str(output))
+    app.export_rg2_button.invoke()
+    finish_generation(app)
+    assert attempted == [str(output)]
+    assert app.errors[-1][0] == "Ошибка экспорта RG2"
+    assert message in app.errors[-1][1]
+    assert "Не удалось экспортировать" in app.status_var.get()
+    assert str(app.export_rg2_button["state"]) == "normal"
+    assert app.grid_model is displayed_grid
+    assert output.read_bytes() == b"existing file"
