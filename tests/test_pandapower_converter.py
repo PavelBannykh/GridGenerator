@@ -21,7 +21,8 @@ def _run_and_check(grid):
     assert set(mapping.bus_to_pp) == set(grid.bus_list)
     assert set(mapping.line_to_pp) == set(grid.line_list)
     assert set(mapping.pp_to_bus.values()) == set(grid.bus_list)
-    assert set(mapping.pp_line_to_line.values()) | set(mapping.pp_trafo_to_line.values()) == set(grid.line_list)
+    assert {index for line, index in mapping.line_to_pp.items() if line.is_transformer} == set(net.trafo.index)
+    assert {index for line, index in mapping.line_to_pp.items() if not line.is_transformer} == set(net.line.index)
 
     pp.runpp(net, max_iteration=100, tolerance_mva=1e-10, numba=False)
     assert net.converged

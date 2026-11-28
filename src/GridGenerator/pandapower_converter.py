@@ -20,8 +20,8 @@ __all__ = ["ConversionMap", "grid_to_pandapower"]
 class ConversionMap:
     """Indices linking the original objects to pandapower tables.
 
-    ``line_to_pp`` contains indices in either ``net.line`` or ``net.trafo``;
-    use the separate reverse maps to distinguish these tables. Parallel
+    ``line_to_pp`` contains indices in ``net.trafo`` for branches with
+    ``is_transformer`` and in ``net.line`` for ordinary lines. Parallel
     branches each retain their own row. Original branch orientation is
     preserved in the model objects, even if pandapower orders a transformer
     from HV to LV.
@@ -30,8 +30,6 @@ class ConversionMap:
     bus_to_pp: dict[Bus, int] = field(default_factory=dict)
     pp_to_bus: dict[int, Bus] = field(default_factory=dict)
     line_to_pp: dict[Line, int] = field(default_factory=dict)
-    pp_line_to_line: dict[int, Line] = field(default_factory=dict)
-    pp_trafo_to_line: dict[int, Line] = field(default_factory=dict)
 
 
 def grid_to_pandapower(
@@ -106,7 +104,6 @@ def grid_to_pandapower(
         end = mapping.bus_to_pp[line.end_bus]
         if line.is_transformer:
             index = _create_transformer(net, line, start, end)
-            mapping.pp_trafo_to_line[index] = line
             # Keep the Gamma-equivalent shunt at the original start bus.
             # An internal pandapower magnetizing branch would change its
             # location and cannot preserve a capacitive shunt in pp 3.x.
@@ -120,7 +117,6 @@ def grid_to_pandapower(
                 g_us_per_km=line.g * 1e6, max_i_ka=999.0,
                 name=f"Line {line.start_bus.id}-{line.end_bus.id}",
             )
-            mapping.pp_line_to_line[index] = line
         mapping.line_to_pp[line] = index
 
     return net, mapping
