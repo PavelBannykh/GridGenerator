@@ -13,6 +13,7 @@ from GridGenerator.model import BusType, Grid, Line
         ("Line", "line", ("Line",)),
         ("Grid", "grid", ("Grid", "Cycle", "BusConnections")),
         ("EnumSet", "enum_set", ("BusType",)),
+        ("InterfaceSet", "interface_set", ()),
     ],
 )
 def test_legacy_model_imports_reexport_current_public_classes(legacy, current, names):
@@ -20,6 +21,7 @@ def test_legacy_model_imports_reexport_current_public_classes(legacy, current, n
     old_module = import_module(f"GridGenerator.model.{legacy}")
     new_module = import_module(f"GridGenerator.model.{current}")
 
+    assert old_module is new_module
     for name in names:
         assert getattr(old_module, name) is getattr(new_module, name) is getattr(package, name)
 
