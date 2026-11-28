@@ -15,16 +15,15 @@
 
 ## Установка
 
-Требуется Python 3.10 или новее. Для разработки из клона:
+Требуются Windows и Python 3.13. Для разработки из клона:
 
 ```powershell
 git clone https://github.com/PavelBannykh/GridGenerator.git
 cd GridGenerator
-python -m venv .venv
+py -3.13 -m venv .venv
 .venv/Scripts/python.exe -m pip install -e ".[gui,dev]"
 ```
 
-На Linux и macOS используйте `.venv/bin/python` вместо `.venv/Scripts/python.exe`.
 Для одного генератора достаточно `python -m pip install .`: основная зависимость — NetworkX.
 Отрисовка устанавливается отдельно: `python -m pip install ".[visualization]"`.
 Для конвертации и расчёта: `python -m pip install ".[pandapower]"`.
@@ -41,7 +40,7 @@ python -m pip install "GridGenerator[visualization,pandapower] @ git+https://git
 повторно создавать её не нужно):
 
 ```powershell
-python -m venv .venv
+py -3.13 -m venv .venv
 .venv/Scripts/python.exe -m pip install -e ".[gui]"
 ```
 
@@ -119,7 +118,6 @@ P/Q нагрузок, заданную генерацию и пределы Q т
 После установки также доступна команда `grid-generator-gui` (из активированного
 окружения) или `python -m GridVisualization.gui`. GUI использует Tkinter,
 который входит в обычную установку Python для Windows (компонент Tcl/Tk).
-В Ubuntu/Debian при необходимости установите `python3-tk`.
 При ошибке запуска `run_gui.py` показывает сообщение и сохраняет подробности
 в `run_gui.log` рядом со скриптом, если папка доступна для записи.
 
@@ -298,7 +296,8 @@ python -m build
 С установленным дополнением `pandapower` также проверяются полный цикл
 «генерация → конвертация → расчёт», балансы P/Q и совпадение мощностей на концах
 ветви с исходными уравнениями для обоих знаков шунта и направлений трансформатора.
-GitHub Actions устанавливает все дополнения и запускает эти проверки.
+GitHub Actions запускает тесты с покрытием на Windows с Python 3.13,
+проверяет отсутствие пропусков и один раз собирает пакет.
 
 ## Использование в PyGridAnalysis
 

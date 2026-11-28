@@ -7,7 +7,7 @@ name = "GridGenerator"
 version = "0.2.0"
 description = "Generation and visualization of electrical grid models"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = "==3.13.*"
 dependencies = ["networkx>=3.0"]
 
 [project.optional-dependencies]

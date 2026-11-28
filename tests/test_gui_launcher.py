@@ -1,10 +1,11 @@
 """The double-click launcher must be independent of cwd and global packages."""
 
 import importlib.util
-import os
 from pathlib import Path
 import sys
 from types import ModuleType
+
+import pytest
 
 
 def load_launcher():
@@ -18,7 +19,7 @@ def load_launcher():
 def test_launcher_prefers_local_environment(monkeypatch, tmp_path):
     launcher = load_launcher()
     monkeypatch.setattr(launcher, "ROOT", tmp_path)
-    interpreter = tmp_path / ".venv" / ("Scripts/pythonw.exe" if os.name == "nt" else "bin/python")
+    interpreter = tmp_path / ".venv" / "Scripts" / "pythonw.exe"
     interpreter.parent.mkdir(parents=True)
     interpreter.touch()
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "other-python"))
@@ -52,3 +53,14 @@ def test_launcher_reports_startup_failure(monkeypatch):
     monkeypatch.setattr(launcher, "_show_startup_error", errors.append)
     assert launcher.main() == 1
     assert str(errors[0]) == "Missing GUI dependency"
+
+
+@pytest.mark.parametrize("version", [(3, 12), (3, 14)])
+def test_launcher_requires_python313(monkeypatch, version):
+    launcher = load_launcher()
+    monkeypatch.setattr(launcher, "_preferred_python", lambda: Path(sys.executable))
+    monkeypatch.setattr(sys, "version_info", version)
+    errors = []
+    monkeypatch.setattr(launcher, "_show_startup_error", errors.append)
+    assert launcher.main() == 1
+    assert str(errors[0]) == "Требуется Python 3.13."

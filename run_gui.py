@@ -13,19 +13,15 @@ ROOT = Path(__file__).resolve().parent
 def _preferred_python():
     """Prefer the project environment and a console-free Windows interpreter."""
     environment = ROOT / ".venv"
-    if os.name == "nt":
-        candidates = [environment / "Scripts" / "pythonw.exe",
-                      environment / "Scripts" / "python.exe"]
-    else:
-        candidates = [environment / "bin" / "python"]
     if Path(sys.prefix).resolve() != environment.resolve():
-        for candidate in candidates:
+        scripts = environment / "Scripts"
+        for name in ("pythonw.exe", "python.exe"):
+            candidate = scripts / name
             if candidate.is_file():
                 return candidate
-    if os.name == "nt":
-        windowed = Path(sys.executable).with_name("pythonw.exe")
-        if windowed.is_file():
-            return windowed
+    windowed = Path(sys.executable).with_name("pythonw.exe")
+    if windowed.is_file():
+        return windowed
     return Path(sys.executable)
 
 
@@ -46,7 +42,7 @@ def _show_startup_error(error):
             "\n\nУстановите зависимости в PowerShell:\n"
             f'& "{python}" -m pip install -e "{ROOT}[gui]"'
             "\n\nТакже нужен Tkinter: в установщике Python для Windows "
-            "включите Tcl/Tk; в Ubuntu/Debian установите python3-tk."
+            "включите Tcl/Tk."
         )
     try:
         import tkinter as tk
@@ -59,27 +55,20 @@ def _show_startup_error(error):
         finally:
             root.destroy()
     except Exception:
-        if os.name == "nt":
-            import ctypes
+        import ctypes
 
-            ctypes.windll.user32.MessageBoxW(None, message, "GridGenerator", 0x10)
-        elif sys.stderr is not None:
-            print(message, file=sys.stderr)
+        ctypes.windll.user32.MessageBoxW(None, message, "GridGenerator", 0x10)
 
 
 def main():
     try:
         interpreter = _preferred_python()
-        # Do not resolve the executable symlink: a venv on Unix may use a
-        # symlink to the system Python, but must still be launched via the venv.
         if os.path.normcase(str(interpreter)) != os.path.normcase(sys.executable):
             command = [str(interpreter), str(ROOT / "run_gui.py")]
-            if os.name == "nt":
-                subprocess.Popen(command, cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
-                return 0
-            return subprocess.call(command, cwd=ROOT)
-        if sys.version_info < (3, 10):
-            raise RuntimeError("Требуется Python 3.10 или новее.")
+            subprocess.Popen(command, cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
+            return 0
+        if sys.version_info[:2] != (3, 13):
+            raise RuntimeError("Требуется Python 3.13.")
         # Launch the checkout even if it has not been installed with pip -e.
         sys.path.insert(0, str(ROOT / "src"))
         from GridVisualization.gui import main as launch_gui
