@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 import math
 from numbers import Real
-from typing import List, Tuple
+from typing import List, Sequence, Tuple
 
 import networkx as nx
 
@@ -170,8 +170,21 @@ class TransformerConfig:
             связи выбираются ``max(1, round(fraction * n_hv))`` шин ВН.
             При округлении половины идут к ближайшему чётному. В режиме
             ``radial_overall`` число дополнительно ограничено числом шин НН.
-            Каждую группу шин НН питает одна шина ВН через один аппарат,
-            независимо от ``count_per_node`` и ``parallel_count``.
+            Каждую группу шин НН питает одна шина ВН. Без явных
+            настроек площадок используется один аппарат, независимо от
+            ``count_per_node`` и ``parallel_count``.
+        site_count: Точное число площадок пары уровней. В обычном режиме
+            одна шина НН может делить площадку с несколькими выбранными
+            шинами ВН. В радиальном режиме площадка имеет одну шину ВН.
+        units_per_site: Точное число трансформаторов на каждой площадке
+            этой пары уровней. На площадке нужен минимум один аппарат
+            на каждую выбранную шину ВН.
+
+    При заданных площадках ``count_per_node`` и ``parallel_count``
+    должны сохранять значение по умолчанию. Число площадок ограничено
+    количеством выбранных шин ВН и доступных шин НН. Разные пары
+    напряжений могут использовать общую площадку, если число площадок
+    и аппаратов каждой пары остаётся выполнимым.
 
     Note:
         Ветвь ориентирована от ВН к НН. Генератор задаёт
@@ -185,6 +198,78 @@ class TransformerConfig:
     count_per_node: int = 1
     parallel_count: int = 1
     fraction: float = 1.0
+    site_count: int | None = field(default=None, kw_only=True)
+    units_per_site: int | None = field(default=None, kw_only=True)
+
+    def __setstate__(self, state) -> None:
+        # В сериализованной конфигурации до пункта 13 площадок не было.
+        _, values = state
+        values = {"site_count": None, "units_per_site": None, **values}
+        for name, value in values.items():
+            setattr(self, name, value)
+
+    @property
+    def _uses_physical_sites(self) -> bool:
+        return self.site_count is not None or self.units_per_site is not None
+
+    def _physical_counts(self, hv_count: int, lv_count: int, radial: bool) -> tuple[int, int]:
+        selected = _transformer_hv_count(hv_count, self.fraction)
+        if radial:
+            selected = min(lv_count, selected)
+        return selected, self.site_count or min(selected, lv_count)
+
+
+def _transformer_hv_count(hv_count: int, fraction: float) -> int:
+    return max(1, round(fraction * hv_count))
+
+
+def _distribute_bus_counts(
+    total: int,
+    levels: Sequence[VoltageLevelConfig],
+) -> dict[float, int]:
+    """Распределяет общее число узлов по уровням напряжения.
+
+    Каждый уровень получает минимум 2 узла (для связности).
+    Остаток распределяется пропорционально ``bus_fraction``.
+
+    Args:
+        total: Общее число узлов сети.
+        levels: Конфигурации уровней напряжения.
+
+    Returns:
+        Словарь ``{voltage_kv: count}``.
+
+    """
+    min_total = MIN_BUSES_PER_LEVEL * len(levels)
+
+    # Нормализуем доли
+    frac_sum = sum(lv.bus_fraction for lv in levels)
+    fractions = [lv.bus_fraction / frac_sum for lv in levels]
+
+    # Предварительное распределение
+    remaining = total - min_total
+    counts: dict[float, int] = {}
+
+    for i, lv in enumerate(levels):
+        extra = round(fractions[i] * remaining)
+        counts[lv.voltage_kv] = MIN_BUSES_PER_LEVEL + extra
+
+    # Корректируем сумму (ошибки округления)
+    diff = total - sum(counts.values())
+    if diff > 0:
+        largest_kv = max(counts, key=counts.__getitem__)
+        counts[largest_kv] += diff
+    elif diff < 0:
+        # Убираем лишние узлы из крупнейших уровней, сохраняя минимум.
+        excess = -diff
+        for kv in sorted(counts, key=counts.__getitem__, reverse=True):
+            removed = min(excess, counts[kv] - MIN_BUSES_PER_LEVEL)
+            counts[kv] -= removed
+            excess -= removed
+            if excess == 0:
+                break
+
+    return counts
 
 
 @dataclass(slots=True)
@@ -326,6 +411,14 @@ class GridProfile:
         if not isinstance(self.radial_overall, bool):
             add("radial_overall", "Must be a Boolean.")
 
+        bus_counts = {}
+        if (
+            levels_are_valid and fractions_are_valid and any(fractions)
+            and isinstance(bus_count, int) and not isinstance(bus_count, bool)
+            and bus_count >= self.min_bus_count
+        ):
+            bus_counts = _distribute_bus_counts(bus_count, levels)
+
         transformers = self.transformers
         if not isinstance(transformers, (list, tuple)):
             add("transformers", "Must be a list or tuple of transformer configurations.")
@@ -375,11 +468,47 @@ class GridProfile:
                     transformer.r_ohm, minimum=0, strict_minimum=True
                 ))
                 add(f"{path}.x_ohm", _range_error(transformer.x_ohm))
-                add(f"{path}.fraction", _number_error(transformer.fraction, minimum=0, maximum=1))
-                for field_name in ("count_per_node", "parallel_count"):
+                fraction_error = _number_error(transformer.fraction, minimum=0, maximum=1)
+                add(f"{path}.fraction", fraction_error)
+                counts_are_valid = True
+                for field_name in ("count_per_node", "parallel_count", "site_count", "units_per_site"):
                     value = getattr(transformer, field_name)
+                    if value is None and field_name in ("site_count", "units_per_site"):
+                        continue
                     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                         add(f"{path}.{field_name}", "Must be a positive integer.")
+                        counts_are_valid = False
+                if transformer._uses_physical_sites and counts_are_valid:
+                    for field_name in ("count_per_node", "parallel_count"):
+                        if getattr(transformer, field_name) != 1:
+                            add(
+                                f"{path}.{field_name}",
+                                "Must be 1 when site_count or units_per_site is specified.",
+                            )
+                    if endpoints_are_valid and not fraction_error and bus_counts:
+                        hv_count = bus_counts[transformer.from_kv]
+                        lv_count = bus_counts[transformer.to_kv]
+                        selected, sites = transformer._physical_counts(
+                            hv_count, lv_count, self.radial_overall
+                        )
+                        if self.radial_overall and sites != selected:
+                            add(f"{path}.site_count", f"Radial profile requires {selected} sites.")
+                        elif sites > min(selected, lv_count):
+                            add(
+                                f"{path}.site_count",
+                                f"At most {min(selected, lv_count)} sites are possible with "
+                                f"{selected} selected high-side buses and {lv_count} low-side buses.",
+                            )
+                        elif (
+                            transformer.units_per_site is not None
+                            and transformer.units_per_site * sites < selected
+                        ):
+                            minimum = (selected + sites - 1) // sites
+                            add(
+                                f"{path}.units_per_site",
+                                f"At least {minimum} units per site are required for {selected} "
+                                f"selected high-side buses at {sites} sites.",
+                            )
 
             if levels_are_valid and pairs_are_valid:
                 components = sorted(

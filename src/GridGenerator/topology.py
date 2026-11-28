@@ -10,7 +10,7 @@ from bisect import bisect_right
 import random
 from typing import List, Set, Tuple
 
-from GridGenerator.grid_profile import Topology, _topology_density_error
+from GridGenerator.grid_profile import Topology, _transformer_hv_count, _topology_density_error
 from GridGenerator.model import Bus
 
 
@@ -159,10 +159,6 @@ def build_level_topology(
 
     chords = _add_chords(buses, base_edges, density=ring_density, rng=rng)
     return base_edges + chords
-
-
-def _transformer_hv_count(hv_count: int, fraction: float) -> int:
-    return max(1, round(fraction * hv_count))
 
 
 def connect_voltage_levels(

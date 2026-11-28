@@ -152,7 +152,7 @@ class Grid:
         for line in self.line_list:
             start_bus = line.start_bus
             end_bus = line.end_bus
-            if line.kt == 1:
+            if not line.is_transformer:
                 start_bus.g_sh += line.g / 2
                 end_bus.g_sh += line.g / 2
 

@@ -11,7 +11,7 @@ import math
 import random
 from typing import List, Optional, Set, Tuple
 
-from GridGenerator.model import Bus, BusType, Line
+from GridGenerator.model import BranchKind, Bus, BusType, Line
 
 from GridGenerator.grid_profile import (
     TransformerConfig,
@@ -35,6 +35,7 @@ def create_line_from_edge(
     level_cfg: VoltageLevelConfig,
     *,
     rng: random.Random,
+    route_id: int | None = None,
 ) -> Line:
     """Создаёт линию с параметрами уровня напряжения.
 
@@ -48,6 +49,7 @@ def create_line_from_edge(
         start_bus: Начальный узел.
         end_bus: Конечный узел.
         level_cfg: Конфигурация уровня напряжения.
+        route_id: Идентификатор трассы линии.
         rng: Генератор случайных чисел текущей сети.
 
     Returns:
@@ -71,6 +73,8 @@ def create_line_from_edge(
         g=g,
         b=b,
         kt=1,
+        kind=BranchKind.LINE,
+        route_id=route_id,
     )
 
 
@@ -111,6 +115,7 @@ def create_transformer_line(
         g=0.0,
         b=0.0,
         kt=kt,
+        kind=BranchKind.TRANSFORMER,
     )
 
 

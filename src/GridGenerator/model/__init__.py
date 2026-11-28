@@ -6,7 +6,7 @@ from GridGenerator.model import bus, enum_set, grid, interface_set, line
 from GridGenerator.model.bus import Bus
 from GridGenerator.model.enum_set import BusType
 from GridGenerator.model.grid import BusConnections, Cycle, Grid
-from GridGenerator.model.line import Line
+from GridGenerator.model.line import BranchKind, Line
 
 # Совместимость путей импорта и сохранённых объектов. Отдельные
 # файлы с разным регистром не могут сосуществовать на Windows.
@@ -16,4 +16,4 @@ sys.modules[f"{__name__}.Grid"] = grid
 sys.modules[f"{__name__}.InterfaceSet"] = interface_set
 sys.modules[f"{__name__}.Line"] = line
 
-__all__ = ["Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line"]
+__all__ = ["BranchKind", "Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line"]

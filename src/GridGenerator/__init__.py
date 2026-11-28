@@ -35,6 +35,7 @@ from GridGenerator.grid_profile import (
     TransformerConfig,
     VoltageLevelConfig,
 )
+from GridGenerator.model import BranchKind
 from GridGenerator.profiles import (
     PROFILE_CATALOG,
     get_profile,
@@ -57,6 +58,7 @@ __all__ = [
     "Topology",
     "VoltageLevelConfig",
     "TransformerConfig",
+    "BranchKind",
     # Каталог профилей
     "get_profile",
     "PROFILE_CATALOG",
