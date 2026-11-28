@@ -4,8 +4,9 @@ import pytest
 
 pp = pytest.importorskip("pandapower")
 
+from conftest import make_bus, snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
 
 
@@ -18,7 +19,7 @@ def test_invalid_power_scale_is_rejected(scale):
 @pytest.mark.parametrize("profile", sorted(PROFILE_CATALOG))
 def test_power_flow_scales_copy_and_reports_every_branch(profile):
     grid = generate_grid(24, get_profile(profile), seed=42)
-    original = [vars(bus).copy() for bus in grid.bus_list]
+    original = snapshot(grid)
     result = solve_power_flow(grid, PowerFlowSettings(0.1))
     net = result.net
     assert net.converged
@@ -32,7 +33,7 @@ def test_power_flow_scales_copy_and_reports_every_branch(profile):
     losses = sum(result.branch(line).p_loss for line in grid.line_list)
     supply = net.res_ext_grid.p_mw.sum() + net.res_gen.p_mw.sum() + net.res_sgen.p_mw.sum()
     assert supply == pytest.approx(net.res_load.p_mw.sum() + losses, abs=1e-6)
-    assert original == [vars(bus) for bus in grid.bus_list]
+    assert original == snapshot(grid)
 
 
 def test_q_limits_are_scaled_and_enforced():
@@ -49,10 +50,8 @@ def test_q_limits_are_scaled_and_enforced():
 
 @pytest.mark.parametrize("start_kv,end_kv", [(110, 110), (110, 10), (10, 110)])
 def test_result_terminals_keep_original_orientation_and_transformer_shunt(start_kv, end_kv):
-    def bus(number, voltage, kind, p=0, q=0):
-        return Bus(number, voltage, kind, p, q, 0, 0, -10, 10, voltage, 0, 0)
-    start = bus(42, start_kv, BusType.VD)
-    end = bus(99, end_kv, BusType.PQ, 5, 2)
+    start = make_bus(42, start_kv, BusType.VD)
+    end = make_bus(99, end_kv, BusType.PQ, p_load=5, q_load=2)
     scale = (start_kv / 110)**2
     line = Line(start, end, 2 * scale, 10 * scale, 1e-5 / scale, -1e-4 / scale, end_kv / start_kv)
     result = solve_power_flow(Grid([start, end], [line]), PowerFlowSettings())
@@ -66,13 +65,13 @@ def test_result_terminals_keep_original_orientation_and_transformer_shunt(start_
 
 def test_nonconvergence_is_reported_without_modifying_source(monkeypatch):
     grid = generate_grid(6, get_profile("simple_110"), seed=42)
-    before = [vars(bus).copy() for bus in grid.bus_list]
+    before = snapshot(grid)
     def fail(*args, **kwargs):
         raise pp.LoadflowNotConverged("test")
     monkeypatch.setattr(pp, "runpp", fail)
     with pytest.raises(PowerFlowError, match="не сошёлся"):
         solve_power_flow(grid, PowerFlowSettings())
-    assert before == [vars(bus) for bus in grid.bus_list]
+    assert before == snapshot(grid)
 
 
 def test_disconnected_buses_are_not_reported_as_a_complete_result():

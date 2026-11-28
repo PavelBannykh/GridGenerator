@@ -6,15 +6,14 @@ import pytest
 
 pp = pytest.importorskip("pandapower")
 
+from conftest import make_bus, snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.pandapower_converter import grid_to_pandapower
 
 
 def _run_and_check(grid):
-    before_buses = [vars(bus).copy() for bus in grid.bus_list]
-    before_lines = [tuple(getattr(line, name) for name in Line.__slots__)
-                    for line in grid.line_list]
+    before = snapshot(grid)
     net, mapping = grid_to_pandapower(grid)
     assert len(net.bus) == len(grid.bus_list)
     assert len(net.line) + len(net.trafo) == len(grid.line_list)
@@ -36,9 +35,7 @@ def _run_and_check(grid):
         demand = net.res_load[component].sum() + net.res_shunt[component].sum()
         losses = net.res_line[loss_column].sum() + net.res_trafo[loss_column].sum()
         assert supply == pytest.approx(demand + losses, abs=1e-6)
-    assert before_buses == [vars(bus) for bus in grid.bus_list]
-    assert before_lines == [tuple(getattr(line, name) for name in Line.__slots__)
-                            for line in grid.line_list]
+    assert before == snapshot(grid)
     return net
 
 
@@ -58,12 +55,6 @@ def test_generate_convert_and_solve_unmodified_profiles(profile_name):
     _run_and_check(generate_grid(24, get_profile(profile_name), seed=42))
 
 
-def _bus(number, voltage, kind, *, p_load=0.0, q_load=0.0):
-    return Bus(number, voltage, kind, p_load=p_load, q_load=q_load,
-               p_gen=0.0, q_gen=0.0, q_min=-10.0, q_max=10.0,
-               v_inst=voltage, g_sh=0.0, b_sh=0.0)
-
-
 @pytest.mark.parametrize("start_kv,end_kv,tap", [
     (110.0, 110.0, 1.0),
     (110.0, 10.0, 1.0),
@@ -75,8 +66,8 @@ def _bus(number, voltage, kind, *, p_load=0.0, q_load=0.0):
 ])
 @pytest.mark.parametrize("b_sign", [-1, 1])
 def test_terminal_powers_preserve_shunt_sign_ratio_and_impedance(start_kv, end_kv, tap, b_sign):
-    start = _bus(1, start_kv, BusType.VD)
-    end = _bus(2, end_kv, BusType.PQ, p_load=5.0, q_load=2.0)
+    start = make_bus(1, start_kv, BusType.VD)
+    end = make_bus(2, end_kv, BusType.PQ, p_load=5.0, q_load=2.0)
     scale = (start_kv / 110.0)**2
     line = Line(start, end, r=2.0 * scale, x=10.0 * scale,
                 g=1e-5 / scale, b=b_sign * 1e-4 / scale,
@@ -110,8 +101,8 @@ def test_terminal_powers_preserve_shunt_sign_ratio_and_impedance(start_kv, end_k
 @pytest.mark.parametrize("f_hz", [50.0, 60.0])
 @pytest.mark.parametrize("b_sign", [-1, 1])
 def test_line_capacitance_and_bus_shunt_units(f_hz, b_sign):
-    start = _bus(1, 110.0, BusType.VD)
-    end = _bus(2, 110.0, BusType.PQ, p_load=5, q_load=2)
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ, p_load=5, q_load=2)
     end.g_sh, end.b_sh = 1e-5, b_sign * 1e-4
     line = Line(start, end, r=2, x=10, g=0, b=-2e-4, kt=1)
     net, mapping = grid_to_pandapower(Grid([start, end], [line]), f_hz=f_hz)
@@ -123,8 +114,8 @@ def test_line_capacitance_and_bus_shunt_units(f_hz, b_sign):
 
 
 def test_pq_reactive_only_generation_is_preserved():
-    start = _bus(1, 110.0, BusType.VD)
-    end = _bus(2, 110.0, BusType.PQ)
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ)
     end.q_gen = 1.0
     grid = Grid([start, end], [Line(start, end, r=2, x=10, g=0, b=0, kt=1)])
     net = _run_and_check(grid)
@@ -134,8 +125,8 @@ def test_pq_reactive_only_generation_is_preserved():
 
 
 def test_conversion_rejects_mismatched_nominal_voltages_without_transformer():
-    start = _bus(1, 110.0, BusType.VD)
-    end = _bus(2, 10.0, BusType.PQ)
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 10.0, BusType.PQ)
     grid = Grid([start, end], [Line(start, end, r=2, x=10, g=0, b=0, kt=1)])
     with pytest.raises(ValueError, match="equal nominal voltages"):
         grid_to_pandapower(grid)

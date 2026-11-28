@@ -1,0 +1,18 @@
+{
+  "revision": "3319092d2740cb73b721caa238bf5f63a1957274",
+  "source_dirty": false,
+  "format": "grid-parameters-v1",
+  "bus_count": 24,
+  "seed": 42,
+  "sha256": {
+    "A": "34ac603ea77ef08cdfc711350d2bf5f2aa26b555a8e2de0c28fb82434e5badaf",
+    "B": "0f6d05150c08a7fd77c7eff15a2b7d003dac2fc7ce00ed18b0afb3fd3f95ece6",
+    "C": "6c823a89223ab8ba844acde6b0bd2e98594c904e0682dd471302d118d52908c4",
+    "M1": "e98a4f962f72202d8957b2cb52812e94d21eb241cf03488f46030b8c056b7b36",
+    "M2": "64b5d6926038f2f8c55cc671f8dfe9bfb0bc80106576d9766072c9ddf6135e3b",
+    "M3": "0970abf38b3ab4140812665d9affc485d50e9a1c23f62a1faddc9a75ca0831f8",
+    "M4": "ba5991aa26309a69a8f4aa0cc3ad8d0a9d63bc2e2c656b46ab74a802ea98f755",
+    "M5": "2430bd8dcbf27b70614e7f329390aefac60d64a760e5c3e24f55b0639d0c35cf",
+    "simple_110": "bff11f5bc6af424d2484964f8d40c9bf2546b320384a1456c4426adaf3e658e7"
+  }
+}

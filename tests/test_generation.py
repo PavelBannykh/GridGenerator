@@ -1,10 +1,18 @@
+import json
 import math
+from pathlib import Path
 
 import networkx as nx
 import pytest
 
+from conftest import SNAPSHOT_FORMAT, snapshot, snapshot_sha256
 from GridGenerator import PROFILE_CATALOG, GridProfile, generate_grid, get_profile
 from GridGenerator.model import Bus, BusType, Grid, Line
+
+
+BASELINE = json.loads(
+    (Path(__file__).parent / "baselines" / "grid_sha256.json").read_text(encoding="utf-8")
+)
 
 
 @pytest.mark.parametrize("profile_name", sorted(PROFILE_CATALOG))
@@ -38,20 +46,16 @@ def test_profiles_produce_connected_electrical_grids(profile_name):
         assert nx.is_tree(grid.graph)
 
 
-def _signature(grid):
-    buses = [vars(bus) for bus in grid.bus_list]
-    lines = [
-        (line.start_bus.id, line.end_bus.id, line.r, line.x, line.g, line.b, line.kt)
-        for line in grid.line_list
-    ]
-    return buses, lines
-
-
 @pytest.mark.parametrize("profile_name", sorted(PROFILE_CATALOG))
-def test_seed_reproduces_topology_and_electrical_parameters(profile_name):
-    first = generate_grid(24, get_profile(profile_name), seed=42)
-    second = generate_grid(24, get_profile(profile_name), seed=42)
-    assert _signature(first) == _signature(second)
+def test_seed_reproduces_control_grid(profile_name):
+    assert BASELINE["format"] == SNAPSHOT_FORMAT
+    count, seed = BASELINE["bus_count"], BASELINE["seed"]
+    first = snapshot(generate_grid(count, get_profile(profile_name), seed=seed))
+    second = snapshot(generate_grid(count, get_profile(profile_name), seed=seed))
+    assert first == second
+    assert snapshot_sha256(first) == BASELINE["sha256"][profile_name], (
+        "If this change is intentional, record the reason and update the control snapshot."
+    )
 
 
 def test_profiles_are_independent_instances():
