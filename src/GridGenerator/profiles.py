@@ -1,7 +1,9 @@
 """Предустановленные профили электрических сетей.
 
 Профили основаны на справочных данных из
-``Transmission_grid_overview.md`` и ``Distribution_grid_overview.md``.
+``specs/reference/Transmission_grid_overview.md`` и
+``specs/reference/Distribution_grid_overview.md`` в этом репозитории.
+Оглавление исходных материалов: ``specs/README.md``.
 
 Каждая фабричная функция возвращает готовый :class:`GridProfile`,
 пригодный для передачи в :func:`generate_grid`.
