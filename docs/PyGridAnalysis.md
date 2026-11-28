@@ -39,7 +39,7 @@
 
 ## Проверка и порядок перехода
 
-На Windows с Python 3.14.0 импорт фактически загрузил GridGenerator из отдельного worktree `3319092`, а `Model.Bus` из `src/` PyGridAnalysis. Выполнены `tests/Model/test_gridgenerator_integration.py`, `tests/Model/test_pu_converter.py` и `tests/PowerFlowSolver/test_low_fill_ordering.py` с `--capture=sys`. Прошли 40 тестов. Интеграционный тест проверяет идентичность типов, генерацию M1 с `seed=42` и круговое преобразование единиц.
+На Windows с Python 3.13.15 импорт фактически загрузил GridGenerator из отдельного worktree `3319092`, а `Model.Bus` из `src/` PyGridAnalysis. Выполнены `tests/Model/test_gridgenerator_integration.py`, `tests/Model/test_pu_converter.py` и `tests/PowerFlowSolver/test_low_fill_ordering.py` с `--capture=sys`. Прошли 40 тестов. Интеграционный тест проверяет идентичность типов, генерацию M1 с `seed=42` и круговое преобразование единиц.
 
 1. В пункте 12 выпуск потребителя должен перенести состояние и уравнения, обновить совместимые импорты и закрепить проверенную ревизию GridGenerator. Проверить решатели, вывод результатов, хранилище и оптимизацию вместе с `tg_fi_fix`.
 2. В пункте 13 провести явный вид ветви, ключ цепи и привязку к площадке через преобразование единиц и хранилище потребителя. Проверить трансформатор с `kt=1`, старый позиционный вызов и ключи по идентичности.
