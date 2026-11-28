@@ -10,6 +10,7 @@
 - Девять готовых профилей: `M1`–`M5`, `A`, `B`, `C`, `simple_110`.
 - Собственные классы `Grid`, `Bus`, `Line` и `BusType`.
 - Отрисовка схем через Matplotlib с обозначением напряжений и трансформаторов.
+- Конвертация в pandapower для расчёта установившегося режима.
 
 ## Установка
 
@@ -19,17 +20,18 @@
 git clone https://github.com/PavelBannykh/GridGenerator.git
 cd GridGenerator
 python -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[visualization,dev]"
+.venv/Scripts/python.exe -m pip install -e ".[visualization,pandapower,dev]"
 ```
 
 На Linux и macOS используйте `.venv/bin/python` вместо `.venv/Scripts/python.exe`.
 Для одного генератора достаточно `python -m pip install .`: основная зависимость — NetworkX.
 Отрисовка устанавливается отдельно: `python -m pip install ".[visualization]"`.
+Для конвертации и расчёта: `python -m pip install ".[pandapower]"`.
 
 Установка версии с GitHub без ручного клонирования:
 
 ```powershell
-python -m pip install "GridGenerator[visualization] @ git+https://github.com/PavelBannykh/GridGenerator.git@v0.1.0"
+python -m pip install "GridGenerator[visualization,pandapower] @ git+https://github.com/PavelBannykh/GridGenerator.git@v0.2.0"
 ```
 
 ## Генерация схемы
@@ -125,6 +127,69 @@ fig.savefig("grid.png", dpi=150)
 python examples/generate_and_draw.py --profile M1 --buses 24 --output grid.png
 ```
 
+## Конвертация и расчёт в pandapower
+
+```python
+import pandapower as pp
+
+from GridGenerator import generate_grid, get_profile
+from GridGenerator.pandapower_converter import grid_to_pandapower
+
+grid = generate_grid(24, get_profile("simple_110"), seed=42)
+net, mapping = grid_to_pandapower(grid, f_hz=50.0, sn_mva=100.0)
+pp.runpp(net, max_iteration=100, tolerance_mva=1e-8, numba=False)
+assert net.converged
+print(net.res_bus[["vm_pu", "va_degree"]])
+
+# Результат для конкретного узла исходной модели:
+bus = grid.bus_list[0]
+result = net.res_bus.loc[mapping.bus_to_pp[bus]]
+```
+
+Конвертер принимает именованные единицы (кВ, МВт/Мвар, Ом, См), сохраняет
+исходную модель и переносит нагрузки, генераторы, балансирующий узел,
+параллельные линии, трансформаторы и шунты. Он возвращает сеть и соответствие
+объектов индексам таблиц pandapower; сам расчёт запускается явно через `runpp`.
+Поддерживается pandapower 3.x начиная с 3.1.
+
+Соглашения при преобразовании:
+
+- Узловые шунты: `p_mw = g_sh * U_nom²`, `q_mvar = b_sh * U_nom²`.
+- Линии: `c_nf_per_km = -b * 1e9 / (2πf)` при условной длине 1 км;
+  полные сопротивления и проводимости ветви сохраняются.
+- Трансформаторы: учитывается `kt = U_end / U_start`, обе ориентации ветви
+  и отклонение коэффициента от номинального отношения напряжений.
+  Шунт трансформатора задаётся отдельным элементом на стороне начала,
+  чтобы сохранить Г-схему и знак реактивной мощности.
+
+Допустимые токи и номинальные мощности оборудования отсутствуют в исходной
+модели. В конвертере используются технические значения 999 кА для линий
+и `sn_mva` для трансформаторов; проценты загрузки не являются проверкой
+реальных тепловых ограничений. Обычная линия с `kt = 1` должна соединять
+узлы одного номинального напряжения. Модели в относительных единицах
+необходимо предварительно перевести обратно в именованные.
+
+Готовые примеры полного цикла:
+
+```powershell
+python examples/generate_and_solve.py
+python examples/generate_and_solve.py --profile M4 --buses 24 --seed 42
+python examples/generate_and_solve.py --profile M1 --buses 24 --seed 42 --power-scale 0.1
+```
+
+Случайная генерация обеспечивает топологию и параметры, но не гарантирует
+существование или сходимость режима. Для воспроизводимых проверок все девять
+профилей рассчитываются при 24 узлах, `seed=42` и явно уменьшенных до 10%
+диапазонах нагрузки и активной генерации. Дополнительно `simple_110` и `M4`
+проверяются с исходными диапазонами мощностей. Конвертер ничего не масштабирует
+самостоятельно. Сходимость не означает соблюдение допустимых напряжений;
+ограничения Q генераторов включаются в pandapower отдельно через
+`enforce_q_lims=True`.
+
+API pandapower: [расчёт режима](https://pandapower.readthedocs.io/en/stable/powerflow/ac.html),
+[модель линии](https://pandapower.readthedocs.io/en/stable/elements/line.html),
+[модель трансформатора](https://pandapower.readthedocs.io/en/stable/elements/trafo.html).
+
 ## Проверка
 
 ```powershell
@@ -134,6 +199,10 @@ python -m build
 
 Тесты проверяют все профили, связность, радиальность распределительных сетей,
 воспроизводимость генерации по seed, модель данных и сохранение отрисованной схемы.
+С установленным дополнением `pandapower` также проверяются полный цикл
+«генерация → конвертация → расчёт», балансы P/Q и совпадение мощностей на концах
+ветви с исходными уравнениями для обоих знаков шунта и направлений трансформатора.
+GitHub Actions устанавливает все дополнения и запускает эти проверки.
 
 ## Использование в PyGridAnalysis
 

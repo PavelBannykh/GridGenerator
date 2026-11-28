@@ -1,0 +1,148 @@
+import cmath
+import math
+
+import numpy as np
+import pytest
+
+pp = pytest.importorskip("pandapower")
+
+from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.pandapower_converter import grid_to_pandapower
+
+
+def _run_and_check(grid):
+    before_buses = [vars(bus).copy() for bus in grid.bus_list]
+    before_lines = [tuple(getattr(line, name) for name in Line.__slots__)
+                    for line in grid.line_list]
+    net, mapping = grid_to_pandapower(grid)
+    assert len(net.bus) == len(grid.bus_list)
+    assert len(net.line) + len(net.trafo) == len(grid.line_list)
+    assert len(net.trafo) == sum(line.is_transformer for line in grid.line_list)
+    assert set(mapping.bus_to_pp) == set(grid.bus_list)
+    assert set(mapping.line_to_pp) == set(grid.line_list)
+    assert set(mapping.pp_to_bus.values()) == set(grid.bus_list)
+    assert set(mapping.pp_line_to_line.values()) | set(mapping.pp_trafo_to_line.values()) == set(grid.line_list)
+
+    pp.runpp(net, max_iteration=100, tolerance_mva=1e-10, numba=False)
+    assert net.converged
+    assert np.isfinite(net.res_bus[["vm_pu", "va_degree"]].to_numpy()).all()
+    assert (net.res_bus.vm_pu > 0).all()
+    for table in (net.res_line, net.res_trafo):
+        assert np.isfinite(table[["pl_mw", "ql_mvar"]].to_numpy()).all()
+    for component, loss_column in (("p_mw", "pl_mw"), ("q_mvar", "ql_mvar")):
+        supply = sum(table[component].sum()
+                     for table in (net.res_ext_grid, net.res_gen, net.res_sgen))
+        demand = net.res_load[component].sum() + net.res_shunt[component].sum()
+        losses = net.res_line[loss_column].sum() + net.res_trafo[loss_column].sum()
+        assert supply == pytest.approx(demand + losses, abs=1e-6)
+    assert before_buses == [vars(bus) for bus in grid.bus_list]
+    assert before_lines == [tuple(getattr(line, name) for name in Line.__slots__)
+                            for line in grid.line_list]
+    return net
+
+
+@pytest.mark.parametrize("profile_name", sorted(PROFILE_CATALOG))
+def test_generate_convert_and_solve_all_profiles_at_explicit_light_load(profile_name):
+    # Random catalogue parameters do not guarantee a feasible operating point.
+    # The test deliberately sets both load and generation ranges to 10%.
+    profile = get_profile(profile_name)
+    for level in profile.voltage_levels:
+        level.load_p_mw = tuple(value * 0.1 for value in level.load_p_mw)
+        level.gen_p_mw = tuple(value * 0.1 for value in level.gen_p_mw)
+    _run_and_check(generate_grid(24, profile, seed=42))
+
+
+@pytest.mark.parametrize("profile_name", ["simple_110", "M4"])
+def test_generate_convert_and_solve_unmodified_profiles(profile_name):
+    _run_and_check(generate_grid(24, get_profile(profile_name), seed=42))
+
+
+def _bus(number, voltage, kind, *, p_load=0.0, q_load=0.0):
+    return Bus(number, voltage, kind, p_load=p_load, q_load=q_load,
+               p_gen=0.0, q_gen=0.0, q_min=-10.0, q_max=10.0,
+               v_inst=voltage, g_sh=0.0, b_sh=0.0)
+
+
+@pytest.mark.parametrize("start_kv,end_kv,tap", [
+    (110.0, 110.0, 1.0),
+    (110.0, 10.0, 1.0),
+    (110.0, 10.0, 0.95),
+    (110.0, 10.0, 1.05),
+    (10.0, 110.0, 1.0),
+    (10.0, 110.0, 0.95),
+    (10.0, 110.0, 1.05),
+])
+@pytest.mark.parametrize("b_sign", [-1, 1])
+def test_terminal_powers_preserve_shunt_sign_ratio_and_impedance(start_kv, end_kv, tap, b_sign):
+    start = _bus(1, start_kv, BusType.VD)
+    end = _bus(2, end_kv, BusType.PQ, p_load=5.0, q_load=2.0)
+    scale = (start_kv / 110.0)**2
+    line = Line(start, end, r=2.0 * scale, x=10.0 * scale,
+                g=1e-5 / scale, b=b_sign * 1e-4 / scale,
+                kt=end_kv / start_kv * tap)
+    grid = Grid([start, end], [line])
+    net, mapping = grid_to_pandapower(grid)
+    pp.runpp(net, tolerance_mva=1e-10, numba=False)
+    assert net.converged
+
+    def voltage(bus):
+        row = net.res_bus.loc[mapping.bus_to_pp[bus]]
+        return cmath.rect(row.vm_pu * bus.u_nom, math.radians(row.va_degree))
+
+    vs, ve = voltage(start), voltage(end)
+    # Independently evaluate the source model's terminal power equations.
+    current_start = (vs - ve / line.kt) / complex(line.r, line.x)
+    shunt = complex(line.g, line.b)
+    if line.is_transformer:
+        expected_start = vs * current_start.conjugate() + abs(vs)**2 * shunt
+        expected_end = -ve * (current_start / line.kt).conjugate()
+        assert len(net.shunt) == 1
+        assert net.shunt.iloc[0].bus == mapping.bus_to_pp[start]
+    else:
+        expected_start = vs * current_start.conjugate() + abs(vs)**2 * shunt / 2
+        expected_end = -ve * current_start.conjugate() + abs(ve)**2 * shunt / 2
+    actual_start = complex(net.res_ext_grid.p_mw.sum(), net.res_ext_grid.q_mvar.sum())
+    assert actual_start == pytest.approx(expected_start, abs=1e-7)
+    assert expected_end == pytest.approx(-complex(end.p_load, end.q_load), abs=1e-7)
+
+
+@pytest.mark.parametrize("f_hz", [50.0, 60.0])
+@pytest.mark.parametrize("b_sign", [-1, 1])
+def test_line_capacitance_and_bus_shunt_units(f_hz, b_sign):
+    start = _bus(1, 110.0, BusType.VD)
+    end = _bus(2, 110.0, BusType.PQ, p_load=5, q_load=2)
+    end.g_sh, end.b_sh = 1e-5, b_sign * 1e-4
+    line = Line(start, end, r=2, x=10, g=0, b=-2e-4, kt=1)
+    net, mapping = grid_to_pandapower(Grid([start, end], [line]), f_hz=f_hz)
+    assert net.line.iloc[0].c_nf_per_km == pytest.approx(2e-4 * 1e9 / (2 * math.pi * f_hz))
+    pp.runpp(net, numba=False)
+    voltage_kv = net.res_bus.at[mapping.bus_to_pp[end], "vm_pu"] * end.u_nom
+    assert net.res_shunt.p_mw.sum() == pytest.approx(end.g_sh * voltage_kv**2)
+    assert net.res_shunt.q_mvar.sum() == pytest.approx(end.b_sh * voltage_kv**2)
+
+
+def test_pq_reactive_only_generation_is_preserved():
+    start = _bus(1, 110.0, BusType.VD)
+    end = _bus(2, 110.0, BusType.PQ)
+    end.q_gen = 1.0
+    grid = Grid([start, end], [Line(start, end, r=2, x=10, g=0, b=0, kt=1)])
+    net = _run_and_check(grid)
+    assert len(net.sgen) == 1
+    assert net.res_sgen.q_mvar.sum() == pytest.approx(1.0)
+    assert net.res_ext_grid.q_mvar.sum() < 0
+
+
+def test_conversion_rejects_mismatched_nominal_voltages_without_transformer():
+    start = _bus(1, 110.0, BusType.VD)
+    end = _bus(2, 10.0, BusType.PQ)
+    grid = Grid([start, end], [Line(start, end, r=2, x=10, g=0, b=0, kt=1)])
+    with pytest.raises(ValueError, match="equal nominal voltages"):
+        grid_to_pandapower(grid)
+    assert end.u_nom == 10.0
+
+
+@pytest.mark.parametrize("options", [{"f_hz": 0}, {"f_hz": float("nan")}, {"sn_mva": -1}])
+def test_conversion_rejects_invalid_base_values(options):
+    with pytest.raises(ValueError, match="finite and positive"):
+        grid_to_pandapower(generate_grid(2, get_profile("simple_110"), seed=42), **options)
