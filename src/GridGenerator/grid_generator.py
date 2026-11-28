@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import random
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional
 
 from GridGenerator.model.Bus import Bus
 from GridGenerator.model.EnumSet import BusType
@@ -17,7 +17,6 @@ from GridGenerator.model.Line import Line
 from GridGenerator.grid_profile import (
     MIN_BUSES_PER_LEVEL,
     GridProfile,
-    TransformerConfig,
     VoltageLevelConfig,
 )
 from GridGenerator.parameters import (
@@ -150,83 +149,6 @@ def _pick_slack_bus(
     return slack
 
 
-def _find_transformer_config(
-    transformers: List[TransformerConfig],
-    from_kv: float,
-    to_kv: float,
-) -> Optional[TransformerConfig]:
-    """Ищет конфигурацию трансформатора для пары уровней.
-
-    Args:
-        transformers: Список конфигураций трансформаторов.
-        from_kv: Напряжение ВН.
-        to_kv: Напряжение НН.
-
-    Returns:
-        Конфигурация или ``None``, если не найдена.
-    """
-    for tc in transformers:
-        if abs(tc.from_kv - from_kv) < 0.1 and abs(tc.to_kv - to_kv) < 0.1:
-            return tc
-    return None
-
-
-def _ensure_connectivity(
-    level_buses: Dict[float, List[Bus]],
-    all_lines: List[Line],
-    profile: GridProfile,
-    *,
-    rng: random.Random,
-) -> None:
-    """Гарантирует связность между уровнями напряжения.
-
-    Если уровни не связаны трансформаторами (нет подходящей
-    конфигурации), создаёт «аварийную» связь с усреднёнными
-    параметрами.
-
-    Args:
-        level_buses: Словарь узлов по уровням.
-        all_lines: Общий список линий (будет дополнен).
-        profile: Профиль сети.
-        rng: Генератор случайных чисел текущей сети.
-    """
-    voltages = sorted(level_buses.keys(), reverse=True)
-
-    for i in range(len(voltages) - 1):
-        hv_kv = voltages[i]
-        lv_kv = voltages[i + 1]
-
-        # Проверяем, есть ли уже трансформатор между уровнями
-        has_link = any(
-            (abs(ln.start_bus.u_nom - hv_kv) < 0.1
-             and abs(ln.end_bus.u_nom - lv_kv) < 0.1)
-            or
-            (abs(ln.start_bus.u_nom - lv_kv) < 0.1
-             and abs(ln.end_bus.u_nom - hv_kv) < 0.1)
-            for ln in all_lines
-        )
-        if has_link:
-            continue
-
-        # Добавляем аварийную связь с условными параметрами:
-        # r ≈ 1 Ом, x ≈ 20 Ом — порядок величин для
-        # автотрансформатора 220/110 кВ, 125 МВА.
-        hv_bus = rng.choice(level_buses[hv_kv])
-        lv_bus = rng.choice(level_buses[lv_kv])
-        kt = hv_kv / lv_kv
-
-        line = Line(
-            start_bus=hv_bus,
-            end_bus=lv_bus,
-            r=1.0,
-            x=20.0,
-            g=0.0,
-            b=0.0,
-            kt=kt,
-        )
-        all_lines.append(line)
-
-
 def _create_parallel_lines(
     lines: List[Line],
     level_cfg: VoltageLevelConfig,
@@ -277,7 +199,8 @@ def generate_grid(
         1. Распределяет узлы по уровням напряжения.
         2. Создаёт узлы (Bus) для каждого уровня.
         3. Строит внутреннюю топологию каждого уровня.
-        4. Соединяет уровни межуровневыми трансформаторами.
+        4. Соединяет уровни по заданным парам трансформаторов
+           в порядке убывания напряжений ВН, затем НН.
         5. Назначает балансирующий (VD) узел.
         6. Назначает нагрузки и генерацию.
         7. Собирает :class:`Grid`.
@@ -292,8 +215,8 @@ def generate_grid(
         Готовый объект :class:`Grid`.
 
     Raises:
-        ValueError: Если параметры профиля некорректны
-            (недостаточно узлов, пустой список уровней).
+        ProfileValidationError: Если параметры запуска или профиля
+            некорректны, включая несвязный граф уровней напряжения.
 
     Example:
         >>> from GridGenerator.profiles import get_profile
@@ -330,10 +253,7 @@ def generate_grid(
 
     # Уровни НН, топология которых строится при межуровневом соединении
     # (используется только в режиме radial_overall)
-    radial_lv_kv: Set[float] = set()
-    if profile.radial_overall:
-        for tr_cfg in profile.transformers:
-            radial_lv_kv.add(tr_cfg.to_kv)
+    radial_lv_kv = {tr_cfg.to_kv for tr_cfg in profile.transformers} if profile.radial_overall else set()
 
     # 3. Построение внутренней топологии каждого уровня
     all_lines: List[Line] = []
@@ -368,18 +288,8 @@ def generate_grid(
         all_lines.extend(parallel)
 
     # 4. Межуровневые трансформаторы
-    voltages_sorted = sorted(level_buses.keys(), reverse=True)
-
-    for i in range(len(voltages_sorted) - 1):
-        hv_kv = voltages_sorted[i]
-        lv_kv = voltages_sorted[i + 1]
-
-        tr_cfg_or_none: Optional[TransformerConfig] = _find_transformer_config(
-            profile.transformers, from_kv=hv_kv, to_kv=lv_kv,
-        )
-        if tr_cfg_or_none is None:
-            continue
-        tr_cfg = tr_cfg_or_none
+    for tr_cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
+        hv_kv, lv_kv = tr_cfg.from_kv, tr_cfg.to_kv
 
         if profile.radial_overall:
             # Радиальный режим: НН-узлы разбиваются на независимые
@@ -416,9 +326,6 @@ def generate_grid(
                 for _ in range(tr_cfg.parallel_count):
                     tr_line = create_transformer_line(hv_bus, lv_bus, tr_cfg, rng=rng)
                     all_lines.append(tr_line)
-
-    # 4а. Гарантируем связность
-    _ensure_connectivity(level_buses, all_lines, profile, rng=rng)
 
     # 5. Балансирующий узел
     slack = _pick_slack_bus(

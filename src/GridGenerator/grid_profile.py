@@ -12,6 +12,7 @@ import math
 from numbers import Real
 from typing import List, Literal, Tuple
 
+import networkx as nx
 
 MIN_BUSES_PER_LEVEL = 2
 _UNSPECIFIED = object()
@@ -165,18 +166,18 @@ class GridProfile:
         name: Название профиля (для логирования/отладки).
         voltage_levels: Список конфигураций уровней напряжения
             (от высшего к низшему).
-        transformers: Список конфигураций межуровневых
-            трансформаторов.
+        transformers: Уникальные пары объявленных уровней ВН и НН.
+            Пары должны образовывать связный граф уровней. Генератор
+            обрабатывает их по убыванию напряжений ВН, затем НН.
         slack_voltage_kv: Напряжение, на котором размещается
             балансирующий (VD) узел.
         slack_v_set_pu: Уставка напряжения балансирующего узла
             (в о.е. от номинала).
-        radial_overall: Если ``True``, топология всей сети
-            (включая трансформаторные связи между уровнями)
-            строится радиальной. НН-уровни разбиваются на
-            независимые радиальные поддеревья (по одному на
-            трансформаторную подстанцию). Предназначено для
-            распределительных сетей 10/6/0,4 кВ.
+        radial_overall: Если ``True``, пары уровней образуют дерево
+            с одним питающим уровнем для каждого уровня НН.
+            НН-уровень разбивается на поддеревья, каждое с одним
+            трансформаторным присоединением к питающему уровню.
+            Параллельные линии учитываются как одна связь в графе.
     """
 
     name: str = "custom"
@@ -255,6 +256,7 @@ class GridProfile:
 
         if fractions_are_valid and not any(fractions):
             add("voltage_levels", "The sum of bus_fraction values must be positive.")
+        levels_are_valid = levels_are_sequence and bool(levels) and len(voltages) == len(levels)
 
         slack_error = _number_error(self.slack_voltage_kv, minimum=0, strict_minimum=True)
         add("slack_voltage_kv", slack_error)
@@ -269,15 +271,47 @@ class GridProfile:
         if not isinstance(transformers, (list, tuple)):
             add("transformers", "Must be a list or tuple of transformer configurations.")
         else:
+            level_graph = nx.DiGraph()
+            level_graph.add_nodes_from(voltages)
+            pairs_are_valid = True
             for index, transformer in enumerate(transformers):
                 path = f"transformers[{index}]"
                 if not isinstance(transformer, TransformerConfig):
                     add(path, "Must be a TransformerConfig.")
+                    pairs_are_valid = False
                     continue
+                endpoints_are_valid = True
                 for field_name in ("from_kv", "to_kv"):
-                    add(f"{path}.{field_name}", _number_error(
-                        getattr(transformer, field_name), minimum=0, strict_minimum=True
-                    ))
+                    voltage = getattr(transformer, field_name)
+                    reason = _number_error(voltage, minimum=0, strict_minimum=True)
+                    if reason is None and levels_are_valid and voltage not in voltages:
+                        reason = f"Voltage level {voltage:g} kV is not declared."
+                    add(f"{path}.{field_name}", reason)
+                    if reason is not None:
+                        endpoints_are_valid = False
+
+                if endpoints_are_valid and levels_are_valid:
+                    high, low = transformer.from_kv, transformer.to_kv
+                    if high <= low:
+                        add(
+                            f"{path}.from_kv",
+                            "High-side voltage must be greater than low-side voltage.",
+                        )
+                        pairs_are_valid = False
+                    elif level_graph.has_edge(high, low):
+                        add(path, f"Duplicate transformer pair {high:g}/{low:g} kV.")
+                        pairs_are_valid = False
+                    else:
+                        # При строгом убывании напряжения две входящие пары
+                        # уже исключают дерево, ориентированное от одной вершины.
+                        if self.radial_overall is True and level_graph.in_degree(low):
+                            add(
+                                f"{path}.to_kv",
+                                f"Radial profile requires a single parent for voltage level {low:g} kV.",
+                            )
+                        level_graph.add_edge(high, low)
+                else:
+                    pairs_are_valid = False
                 add(f"{path}.r_ohm", _range_error(
                     transformer.r_ohm, minimum=0, strict_minimum=True
                 ))
@@ -287,6 +321,25 @@ class GridProfile:
                     value = getattr(transformer, field_name)
                     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                         add(f"{path}.{field_name}", "Must be a positive integer.")
+
+            if levels_are_valid and pairs_are_valid:
+                components = sorted(
+                    (sorted(group, reverse=True) for group in nx.weakly_connected_components(level_graph)),
+                    reverse=True,
+                )
+                if len(components) > 1:
+                    isolated = [component[0] for component in components if len(component) == 1]
+                    if isolated:
+                        names = ", ".join(f"{voltage:g} kV" for voltage in isolated)
+                        add("transformers", f"Isolated voltage levels: {names}.")
+                    else:
+                        groups = " | ".join(
+                            "/".join(f"{voltage:g}" for voltage in group) for group in components
+                        )
+                        add(
+                            "transformers",
+                            f"Voltage levels must be connected. Separate groups (kV): {groups}.",
+                        )
 
         if bus_count is not _UNSPECIFIED:
             if not isinstance(bus_count, int) or isinstance(bus_count, bool):
