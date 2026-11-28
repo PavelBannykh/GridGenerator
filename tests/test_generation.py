@@ -1,12 +1,16 @@
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 from pathlib import Path
+import random
+from threading import Barrier
 
 import networkx as nx
 import pytest
 
 from conftest import SNAPSHOT_FORMAT, snapshot, snapshot_sha256
 from GridGenerator import PROFILE_CATALOG, GridProfile, generate_grid, get_profile
+from GridGenerator import grid_generator
 from GridGenerator.model import Bus, BusType, Grid, Line
 
 
@@ -56,6 +60,40 @@ def test_seed_reproduces_control_grid(profile_name):
     assert snapshot_sha256(first) == BASELINE["sha256"][profile_name], (
         "If this change is intentional, record the reason and update the control snapshot."
     )
+
+
+@pytest.mark.parametrize("seed", [42, None])
+def test_generate_grid_preserves_module_random_state(seed):
+    before = random.getstate()
+
+    generate_grid(24, get_profile("M4"), seed=seed)
+
+    assert random.getstate() == before
+
+
+def test_concurrent_generation_preserves_seeded_results(monkeypatch):
+    profile = get_profile("M4")
+    seeds = (42, 101, 42, 101)
+    expected = {
+        seed: snapshot(generate_grid(24, profile, seed=seed)) for seed in (42, 101)
+    }
+
+    # Every call must reach topology generation before any call draws from its RNG.
+    barrier = Barrier(len(seeds), timeout=10)
+    build_topology = grid_generator.build_level_topology
+
+    def synchronized_build_topology(*args, **kwargs):
+        barrier.wait()
+        return build_topology(*args, **kwargs)
+
+    def generate_snapshot(seed):
+        return snapshot(generate_grid(24, profile, seed=seed))
+
+    monkeypatch.setattr(grid_generator, "build_level_topology", synchronized_build_topology)
+    with ThreadPoolExecutor(max_workers=len(seeds)) as executor:
+        actual = list(executor.map(generate_snapshot, seeds))
+
+    assert actual == [expected[seed] for seed in seeds]
 
 
 def test_profiles_are_independent_instances():

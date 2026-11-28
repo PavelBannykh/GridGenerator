@@ -21,16 +21,9 @@ from GridGenerator.grid_profile import (
 )
 
 
-def _uniform(rng: Tuple[float, float]) -> float:
-    """Возвращает случайное число из диапазона ``(min, max)``.
-
-    Args:
-        rng: Кортеж ``(min_val, max_val)``.
-
-    Returns:
-        Случайное значение из равномерного распределения.
-    """
-    return random.uniform(rng[0], rng[1])
+def _uniform(bounds: Tuple[float, float], *, rng: random.Random) -> float:
+    """Возвращает равномерно распределённое число из заданных границ."""
+    return rng.uniform(bounds[0], bounds[1])
 
 
 # ======================================================================
@@ -42,6 +35,8 @@ def create_line_from_edge(
     start_bus: Bus,
     end_bus: Bus,
     level_cfg: VoltageLevelConfig,
+    *,
+    rng: random.Random,
 ) -> Line:
     """Создаёт линию с параметрами уровня напряжения.
 
@@ -55,14 +50,15 @@ def create_line_from_edge(
         start_bus: Начальный узел.
         end_bus: Конечный узел.
         level_cfg: Конфигурация уровня напряжения.
+        rng: Генератор случайных чисел текущей сети.
 
     Returns:
         Объект :class:`Line` с заполненными параметрами.
     """
-    length_km = _uniform(level_cfg.line_length_km)
-    r0 = _uniform(level_cfg.line_r0)
-    x0 = _uniform(level_cfg.line_x0)
-    b0 = _uniform(level_cfg.line_b0)
+    length_km = _uniform(level_cfg.line_length_km, rng=rng)
+    r0 = _uniform(level_cfg.line_r0, rng=rng)
+    x0 = _uniform(level_cfg.line_x0, rng=rng)
+    b0 = _uniform(level_cfg.line_b0, rng=rng)
 
     r = r0 * length_km
     x = x0 * length_km
@@ -84,6 +80,8 @@ def create_transformer_line(
     hv_bus: Bus,
     lv_bus: Bus,
     tr_cfg: TransformerConfig,
+    *,
+    rng: random.Random,
 ) -> Line:
     """Создаёт линию-трансформатор между уровнями напряжения.
 
@@ -97,12 +95,13 @@ def create_transformer_line(
         hv_bus: Узел высшего напряжения.
         lv_bus: Узел низшего напряжения.
         tr_cfg: Конфигурация трансформатора.
+        rng: Генератор случайных чисел текущей сети.
 
     Returns:
         Объект :class:`Line` с ``kt != 1``.
     """
-    r = _uniform(tr_cfg.r_ohm)
-    x = _uniform(tr_cfg.x_ohm)
+    r = _uniform(tr_cfg.r_ohm, rng=rng)
+    x = _uniform(tr_cfg.x_ohm, rng=rng)
 
     kt = lv_bus.u_nom / hv_bus.u_nom
 
@@ -125,6 +124,8 @@ def create_transformer_line(
 def assign_loads(
     buses: List[Bus],
     level_cfg: VoltageLevelConfig,
+    *,
+    rng: random.Random,
 ) -> None:
     """Назначает случайную нагрузку узлам уровня напряжения.
 
@@ -135,6 +136,7 @@ def assign_loads(
     Args:
         buses: Узлы данного уровня напряжения.
         level_cfg: Конфигурация уровня.
+        rng: Генератор случайных чисел текущей сети.
     """
     if level_cfg.load_fraction <= 0:
         return
@@ -148,11 +150,11 @@ def assign_loads(
     if n_loaded == 0:
         return
 
-    selected = random.sample(candidates, n_loaded)
+    selected = rng.sample(candidates, n_loaded)
 
     for bus in selected:
-        p = _uniform(level_cfg.load_p_mw)
-        cos_phi = _uniform(level_cfg.load_cos_phi)
+        p = _uniform(level_cfg.load_p_mw, rng=rng)
+        cos_phi = _uniform(level_cfg.load_cos_phi, rng=rng)
         # Q = P * tan(arccos(cos_phi))
         tg = math.tan(math.acos(cos_phi))
         q = p * tg
@@ -167,6 +169,7 @@ def assign_generation(
     buses: List[Bus],
     level_cfg: VoltageLevelConfig,
     *,
+    rng: random.Random,
     exclude_ids: Optional[Set[int]] = None,
 ) -> None:
     """Назначает генерацию (PV-узлы) на уровне напряжения.
@@ -177,6 +180,7 @@ def assign_generation(
     Args:
         buses: Узлы данного уровня.
         level_cfg: Конфигурация уровня.
+        rng: Генератор случайных чисел текущей сети.
         exclude_ids: Множество id узлов, которые нельзя
             переводить в PV (например, VD-узел).
     """
@@ -196,11 +200,11 @@ def assign_generation(
     if n_gen == 0:
         return
 
-    selected = random.sample(candidates, n_gen)
+    selected = rng.sample(candidates, n_gen)
 
     for bus in selected:
-        p_gen = _uniform(level_cfg.gen_p_mw)
-        v_set_pu = _uniform(level_cfg.gen_v_set_pu)
+        p_gen = _uniform(level_cfg.gen_p_mw, rng=rng)
+        v_set_pu = _uniform(level_cfg.gen_v_set_pu, rng=rng)
         q_lim = level_cfg.gen_q_limits_pu
 
         bus.type = BusType.PV

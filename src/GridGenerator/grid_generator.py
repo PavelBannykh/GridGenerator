@@ -121,6 +121,8 @@ def _pick_slack_bus(
     level_buses: Dict[float, List[Bus]],
     slack_kv: float,
     slack_v_pu: float,
+    *,
+    rng: random.Random,
 ) -> Bus:
     """Выбирает балансирующий (VD) узел.
 
@@ -130,6 +132,7 @@ def _pick_slack_bus(
         level_buses: Словарь ``{voltage_kv: [Bus, ...]}``.
         slack_kv: Напряжение уровня для балансирующего узла.
         slack_v_pu: Уставка напряжения VD-узла, о.е.
+        rng: Генератор случайных чисел текущей сети.
 
     Returns:
         Выбранный VD-узел.
@@ -138,7 +141,7 @@ def _pick_slack_bus(
     best_kv = min(level_buses.keys(), key=lambda kv: abs(kv - slack_kv))
     buses = level_buses[best_kv]
 
-    slack = random.choice(buses)
+    slack = rng.choice(buses)
     slack.type = BusType.VD
     slack.v_inst = slack.u_nom * slack_v_pu
     slack.p_load = 0.0
@@ -173,6 +176,8 @@ def _ensure_connectivity(
     level_buses: Dict[float, List[Bus]],
     all_lines: List[Line],
     profile: GridProfile,
+    *,
+    rng: random.Random,
 ) -> None:
     """Гарантирует связность между уровнями напряжения.
 
@@ -184,6 +189,7 @@ def _ensure_connectivity(
         level_buses: Словарь узлов по уровням.
         all_lines: Общий список линий (будет дополнен).
         profile: Профиль сети.
+        rng: Генератор случайных чисел текущей сети.
     """
     voltages = sorted(level_buses.keys(), reverse=True)
 
@@ -206,8 +212,8 @@ def _ensure_connectivity(
         # Добавляем аварийную связь с условными параметрами:
         # r ≈ 1 Ом, x ≈ 20 Ом — порядок величин для
         # автотрансформатора 220/110 кВ, 125 МВА.
-        hv_bus = random.choice(level_buses[hv_kv])
-        lv_bus = random.choice(level_buses[lv_kv])
+        hv_bus = rng.choice(level_buses[hv_kv])
+        lv_bus = rng.choice(level_buses[lv_kv])
         kt = hv_kv / lv_kv
 
         line = Line(
@@ -225,6 +231,8 @@ def _ensure_connectivity(
 def _create_parallel_lines(
     lines: List[Line],
     level_cfg: VoltageLevelConfig,
+    *,
+    rng: random.Random,
 ) -> List[Line]:
     """Создаёт параллельные копии части линий уровня.
 
@@ -234,6 +242,7 @@ def _create_parallel_lines(
     Args:
         lines: Список линий уровня напряжения.
         level_cfg: Конфигурация уровня.
+        rng: Генератор случайных чисел текущей сети.
 
     Returns:
         Список параллельных линий (может быть пустым).
@@ -243,12 +252,12 @@ def _create_parallel_lines(
         return []
 
     n_parallel = max(1, round(fraction * len(lines)))
-    selected = random.sample(lines, min(n_parallel, len(lines)))
+    selected = rng.sample(lines, min(n_parallel, len(lines)))
 
     parallel: List[Line] = []
     for original in selected:
         copy = create_line_from_edge(
-            original.start_bus, original.end_bus, level_cfg,
+            original.start_bus, original.end_bus, level_cfg, rng=rng,
         )
         parallel.append(copy)
 
@@ -262,6 +271,8 @@ def generate_grid(
     seed: Optional[int] = None,
 ) -> Grid:
     """Генерирует случайную электрическую сеть.
+
+    Каждый вызов использует собственный генератор случайных чисел.
 
     Алгоритм:
         1. Распределяет узлы по уровням напряжения.
@@ -292,8 +303,7 @@ def generate_grid(
         >>> len(grid.bus_list)
         10
     """
-    if seed is not None:
-        random.seed(seed)
+    rng = random.Random(seed)
 
     if not profile.voltage_levels:
         raise ValueError("Profile must have at least one voltage level.")
@@ -348,14 +358,15 @@ def generate_grid(
             buses=buses,
             topology=topology,
             ring_density=ring_density,
+            rng=rng,
         )
         level_lines: List[Line] = []
         for start, end in edges:
-            line = create_line_from_edge(start, end, cfg)
+            line = create_line_from_edge(start, end, cfg, rng=rng)
             level_lines.append(line)
 
         # Параллельные линии
-        parallel = _create_parallel_lines(level_lines, cfg)
+        parallel = _create_parallel_lines(level_lines, cfg, rng=rng)
         all_lines.extend(level_lines)
         all_lines.extend(parallel)
 
@@ -383,17 +394,18 @@ def generate_grid(
                 hv_buses=level_buses[hv_kv],
                 lv_buses=level_buses[lv_kv],
                 fraction=tr_cfg.fraction,
+                rng=rng,
             )
             lv_cfg = level_cfg_map[lv_kv]
             lv_level_lines: List[Line] = []
             for start, end in lv_internal:
-                line = create_line_from_edge(start, end, lv_cfg)
+                line = create_line_from_edge(start, end, lv_cfg, rng=rng)
                 lv_level_lines.append(line)
-            parallel_lv = _create_parallel_lines(lv_level_lines, lv_cfg)
+            parallel_lv = _create_parallel_lines(lv_level_lines, lv_cfg, rng=rng)
             all_lines.extend(lv_level_lines)
             all_lines.extend(parallel_lv)
             for hv_bus, lv_bus in tr_edges:
-                tr_line = create_transformer_line(hv_bus, lv_bus, tr_cfg)
+                tr_line = create_transformer_line(hv_bus, lv_bus, tr_cfg, rng=rng)
                 all_lines.append(tr_line)
         else:
             tr_edges_std = connect_voltage_levels(
@@ -401,29 +413,32 @@ def generate_grid(
                 lv_buses=level_buses[lv_kv],
                 fraction=tr_cfg.fraction,
                 count_per_node=tr_cfg.count_per_node,
+                rng=rng,
             )
             for hv_bus, lv_bus in tr_edges_std:
                 for _ in range(tr_cfg.parallel_count):
-                    tr_line = create_transformer_line(hv_bus, lv_bus, tr_cfg)
+                    tr_line = create_transformer_line(hv_bus, lv_bus, tr_cfg, rng=rng)
                     all_lines.append(tr_line)
 
     # 4а. Гарантируем связность
-    _ensure_connectivity(level_buses, all_lines, profile)
+    _ensure_connectivity(level_buses, all_lines, profile, rng=rng)
 
     # 5. Балансирующий узел
     slack = _pick_slack_bus(
         level_buses,
         slack_kv=profile.slack_voltage_kv,
         slack_v_pu=profile.slack_v_set_pu,
+        rng=rng,
     )
 
     # 6. Нагрузка и генерация
     for kv, buses in level_buses.items():
         cfg = level_cfg_map[kv]
-        assign_loads(buses, cfg)
+        assign_loads(buses, cfg, rng=rng)
         assign_generation(
             buses, cfg,
             exclude_ids={slack.id},
+            rng=rng,
         )
 
     # 7. Сборка Grid
