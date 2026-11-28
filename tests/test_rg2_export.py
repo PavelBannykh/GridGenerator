@@ -251,7 +251,7 @@ def test_failed_replace_preserves_existing_rg2(tmp_path, monkeypatch):
         assert destination.read_bytes() == b"previous file"
         raise PermissionError("File is locked")
 
-    monkeypatch.setattr(os, "replace", reject_replace)
+    monkeypatch.setattr(Path, "replace", reject_replace)
     with pytest.raises(PermissionError, match="locked"):
         export_grid_to_rg2(Grid([], []), destination)
     assert destination.read_bytes() == b"previous file"
