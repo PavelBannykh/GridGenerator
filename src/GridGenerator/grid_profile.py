@@ -8,14 +8,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 import math
 from numbers import Real
-from typing import List, Literal, Tuple
+from typing import List, Tuple
 
 import networkx as nx
 
 MIN_BUSES_PER_LEVEL = 2
 _UNSPECIFIED = object()
+
+
+class Topology(StrEnum):
+    """Тип топологии уровня напряжения."""
+
+    RADIAL = "radial"
+    RING = "ring"
+    MESH = "mesh"
 
 
 class ProfileValidationError(ValueError):
@@ -62,6 +71,18 @@ def _range_error(value: object, **bounds) -> str | None:
     return None
 
 
+def _topology_density_error(topology: object, density: object) -> str | None:
+    if reason := _number_error(density, minimum=0, maximum=1):
+        return reason
+    if not isinstance(topology, str):
+        return None
+    if topology == Topology.RADIAL and density != 0:
+        return "Radial topology requires zero ring density."
+    if topology == Topology.MESH and density == 0:
+        return "Mesh topology requires positive ring density."
+    return None
+
+
 @dataclass(slots=True)
 class VoltageLevelConfig:
     """Конфигурация одного уровня напряжения.
@@ -70,10 +91,13 @@ class VoltageLevelConfig:
         voltage_kv: Номинальное напряжение, кВ.
         bus_fraction: Доля узлов на этом уровне (0.0 … 1.0). Доли
             нормализуются по их положительной сумме.
-        topology: Тип топологии — ``"mesh"``, ``"ring"`` или
-            ``"radial"``.
-        ring_density: Плотность дополнительных рёбер-перемычек
-            (0.0 — дерево, 1.0 — много циклов).
+        topology: Тип топологии. ``radial`` строит дерево, ``ring``
+            строит кольцо (одно ребро при двух шинах), ``mesh``
+            строит дерево с перемычками. Принимаются значения
+            :class:`Topology` и соответствующие строки.
+        ring_density: Плотность дополнительных перемычек. Для
+            ``radial`` требуется ноль, для ``mesh`` — положительное значение.
+            Для ``ring`` ноль означает кольцо без перемычек.
         parallel_line_fraction: Доля линий уровня, для которых
             создаётся параллельная цепь (0.0 … 1.0).
         line_r0: Диапазон удельного активного сопротивления,
@@ -104,7 +128,7 @@ class VoltageLevelConfig:
 
     voltage_kv: float
     bus_fraction: float = 1.0
-    topology: Literal["radial", "ring", "mesh"] = "radial"
+    topology: Topology | str = Topology.RADIAL
     ring_density: float = 0.0
     parallel_line_fraction: float = 0.0
 
@@ -177,8 +201,9 @@ class GridProfile:
             балансирующий (VD) узел.
         slack_v_set_pu: Уставка напряжения балансирующего узла
             (в о.е. от номинала).
-        radial_overall: Если ``True``, пары уровней образуют дерево
-            с одним питающим уровнем для каждого уровня НН.
+        radial_overall: Если ``True``, все уровни имеют тип ``radial``,
+            а пары уровней образуют дерево с одним питающим уровнем
+            для каждого уровня НН.
             НН-уровень разбивается на поддеревья, каждое с одним
             трансформаторным присоединением к питающему уровню.
             Параллельные линии учитываются как одна связь в графе.
@@ -233,8 +258,15 @@ class GridProfile:
             else:
                 voltages.add(level.voltage_kv)
 
+            if not isinstance(level.topology, str) or level.topology not in Topology:
+                values = ", ".join(Topology)
+                add(f"{path}.topology", f"Must be one of: {values}.")
+            elif self.radial_overall is True and level.topology != Topology.RADIAL:
+                add(f"{path}.topology", "A radial profile requires radial topology on every level.")
+            add(f"{path}.ring_density", _topology_density_error(level.topology, level.ring_density))
+
             for field_name in (
-                "bus_fraction", "ring_density", "parallel_line_fraction",
+                "bus_fraction", "parallel_line_fraction",
                 "load_fraction", "gen_fraction",
             ):
                 value = getattr(level, field_name)

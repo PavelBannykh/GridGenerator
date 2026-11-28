@@ -31,6 +31,7 @@
 from GridGenerator.grid_generator import generate_grid
 from GridGenerator.grid_profile import (
     GridProfile,
+    Topology,
     TransformerConfig,
     VoltageLevelConfig,
 )
@@ -53,6 +54,7 @@ __all__ = [
     "generate_grid",
     # Конфигурация
     "GridProfile",
+    "Topology",
     "VoltageLevelConfig",
     "TransformerConfig",
     # Каталог профилей

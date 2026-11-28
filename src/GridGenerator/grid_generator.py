@@ -264,17 +264,10 @@ def generate_grid(
             # вместе с разбиением на группы по подстанциям
             continue
         cfg = level_cfg_map[kv]
-        # В радиальном режиме ВН-уровень тоже должен быть деревом:
-        # принудительно задаём топологию "radial" и плотность 0
-        topology = cfg.topology
-        ring_density = cfg.ring_density
-        if profile.radial_overall:
-            topology = "radial"
-            ring_density = 0.0
         edges = build_level_topology(
             buses=buses,
-            topology=topology,
-            ring_density=ring_density,
+            topology=cfg.topology,
+            ring_density=cfg.ring_density,
             rng=rng,
         )
         level_lines: List[Line] = []

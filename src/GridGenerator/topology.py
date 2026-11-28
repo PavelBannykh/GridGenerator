@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+from bisect import bisect_right
 import random
 from typing import List, Set, Tuple
 
+from GridGenerator.grid_profile import Topology, _topology_density_error
 from GridGenerator.model.Bus import Bus
 
 
@@ -45,11 +47,12 @@ def _build_random_tree(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bu
 def _build_ring(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]]:
     """Строит кольцевую топологию (гамильтонов цикл).
 
-    Узлы перемешиваются и соединяются последовательно,
-    последний замыкается на первый.
+    Узлы перемешиваются и соединяются последовательно. При трёх
+    и более узлах последний замыкается на первый, при двух
+    создаётся одно ребро.
 
     Args:
-        buses: Список узлов (минимум 3 для кольца).
+        buses: Список узлов.
         rng: Генератор случайных чисел текущей сети.
 
     Returns:
@@ -81,8 +84,8 @@ def _add_chords(
 ) -> List[Tuple[Bus, Bus]]:
     """Добавляет перемычки (хорды) к существующей топологии.
 
-    Количество добавляемых рёбер: ``max(1, round(density * n_buses))``.
-    Ребро добавляется только если его ещё нет в графе.
+    При положительной плотности выбирает ``max(1, round(density * n_buses))``
+    свободных пар либо все свободные пары, если их меньше.
 
     Args:
         buses: Список узлов.
@@ -93,37 +96,38 @@ def _add_chords(
     Returns:
         Список только новых рёбер-перемычек.
     """
-    if density <= 0 or len(buses) < 3:
+    if density <= 0 or len(buses) < 2:
         return []
 
-    edge_set: Set[Tuple[int, int]] = set()
+    n_buses = len(buses)
+    indices = {bus: index for index, bus in enumerate(buses)}
+    # В строке i идут пары (i, j) для всех j > i. Храним только
+    # начала строк и ранги занятых пар, чтобы не перечислять все пары.
+    row_starts = [i * (2 * n_buses - i - 1) // 2 for i in range(n_buses)]
+    occupied = set()
     for a, b in existing_edges:
-        pair = (min(a.id, b.id), max(a.id, b.id))
-        edge_set.add(pair)
+        i, j = sorted((indices[a], indices[b]))
+        if i != j:
+            occupied.add(row_starts[i] + j - i - 1)
 
-    n_chords = max(1, round(density * len(buses)))
+    free_pairs = row_starts[-1] - len(occupied)
+    n_chords = min(max(1, round(density * n_buses)), free_pairs)
+    # Из ранга занятой пары вычитаем число занятых пар перед ней.
+    # Получаем число свободных пар, предшествующих каждой занятой.
+    free_before_occupied = [rank - index for index, rank in enumerate(sorted(occupied))]
     new_edges: List[Tuple[Bus, Bus]] = []
-    attempts = 0
-    max_attempts = n_chords * 20
-
-    while len(new_edges) < n_chords and attempts < max_attempts:
-        attempts += 1
-        a = rng.choice(buses)
-        b = rng.choice(buses)
-        if a.id == b.id:
-            continue
-        pair = (min(a.id, b.id), max(a.id, b.id))
-        if pair in edge_set:
-            continue
-        edge_set.add(pair)
-        new_edges.append((a, b))
+    for free_rank in rng.sample(range(free_pairs), n_chords):
+        rank = free_rank + bisect_right(free_before_occupied, free_rank)
+        i = bisect_right(row_starts, rank) - 1
+        j = i + 1 + rank - row_starts[i]
+        new_edges.append((buses[i], buses[j]))
 
     return new_edges
 
 
 def build_level_topology(
     buses: List[Bus],
-    topology: str,
+    topology: Topology | str,
     ring_density: float,
     *,
     rng: random.Random,
@@ -132,8 +136,7 @@ def build_level_topology(
 
     Args:
         buses: Узлы данного уровня.
-        topology: Тип топологии: ``"radial"``, ``"ring"``
-            или ``"mesh"``.
+        topology: Тип топологии или соответствующая строка.
         ring_density: Плотность дополнительных перемычек.
         rng: Генератор случайных чисел текущей сети.
 
@@ -141,24 +144,18 @@ def build_level_topology(
         Список рёбер ``(bus_a, bus_b)`` уровня.
 
     Raises:
-        ValueError: Если ``topology`` имеет неизвестное значение.
+        ValueError: Если тип неизвестен или несовместим с плотностью.
     """
+    topology = Topology(topology)
+    if reason := _topology_density_error(topology, ring_density):
+        raise ValueError(reason)
     if len(buses) < 2:
         return []
 
-    if topology == "radial":
-        base_edges = _build_random_tree(buses, rng=rng)
-    elif topology == "ring":
+    if topology == Topology.RING:
         base_edges = _build_ring(buses, rng=rng)
-    elif topology == "mesh":
-        base_edges = _build_random_tree(buses, rng=rng)
-        # Для меш-а базовая плотность перемычек выше
-        ring_density = max(ring_density, 0.15)
     else:
-        raise ValueError(
-            f"Unknown topology type '{topology}'. "
-            f"Use 'radial', 'ring' or 'mesh'."
-        )
+        base_edges = _build_random_tree(buses, rng=rng)
 
     chords = _add_chords(buses, base_edges, density=ring_density, rng=rng)
     return base_edges + chords
