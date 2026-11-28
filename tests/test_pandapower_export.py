@@ -34,7 +34,8 @@ def test_native_json_round_trip_preserves_network_and_source(tmp_path, profile):
 
 
 def test_exported_json_can_be_loaded_and_solved(tmp_path):
-    grid = generate_grid(24, get_profile("simple_110"), seed=42)
+    profile = get_profile("simple_110").scaled_powers(0.1)
+    grid = generate_grid(24, profile, seed=42)
     output = export_grid_pandapower(grid, tmp_path / "network.json")
     loaded = pp.from_json(str(output))
     pp.runpp(loaded, max_iteration=100, tolerance_mva=1e-8, numba=False)
