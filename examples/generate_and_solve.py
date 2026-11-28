@@ -13,7 +13,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=sorted(PROFILE_CATALOG), default="simple_110")
     parser.add_argument("--buses", type=int, default=24)
-    parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--seed", type=int, default=3)
     parser.add_argument("--power-scale", type=float, default=1.0,
                         help="Explicit multiplier for load and generation ranges (default: 1)")
     args = parser.parse_args()
