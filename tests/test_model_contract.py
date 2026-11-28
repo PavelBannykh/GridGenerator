@@ -3,14 +3,14 @@ from importlib import import_module
 import pytest
 
 from conftest import make_bus
-from GridGenerator.model import BusType, Grid, Line
+from GridGenerator.model import BranchKind, BusType, Grid, Line
 
 
 @pytest.mark.parametrize(
     "legacy, current, names",
     [
         ("Bus", "bus", ("Bus",)),
-        ("Line", "line", ("Line",)),
+        ("Line", "line", ("BranchKind", "Line")),
         ("Grid", "grid", ("Grid", "Cycle", "BusConnections")),
         ("EnumSet", "enum_set", ("BusType",)),
         ("InterfaceSet", "interface_set", ()),
@@ -76,9 +76,9 @@ def test_grid_registers_lines_by_endpoint_and_exposes_cycle_orientation():
 def test_legacy_shunt_transfer_preserves_branch_placement():
     start = make_bus(1, 110.0, BusType.PQ)
     middle = make_bus(2, 110.0, BusType.PQ)
-    end = make_bus(3, 10.0, BusType.PQ)
+    end = make_bus(3, 110.0, BusType.PQ)
     ordinary = Line(start, middle, 1.0, 1.0, 0.2, -0.4, 1.0)
-    transformer = Line(middle, end, 1.0, 1.0, 0.3, 0.2, 10 / 110)
+    transformer = Line(middle, end, 1.0, 1.0, 0.3, 0.2, 1.0, kind=BranchKind.TRANSFORMER)
     grid = Grid([start, middle, end], [ordinary, transformer])
 
     with pytest.warns(DeprecationWarning, match="transfer_shunt_to_buses"):

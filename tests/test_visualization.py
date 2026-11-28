@@ -3,9 +3,12 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyArrowPatch
 import pytest
 
+from conftest import make_bus
 from GridGenerator import GridProfile, VoltageLevelConfig, generate_grid
+from GridGenerator.model import BranchKind, BusType, Grid, Line
 from GridVisualization import draw_grid
 
 
@@ -35,5 +38,19 @@ def test_precomputed_positions_skip_layout(monkeypatch):
     fig, ax = draw_grid(grid, pos=positions)
     try:
         assert [label.get_position() for label in ax.texts] == list(positions.values())
+    finally:
+        plt.close(fig)
+
+
+def test_draw_grid_uses_explicit_transformer_style_at_unity_ratio():
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ)
+    ordinary = Line(start, end, 1, 2, 0, 0, 1 + 1e-12)
+    transformer = Line(start, end, 3, 4, 0, 0, 1, kind=BranchKind.TRANSFORMER)
+    grid = Grid([start, end], [ordinary, transformer])
+    fig, ax = draw_grid(grid, pos={start: (0, 0), end: (1, 0)})
+    try:
+        styles = [patch.get_linestyle() for patch in ax.patches if isinstance(patch, FancyArrowPatch)]
+        assert styles == ["-", "--"]
     finally:
         plt.close(fig)

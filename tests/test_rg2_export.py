@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from conftest import make_bus
 from GridGenerator import generate_grid, get_profile
-from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.model import BranchKind, Bus, BusType, Grid, Line
 from GridGenerator.rg2_export import export_grid_to_rg2
 
 
@@ -194,6 +195,19 @@ def test_native_rg2_preserves_node_and_branch_parameters(tmp_path, monkeypatch):
     assert all(row["sta"] == 0 for name in ("node", "vetv") for row in tables[name])
     assert limited.v_inst == 10.5
     assert list(tmp_path.iterdir()) == [destination]
+
+
+def test_native_rg2_honors_explicit_unity_ratio_transformer(tmp_path):
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ)
+    ordinary = Line(start, end, 1, 2, 0, 0, 1 + 1e-12)
+    transformer = Line(start, end, 3, 4, 1e-5, -2e-5, 1, kind=BranchKind.TRANSFORMER)
+    destination = export_grid_to_rg2(Grid([start, end], [ordinary, transformer]), tmp_path / "unity.rg2")
+
+    tables, descriptors = read_rg2(destination)
+    (metadata,) = (field for field in descriptors["vetv"]["fields"] if field["name"] == "tip")
+    labels = metadata["nameref"].split("|")
+    assert [(labels[row["tip"]], row["ktr"]) for row in tables["vetv"]] == [("ЛЭП", 0), ("Тр-р", 1)]
 
 
 @pytest.mark.parametrize("bus_count", [0, 1, 1000])

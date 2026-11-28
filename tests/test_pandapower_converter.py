@@ -8,7 +8,7 @@ pp = pytest.importorskip("pandapower")
 
 from conftest import make_bus, snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.model import BusType, Grid, Line
+from GridGenerator.model import BranchKind, BusType, Grid, Line
 from GridGenerator.pandapower_converter import grid_to_pandapower
 
 
@@ -121,6 +121,23 @@ def test_pq_reactive_only_generation_is_preserved():
     assert len(net.sgen) == 1
     assert net.res_sgen.q_mvar.sum() == pytest.approx(1.0)
     assert net.res_ext_grid.q_mvar.sum() < 0
+
+
+def test_explicit_unity_ratio_transformer_preserves_its_start_shunt():
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ)
+    ordinary = Line(start, end, r=3, x=10, g=0, b=0, kt=1 + 1e-12)
+    transformer = Line(start, end, r=2, x=10, g=1e-5, b=-2e-5, kt=1, kind=BranchKind.TRANSFORMER)
+    net, mapping = grid_to_pandapower(Grid([start, end], [ordinary, transformer]))
+
+    assert len(net.trafo) == 1
+    assert len(net.line) == 1
+    assert net.trafo.at[mapping.line_to_pp[transformer], "hv_bus"] == mapping.bus_to_pp[start]
+    assert net.line.at[mapping.line_to_pp[ordinary], "from_bus"] == mapping.bus_to_pp[start]
+    shunt, = net.shunt.itertuples()
+    assert shunt.bus == mapping.bus_to_pp[start]
+    assert shunt.p_mw == pytest.approx(transformer.g * start.u_nom**2)
+    assert shunt.q_mvar == pytest.approx(transformer.b * start.u_nom**2)
 
 
 def test_conversion_rejects_mismatched_nominal_voltages_without_transformer():

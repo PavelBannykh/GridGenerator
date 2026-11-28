@@ -4,6 +4,7 @@ import pytest
 
 openpyxl = pytest.importorskip("openpyxl")
 
+from conftest import snapshot
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.xlsx_export import export_grid_xlsx
 
@@ -12,7 +13,7 @@ def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tm
     grid = generate_grid(24, get_profile("M1"), seed=42)
     grid.bus_list[0].g_sh = 1.23456789e-7
     grid.bus_list[0].b_sh = -2.34567891e-8
-    original = [vars(bus).copy() for bus in grid.bus_list]
+    original = snapshot(grid)
     output = tmp_path / "сеть с пробелами.xlsx"
     assert export_grid_xlsx(grid, output) == output
     workbook = openpyxl.load_workbook(output)
@@ -42,7 +43,7 @@ def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tm
         assert buses["K2"].number_format == "0.000000E+00"
     finally:
         workbook.close()
-    assert original == [vars(bus) for bus in grid.bus_list]
+    assert original == snapshot(grid)
 
 
 def test_failed_export_preserves_existing_file_and_removes_temporary_file(tmp_path, monkeypatch):

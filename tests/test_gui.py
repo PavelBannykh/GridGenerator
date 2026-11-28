@@ -7,6 +7,7 @@ import openpyxl
 import pandapower as pp
 import pytest
 
+from conftest import snapshot
 from GridGenerator import get_profile
 from GridGenerator.grid_profile import GridProfile
 from GridGenerator.rg2_export import export_grid_to_rg2
@@ -203,7 +204,7 @@ def test_gui_solves_current_grid_and_clears_stale_results(app):
     app.generate()
     finish_generation(app)
     grid = app.grid_model
-    original = [vars(bus).copy() for bus in grid.bus_list]
+    original = snapshot(grid)
     app.power_scale_var.set("0,1")
     app.calculate_power_flow()
     assert app.busy
@@ -216,7 +217,7 @@ def test_gui_solves_current_grid_and_clears_stale_results(app):
     assert app.source_result_table.get_children()
     assert "сошёлся" in app.power_flow_summary_var.get()
     assert "0.1" in app.power_flow_summary_var.get()
-    assert original == [vars(bus) for bus in grid.bus_list]
+    assert original == snapshot(grid)
 
     app.power_scale_var.set("0.2")
     assert app.power_flow_result is None

@@ -5,8 +5,8 @@ import pytest
 pp = pytest.importorskip("pandapower")
 from pandas.testing import assert_frame_equal
 
+from conftest import snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.model import Line
 from GridGenerator.pandapower_converter import grid_to_pandapower
 from GridGenerator.pandapower_export import export_grid_pandapower
 
@@ -15,8 +15,7 @@ from GridGenerator.pandapower_export import export_grid_pandapower
 def test_native_json_round_trip_preserves_network_and_source(tmp_path, profile):
     grid = generate_grid(24, get_profile(profile), seed=42)
     grid.bus_list[0].g_sh, grid.bus_list[0].b_sh = 1e-7, -2e-7
-    original_buses = [vars(bus).copy() for bus in grid.bus_list]
-    original_lines = [tuple(getattr(line, field) for field in Line.__slots__) for line in grid.line_list]
+    original = snapshot(grid)
     expected, _ = grid_to_pandapower(grid)
     output = tmp_path / f"сеть {profile}.json"
     assert export_grid_pandapower(grid, output) == output
@@ -29,8 +28,7 @@ def test_native_json_round_trip_preserves_network_and_source(tmp_path, profile):
         assert_frame_equal(actual_table, expected_table, check_exact=False, rtol=1e-12, atol=1e-14)
     assert len(loaded.line) + len(loaded.trafo) == len(grid.line_list)
     assert not loaded.converged
-    assert original_buses == [vars(bus) for bus in grid.bus_list]
-    assert original_lines == [tuple(getattr(line, field) for field in Line.__slots__) for line in grid.line_list]
+    assert original == snapshot(grid)
 
 
 def test_exported_json_can_be_loaded_and_solved(tmp_path):

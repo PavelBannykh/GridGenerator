@@ -8,7 +8,7 @@ from types import MemberDescriptorType
 from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v2"
+SNAPSHOT_FORMAT = "grid-parameters-v3"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
