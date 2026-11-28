@@ -43,10 +43,7 @@ def _run_and_check(grid):
 def test_generate_convert_and_solve_all_profiles_at_explicit_light_load(profile_name):
     # Random catalogue parameters do not guarantee a feasible operating point.
     # The test deliberately sets both load and generation ranges to 10%.
-    profile = get_profile(profile_name)
-    for level in profile.voltage_levels:
-        level.load_p_mw = tuple(value * 0.1 for value in level.load_p_mw)
-        level.gen_p_mw = tuple(value * 0.1 for value in level.gen_p_mw)
+    profile = get_profile(profile_name).scaled_powers(0.1)
     _run_and_check(generate_grid(24, profile, seed=42))
 
 

@@ -19,11 +19,11 @@ def main() -> None:
     args = parser.parse_args()
     if not math.isfinite(args.power_scale) or args.power_scale <= 0:
         parser.error("--power-scale must be finite and positive")
+    try:
+        profile = get_profile(args.profile).scaled_powers(args.power_scale)
+    except ValueError as error:
+        parser.error(f"--power-scale: {error}")
 
-    profile = get_profile(args.profile)
-    for level in profile.voltage_levels:
-        level.load_p_mw = tuple(value * args.power_scale for value in level.load_p_mw)
-        level.gen_p_mw = tuple(value * args.power_scale for value in level.gen_p_mw)
     grid = generate_grid(args.buses, profile, seed=args.seed)
     net, _ = grid_to_pandapower(grid)
     try:

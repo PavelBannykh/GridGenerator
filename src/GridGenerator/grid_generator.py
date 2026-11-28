@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import random
-from typing import Dict, List, Optional
+from typing import Dict, Iterable, List, Optional
 
 from GridGenerator.model.Bus import Bus
 from GridGenerator.model.EnumSet import BusType
@@ -149,40 +149,22 @@ def _pick_slack_bus(
     return slack
 
 
-def _create_parallel_lines(
-    lines: List[Line],
-    level_cfg: VoltageLevelConfig,
-    *,
+def _build_level_lines(
+    edges: Iterable[tuple[Bus, Bus]],
+    cfg: VoltageLevelConfig,
     rng: random.Random,
 ) -> List[Line]:
-    """Создаёт параллельные копии части линий уровня.
-
-    Каждая параллельная линия создаётся между теми же узлами,
-    что и оригинал, с независимо сгенерированными параметрами.
-
-    Args:
-        lines: Список линий уровня напряжения.
-        level_cfg: Конфигурация уровня.
-        rng: Генератор случайных чисел текущей сети.
-
-    Returns:
-        Список параллельных линий (может быть пустым).
-    """
-    fraction = level_cfg.parallel_line_fraction
-    if fraction <= 0 or not lines:
-        return []
-
-    n_parallel = max(1, round(fraction * len(lines)))
-    selected = rng.sample(lines, min(n_parallel, len(lines)))
-
-    parallel: List[Line] = []
-    for original in selected:
-        copy = create_line_from_edge(
-            original.start_bus, original.end_bus, level_cfg, rng=rng,
+    """Создаёт линии уровня и добавляет независимо рассчитанные параллели."""
+    lines = [create_line_from_edge(start, end, cfg, rng=rng) for start, end in edges]
+    fraction = cfg.parallel_line_fraction
+    if fraction > 0 and lines:
+        n_parallel = max(1, round(fraction * len(lines)))
+        selected = rng.sample(lines, min(n_parallel, len(lines)))
+        lines.extend(
+            create_line_from_edge(original.start_bus, original.end_bus, cfg, rng=rng)
+            for original in selected
         )
-        parallel.append(copy)
-
-    return parallel
+    return lines
 
 
 def generate_grid(
@@ -270,15 +252,7 @@ def generate_grid(
             ring_density=cfg.ring_density,
             rng=rng,
         )
-        level_lines: List[Line] = []
-        for start, end in edges:
-            line = create_line_from_edge(start, end, cfg, rng=rng)
-            level_lines.append(line)
-
-        # Параллельные линии
-        parallel = _create_parallel_lines(level_lines, cfg, rng=rng)
-        all_lines.extend(level_lines)
-        all_lines.extend(parallel)
+        all_lines.extend(_build_level_lines(edges, cfg, rng))
 
     # 4. Межуровневые трансформаторы
     for tr_cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
@@ -297,13 +271,7 @@ def generate_grid(
                 rng=rng,
             )
             lv_cfg = level_cfg_map[lv_kv]
-            lv_level_lines: List[Line] = []
-            for start, end in lv_internal:
-                line = create_line_from_edge(start, end, lv_cfg, rng=rng)
-                lv_level_lines.append(line)
-            parallel_lv = _create_parallel_lines(lv_level_lines, lv_cfg, rng=rng)
-            all_lines.extend(lv_level_lines)
-            all_lines.extend(parallel_lv)
+            all_lines.extend(_build_level_lines(lv_internal, lv_cfg, rng))
             for hv_bus, lv_bus in tr_edges:
                 tr_line = create_transformer_line(hv_bus, lv_bus, tr_cfg, rng=rng)
                 all_lines.append(tr_line)

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field
 from enum import StrEnum
 import math
@@ -215,6 +216,28 @@ class GridProfile:
     slack_voltage_kv: float = 110.0
     slack_v_set_pu: float = 1.0
     radial_overall: bool = False
+
+    def scaled_powers(self, factor: float) -> GridProfile:
+        """Копирует профиль и умножает диапазоны активной мощности на factor.
+
+        Нулевой множитель задаёт профиль без нагрузки и генерации.
+        Множитель и результаты умножения должны быть конечными.
+        """
+        if reason := _number_error(factor, minimum=0):
+            raise ValueError(f"Power scale factor. {reason}")
+
+        def scale_bounds(bounds: Tuple[float, float]) -> Tuple[float, float]:
+            lower, upper = bounds
+            scaled = (lower * factor, upper * factor)
+            if reason := _range_error(scaled, minimum=0):
+                raise ValueError(f"Scaled active power. {reason}")
+            return scaled
+
+        scaled_profile = deepcopy(self)
+        for level in scaled_profile.voltage_levels:
+            level.load_p_mw = scale_bounds(level.load_p_mw)
+            level.gen_p_mw = scale_bounds(level.gen_p_mw)
+        return scaled_profile
 
     @property
     def min_bus_count(self) -> int:
