@@ -14,7 +14,12 @@ from GridGenerator.model.EnumSet import BusType
 from GridGenerator.model.Grid import Grid
 from GridGenerator.model.Line import Line
 
-from GridGenerator.grid_profile import GridProfile, TransformerConfig, VoltageLevelConfig
+from GridGenerator.grid_profile import (
+    MIN_BUSES_PER_LEVEL,
+    GridProfile,
+    TransformerConfig,
+    VoltageLevelConfig,
+)
 from GridGenerator.parameters import (
     assign_generation,
     assign_loads,
@@ -44,37 +49,35 @@ def _distribute_bus_counts(
     Returns:
         Словарь ``{voltage_kv: count}``.
 
-    Raises:
-        ValueError: Если ``total`` меньше ``2 * len(levels)``.
     """
-    n_levels = len(levels)
-    min_per_level = 2
-    min_total = min_per_level * n_levels
-
-    if total < min_total:
-        raise ValueError(
-            f"Total bus count ({total}) must be >= "
-            f"{min_total} for {n_levels} voltage levels."
-        )
+    min_total = MIN_BUSES_PER_LEVEL * len(levels)
 
     # Нормализуем доли
     frac_sum = sum(lv.bus_fraction for lv in levels)
     fractions = [lv.bus_fraction / frac_sum for lv in levels]
 
     # Предварительное распределение
-    remaining = total - min_per_level * n_levels
+    remaining = total - min_total
     counts: Dict[float, int] = {}
 
     for i, lv in enumerate(levels):
         extra = round(fractions[i] * remaining)
-        counts[lv.voltage_kv] = min_per_level + extra
+        counts[lv.voltage_kv] = MIN_BUSES_PER_LEVEL + extra
 
     # Корректируем сумму (ошибки округления)
     diff = total - sum(counts.values())
-    if diff != 0:
-        # Добавляем/убираем из уровня с наибольшим числом узлов
-        largest_kv = max(counts, key=lambda k: counts[k])
+    if diff > 0:
+        largest_kv = max(counts, key=counts.__getitem__)
         counts[largest_kv] += diff
+    elif diff < 0:
+        # Убираем лишние узлы из крупнейших уровней, сохраняя минимум.
+        excess = -diff
+        for kv in sorted(counts, key=counts.__getitem__, reverse=True):
+            removed = min(excess, counts[kv] - MIN_BUSES_PER_LEVEL)
+            counts[kv] -= removed
+            excess -= removed
+            if excess == 0:
+                break
 
     return counts
 
@@ -137,11 +140,7 @@ def _pick_slack_bus(
     Returns:
         Выбранный VD-узел.
     """
-    # Ищем уровень, ближайший к slack_kv
-    best_kv = min(level_buses.keys(), key=lambda kv: abs(kv - slack_kv))
-    buses = level_buses[best_kv]
-
-    slack = rng.choice(buses)
+    slack = rng.choice(level_buses[slack_kv])
     slack.type = BusType.VD
     slack.v_inst = slack.u_nom * slack_v_pu
     slack.p_load = 0.0
@@ -303,10 +302,8 @@ def generate_grid(
         >>> len(grid.bus_list)
         10
     """
+    profile.validate(bus_count=bus_count, seed=seed)
     rng = random.Random(seed)
-
-    if not profile.voltage_levels:
-        raise ValueError("Profile must have at least one voltage level.")
 
     # 1. Распределение узлов по уровням
     level_counts = _distribute_bus_counts(bus_count, profile.voltage_levels)

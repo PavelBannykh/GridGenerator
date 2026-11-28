@@ -8,7 +8,57 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
+from numbers import Real
 from typing import List, Literal, Tuple
+
+
+MIN_BUSES_PER_LEVEL = 2
+_UNSPECIFIED = object()
+
+
+class ProfileValidationError(ValueError):
+    """All detected input errors as ordered pairs of field path and message."""
+
+    def __init__(self, errors: list[tuple[str, str]]) -> None:
+        self.errors = tuple(errors)
+        super().__init__("\n".join(f"{path}: {message}" for path, message in self.errors))
+
+
+def _number_error(
+    value: object,
+    *,
+    minimum: float = -math.inf,
+    maximum: float = math.inf,
+    strict_minimum: bool = False,
+) -> str | None:
+    if not isinstance(value, Real) or isinstance(value, bool):
+        return "Must be a finite real number."
+    try:
+        finite = math.isfinite(value)
+    except OverflowError:
+        finite = False
+    if not finite:
+        return "Must be a finite real number."
+    if strict_minimum and value <= minimum:
+        return f"Must be greater than {minimum:g}."
+    if value < minimum:
+        return f"Must be at least {minimum:g}."
+    if value > maximum:
+        return f"Must be at most {maximum:g}."
+    return None
+
+
+def _range_error(value: object, **bounds) -> str | None:
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return "Must be a range of two numbers."
+    lower, upper = value
+    for label, endpoint in (("Lower bound", lower), ("Upper bound", upper)):
+        if reason := _number_error(endpoint, **bounds):
+            return f"{label}. {reason}"
+    if lower > upper:
+        return "Lower bound must not exceed upper bound."
+    return None
 
 
 @dataclass(slots=True)
@@ -17,8 +67,8 @@ class VoltageLevelConfig:
 
     Attributes:
         voltage_kv: Номинальное напряжение, кВ.
-        bus_fraction: Доля узлов на этом уровне (сумма по всем
-            уровням должна равняться 1.0).
+        bus_fraction: Доля узлов на этом уровне (0.0 … 1.0). Доли
+            нормализуются по их положительной сумме.
         topology: Тип топологии — ``"mesh"``, ``"ring"`` или
             ``"radial"``.
         ring_density: Плотность дополнительных рёбер-перемычек
@@ -135,3 +185,117 @@ class GridProfile:
     slack_voltage_kv: float = 110.0
     slack_v_set_pu: float = 1.0
     radial_overall: bool = False
+
+    @property
+    def min_bus_count(self) -> int:
+        """Минимальное число шин для указанного набора уровней напряжения."""
+        return MIN_BUSES_PER_LEVEL * len(self.voltage_levels)
+
+    def validate(self, *, bus_count: object = _UNSPECIFIED, seed: object = None) -> None:
+        """Проверяет профиль и необязательные параметры запуска.
+
+        Raises:
+            ProfileValidationError: Все обнаруженные ошибки с путями полей.
+        """
+        errors: list[tuple[str, str]] = []
+
+        def add(path: str, reason: str | None) -> None:
+            if reason:
+                errors.append((path, reason))
+
+        levels = self.voltage_levels
+        levels_are_sequence = isinstance(levels, (list, tuple))
+        if not levels_are_sequence:
+            add("voltage_levels", "Must be a list or tuple of voltage levels.")
+        elif not levels:
+            add("voltage_levels", "Profile must have at least one voltage level.")
+
+        fractions_are_valid = levels_are_sequence and bool(levels)
+        voltages = set()
+        fractions = []
+        for index, level in enumerate(levels if levels_are_sequence else ()):
+            path = f"voltage_levels[{index}]"
+            if not isinstance(level, VoltageLevelConfig):
+                add(path, "Must be a VoltageLevelConfig.")
+                fractions_are_valid = False
+                continue
+
+            voltage_error = _number_error(level.voltage_kv, minimum=0, strict_minimum=True)
+            if voltage_error:
+                add(f"{path}.voltage_kv", voltage_error)
+            elif level.voltage_kv in voltages:
+                add(f"{path}.voltage_kv", "Nominal voltage must be unique.")
+            else:
+                voltages.add(level.voltage_kv)
+
+            for field_name in (
+                "bus_fraction", "ring_density", "parallel_line_fraction",
+                "load_fraction", "gen_fraction",
+            ):
+                value = getattr(level, field_name)
+                reason = _number_error(value, minimum=0, maximum=1)
+                add(f"{path}.{field_name}", reason)
+                if field_name == "bus_fraction":
+                    if reason:
+                        fractions_are_valid = False
+                    else:
+                        fractions.append(value)
+
+            for field_name in ("line_length_km", "line_r0", "gen_v_set_pu"):
+                add(f"{path}.{field_name}", _range_error(
+                    getattr(level, field_name), minimum=0, strict_minimum=True
+                ))
+            for field_name in ("load_p_mw", "gen_p_mw"):
+                add(f"{path}.{field_name}", _range_error(getattr(level, field_name), minimum=0))
+            for field_name in ("line_x0", "line_b0", "gen_q_limits_pu"):
+                add(f"{path}.{field_name}", _range_error(getattr(level, field_name)))
+            add(f"{path}.load_cos_phi", _range_error(
+                level.load_cos_phi, minimum=0, maximum=1, strict_minimum=True
+            ))
+
+        if fractions_are_valid and not any(fractions):
+            add("voltage_levels", "The sum of bus_fraction values must be positive.")
+
+        slack_error = _number_error(self.slack_voltage_kv, minimum=0, strict_minimum=True)
+        add("slack_voltage_kv", slack_error)
+        if slack_error is None and levels_are_sequence and levels:
+            if self.slack_voltage_kv not in voltages:
+                add("slack_voltage_kv", "Must match a nominal voltage level in the profile.")
+        add("slack_v_set_pu", _number_error(self.slack_v_set_pu, minimum=0, strict_minimum=True))
+        if not isinstance(self.radial_overall, bool):
+            add("radial_overall", "Must be a Boolean.")
+
+        transformers = self.transformers
+        if not isinstance(transformers, (list, tuple)):
+            add("transformers", "Must be a list or tuple of transformer configurations.")
+        else:
+            for index, transformer in enumerate(transformers):
+                path = f"transformers[{index}]"
+                if not isinstance(transformer, TransformerConfig):
+                    add(path, "Must be a TransformerConfig.")
+                    continue
+                for field_name in ("from_kv", "to_kv"):
+                    add(f"{path}.{field_name}", _number_error(
+                        getattr(transformer, field_name), minimum=0, strict_minimum=True
+                    ))
+                add(f"{path}.r_ohm", _range_error(
+                    transformer.r_ohm, minimum=0, strict_minimum=True
+                ))
+                add(f"{path}.x_ohm", _range_error(transformer.x_ohm))
+                add(f"{path}.fraction", _number_error(transformer.fraction, minimum=0, maximum=1))
+                for field_name in ("count_per_node", "parallel_count"):
+                    value = getattr(transformer, field_name)
+                    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                        add(f"{path}.{field_name}", "Must be a positive integer.")
+
+        if bus_count is not _UNSPECIFIED:
+            if not isinstance(bus_count, int) or isinstance(bus_count, bool):
+                add("bus_count", "Total bus count must be an integer.")
+            elif bus_count < 1 or (levels_are_sequence and bus_count < self.min_bus_count):
+                minimum = max(1, self.min_bus_count) if levels_are_sequence else 1
+                add("bus_count", f"Total bus count must be at least {minimum}.")
+        if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
+            add("seed", "Must be an integer or None.")
+
+        if errors:
+            raise ProfileValidationError(errors)
