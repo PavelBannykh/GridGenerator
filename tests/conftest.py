@@ -1,12 +1,14 @@
 """Shared builders and electrical grid snapshots for the test suite."""
 
+from dataclasses import fields, is_dataclass
 import hashlib
 import json
+from types import MemberDescriptorType
 
-from GridGenerator.model import Bus, Line
+from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v1"
+SNAPSHOT_FORMAT = "grid-parameters-v2"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
@@ -16,12 +18,25 @@ def make_bus(number, voltage, kind, *, p_load=0.0, q_load=0.0):
                v_inst=voltage, g_sh=0.0, b_sh=0.0)
 
 
+def _instance_parameters(instance):
+    if is_dataclass(instance):
+        return {field.name: getattr(instance, field.name) for field in fields(instance)}
+    values = dict(getattr(instance, "__dict__", {}))
+    for cls in type(instance).__mro__:
+        values.update(
+            (name, slot.__get__(instance))
+            for name, slot in vars(cls).items()
+            if isinstance(slot, MemberDescriptorType) and hasattr(instance, name)
+        )
+    return values
+
+
 def snapshot(grid):
     """Capture instance parameters, branch orientation and parallel branches."""
-    buses = [dict(vars(bus), type=bus.type.name) for bus in grid.bus_list]
+    buses = [dict(_instance_parameters(bus), type=bus.type.name) for bus in grid.bus_list]
     lines = []
     for line in grid.line_list:
-        values = {name: getattr(line, name) for name in Line.__slots__}
+        values = _instance_parameters(line)
         values["start_bus"] = line.start_bus.id
         values["end_bus"] = line.end_bus.id
         lines.append(values)

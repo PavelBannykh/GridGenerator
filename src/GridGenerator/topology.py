@@ -11,7 +11,7 @@ import random
 from typing import List, Set, Tuple
 
 from GridGenerator.grid_profile import Topology, _topology_density_error
-from GridGenerator.model.Bus import Bus
+from GridGenerator.model import Bus
 
 
 def _build_random_tree(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]]:

@@ -18,10 +18,7 @@ if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
 
-from GridGenerator.model.Bus import Bus
-from GridGenerator.model.EnumSet import BusType
-from GridGenerator.model.Grid import Grid
-from GridGenerator.model.Line import Line
+from GridGenerator.model import Bus, BusType, Grid, Line
 
 __all__ = ["show_grid", "draw_grid"]
 

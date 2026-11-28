@@ -9,10 +9,7 @@ from __future__ import annotations
 import random
 from typing import Dict, Iterable, List, Optional
 
-from GridGenerator.model.Bus import Bus
-from GridGenerator.model.EnumSet import BusType
-from GridGenerator.model.Grid import Grid
-from GridGenerator.model.Line import Line
+from GridGenerator.model import Bus, BusType, Grid, Line
 
 from GridGenerator.grid_profile import (
     MIN_BUSES_PER_LEVEL,
@@ -142,9 +139,6 @@ def _pick_slack_bus(
     slack = rng.choice(level_buses[slack_kv])
     slack.type = BusType.VD
     slack.v_inst = slack.u_nom * slack_v_pu
-    slack.p_load = 0.0
-    slack.q_load = 0.0
-    slack.tg_fi_fix = 0.0
 
     return slack
 

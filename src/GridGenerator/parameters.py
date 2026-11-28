@@ -11,9 +11,7 @@ import math
 import random
 from typing import List, Optional, Set, Tuple
 
-from GridGenerator.model.Bus import Bus
-from GridGenerator.model.EnumSet import BusType
-from GridGenerator.model.Line import Line
+from GridGenerator.model import Bus, BusType, Line
 
 from GridGenerator.grid_profile import (
     TransformerConfig,
@@ -161,8 +159,6 @@ def assign_loads(
 
         bus.p_load = p
         bus.q_load = q
-        if p != 0:
-            bus.tg_fi_fix = q / p
 
 
 def assign_generation(
