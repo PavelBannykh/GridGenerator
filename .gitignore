@@ -10,3 +10,4 @@ dist/
 .idea/
 grid.png
 run_gui.log
+.coverage

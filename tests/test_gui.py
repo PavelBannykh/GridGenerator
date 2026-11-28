@@ -1,11 +1,11 @@
 """GUI input validation and integration with the existing grid generator."""
 
 import time
+import tkinter as tk
 
+import openpyxl
+import pandapower as pp
 import pytest
-
-tk = pytest.importorskip("tkinter")
-pytest.importorskip("matplotlib")
 
 from GridGenerator.rg2_export import export_grid_to_rg2
 from GridVisualization.gui import GridGeneratorApp, parse_settings
@@ -31,18 +31,35 @@ def test_minimum_bus_count_depends_on_profile_and_blank_seed_is_reusable():
         parse_settings("M4", "4", "42", "Пружинная")
 
 
-@pytest.fixture
-def app(monkeypatch):
+@pytest.fixture(scope="session")
+def tk_root():
     try:
         root = tk.Tk()
     except tk.TclError as error:
-        pytest.skip(f"Tk display is unavailable: {error}")
+        message = str(error)
+        if message == "no display name and no $DISPLAY environment variable" or message.startswith(
+            "couldn't connect to display "
+        ):
+            pytest.skip(f"Tk display is unavailable: {error}")
+        raise
     root.withdraw()
-    application = GridGeneratorApp(root)
+    try:
+        yield root
+    finally:
+        root.destroy()
+
+
+@pytest.fixture
+def app(tk_root, monkeypatch):
+    window = tk.Toplevel(tk_root)
+    window.withdraw()
+    application = GridGeneratorApp(window)
     application.errors = []
     monkeypatch.setattr("GridVisualization.gui.messagebox.showerror", lambda *args, **kwargs: application.errors.append(args))
-    yield application
-    application.close()
+    try:
+        yield application
+    finally:
+        application.close()
 
 
 def finish_generation(app):
@@ -53,18 +70,26 @@ def finish_generation(app):
     assert not app.busy, "Background operation did not finish"
 
 
-def test_generate_regenerate_tables_navigation_and_export(app, monkeypatch, tmp_path):
+@pytest.fixture
+def generated_app(app):
     app.layout_var.set("По окружностям")
     app.generate()
     assert app.busy
     finish_generation(app)
     assert not app.errors
+    return app
+
+
+def test_generate_populates_network_and_tables(generated_app):
+    app = generated_app
     assert len(app.grid_model.bus_list) == 24
     assert len(app.bus_table.get_children()) == 24
     assert len(app.line_table.get_children()) == len(app.grid_model.line_list)
     assert len(app.figure.axes[0].texts) == 24
 
-    first_canvas = app.canvas
+
+def test_regenerate_with_blank_seed(generated_app):
+    app = generated_app
     app.profile_var.set("simple_110")
     app.buses_var.set("6")
     app.seed_var.set("")
@@ -74,14 +99,27 @@ def test_generate_regenerate_tables_navigation_and_export(app, monkeypatch, tmp_
     assert len(app.grid_model.bus_list) == 6
     assert len(app.bus_table.get_children()) == 6
     assert len(app.figure.axes[0].texts) == 6
+    assert isinstance(app.settings.seed, int)
+    assert str(app.settings.seed) in app.status_var.get()
+
+
+def test_regeneration_recreates_canvas_and_navigation_toolbar(generated_app):
+    app = generated_app
+    first_canvas = app.canvas
+    app.buses_var.set("25")
+    app.generate()
+    finish_generation(app)
+    assert not app.errors
     assert app.canvas is not first_canvas
     assert app.toolbar.canvas is app.canvas
     assert app.toolbar._id_press in app.canvas.callbacks.callbacks["button_press_event"]
     app.toolbar.pan()
     assert app.figure.axes[0].get_navigate_mode() == "PAN"
     app.toolbar.pan()
-    assert str(app.settings.seed) in app.status_var.get()
 
+
+def test_save_generated_network_as_png(generated_app, monkeypatch, tmp_path):
+    app = generated_app
     output = tmp_path / "схема сети.png"
     monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
     app.save_figure()
@@ -119,7 +157,6 @@ def test_invalid_input_does_not_start_generation(app):
 
 
 def test_gui_solves_current_grid_and_clears_stale_results(app):
-    pytest.importorskip("pandapower")
     assert str(app.solve_button["state"]) == "disabled"
     app.layout_var.set("По окружностям")
     app.generate()
@@ -155,7 +192,6 @@ def test_gui_solves_current_grid_and_clears_stale_results(app):
 
 
 def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatch):
-    pytest.importorskip("pandapower")
     from GridGenerator.power_flow import PowerFlowError
     app.profile_var.set("simple_110")
     app.layout_var.set("По окружностям")
@@ -195,7 +231,6 @@ def test_gui_rejects_invalid_scale_before_starting_worker(app, monkeypatch):
 
 
 def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(app, monkeypatch, tmp_path):
-    openpyxl = pytest.importorskip("openpyxl")
     assert str(app.export_button["state"]) == "disabled"
     app.layout_var.set("По окружностям")
     app.generate()
@@ -236,7 +271,6 @@ def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(ap
 
 
 def test_gui_exports_native_pandapower_without_using_scaled_results(app, monkeypatch, tmp_path):
-    pp = pytest.importorskip("pandapower")
     assert str(app.export_pandapower_button["state"]) == "disabled"
     app.profile_var.set("simple_110")
     app.layout_var.set("По окружностям")
