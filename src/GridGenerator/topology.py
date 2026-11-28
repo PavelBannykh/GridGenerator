@@ -164,6 +164,10 @@ def build_level_topology(
     return base_edges + chords
 
 
+def _transformer_hv_count(hv_count: int, fraction: float) -> int:
+    return max(1, round(fraction * hv_count))
+
+
 def connect_voltage_levels(
     hv_buses: List[Bus],
     lv_buses: List[Bus],
@@ -174,9 +178,13 @@ def connect_voltage_levels(
 ) -> List[Tuple[Bus, Bus]]:
     """Создаёт связи (будущие трансформаторы) между уровнями.
 
-    Для каждого выбранного узла ВН случайным образом выбирается
-    ``count_per_node`` узлов НН (без повтора), к которым он
-    присоединяется через трансформатор.
+    Число выбранных шин ВН равно ``max(1, round(fraction * n_hv))``.
+    ``round`` округляет половины к ближайшему чётному. Даже при нулевой
+    доле между заданными уровнями остаётся одна связь.
+
+    Для каждой выбранной шины ВН берётся до ``count_per_node`` различных
+    шин НН с приоритетом ещё не подключённых. Внутриуровневые ветви
+    обеспечивают связность остальных шин НН.
 
     Args:
         hv_buses: Узлы высшего напряжения.
@@ -191,7 +199,7 @@ def connect_voltage_levels(
     if not hv_buses or not lv_buses:
         return []
 
-    n_hv_connected = max(1, round(fraction * len(hv_buses)))
+    n_hv_connected = _transformer_hv_count(len(hv_buses), fraction)
     selected_hv = rng.sample(hv_buses, min(n_hv_connected, len(hv_buses)))
 
     edges: List[Tuple[Bus, Bus]] = []
@@ -208,23 +216,6 @@ def connect_voltage_levels(
         for lv in targets:
             edges.append((hv, lv))
             used_lv.add(lv.id)
-
-    # Гарантируем, что каждый узел НН достижим: сироты
-    # подключаются только к ВН-узлам без существующей связи.
-    # Если свободных ВН-узлов нет — сирота останется без
-    # прямого трансформатора, но будет достижим через
-    # внутриуровневую топологию.
-    connected_lv = {lv.id for _, lv in edges}
-    used_hv = {hv.id for hv, _ in edges}
-    orphans = [b for b in lv_buses if b.id not in connected_lv]
-
-    if orphans:
-        free_hv = [b for b in hv_buses if b.id not in used_hv]
-        for orphan in orphans:
-            if not free_hv:
-                break
-            hv = free_hv.pop(rng.randrange(len(free_hv)))
-            edges.append((hv, orphan))
 
     return edges
 
@@ -244,7 +235,10 @@ def partition_and_connect_radial(
     является деревом, итоговая межуровневая топология радиальна:
     циклы через трансформаторы не образуются.
 
-    Число групп (подстанций): ``max(1, round(fraction * len(hv_buses)))``.
+    Число групп и подключённых шин ВН равно
+    ``min(n_lv, max(1, round(fraction * n_hv)))``. При нулевой доле
+    сохраняется одна группа, половины округляются к ближайшему чётному.
+    Каждую группу подключает один аппарат.
 
     Args:
         hv_buses: Узлы высшего напряжения.
@@ -261,8 +255,7 @@ def partition_and_connect_radial(
     if not hv_buses or not lv_buses:
         return [], []
 
-    n_substations = max(1, round(fraction * len(hv_buses)))
-    n_substations = min(n_substations, len(lv_buses))
+    n_substations = min(len(lv_buses), _transformer_hv_count(len(hv_buses), fraction))
 
     # Перемешиваем НН-узлы и равномерно распределяем по группам
     shuffled_lv = list(lv_buses)

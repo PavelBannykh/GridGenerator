@@ -15,7 +15,7 @@ from GridGenerator.model import Bus, BusType, Grid, Line
 
 
 BASELINE = json.loads(
-    (Path(__file__).parent / "baselines" / "grid_sha256.json").read_text(encoding="utf-8")
+    (Path(__file__).parent / "baselines" / "current" / "grid_sha256.json").read_text(encoding="utf-8")
 )
 
 

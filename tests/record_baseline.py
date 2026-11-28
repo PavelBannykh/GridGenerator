@@ -9,18 +9,13 @@ import platform
 import subprocess
 import tempfile
 
-import networkx
-import numpy
-import pandapower
-import pandas
-import scipy
-
 from conftest import SNAPSHOT_FORMAT, snapshot, snapshot_sha256
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_HASHES = ROOT / "tests" / "baselines" / "current" / "grid_sha256.json"
 BUS_COUNT = 24
 CONTROL_SEED = 42
 PROFILES = ("M1", "M2", "M3", "M4", "M5")
@@ -56,8 +51,10 @@ def attempt(grid, enforce_q_limits):
     try:
         result = solve_power_flow(grid, PowerFlowSettings(POWER_SCALE, enforce_q_limits))
     except PowerFlowError as error:
+        from pandapower import LoadflowNotConverged
+
         status = (
-            "not_converged" if isinstance(error.__cause__, pandapower.LoadflowNotConverged)
+            "not_converged" if isinstance(error.__cause__, LoadflowNotConverged)
             else "rejected"
         )
         return {"status": status, "error": str(error)}
@@ -143,8 +140,34 @@ def summarize(cases):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output-dir", type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--output-dir", type=Path, help="Write a full baseline run to this directory.")
+    mode.add_argument(
+        "--current-hashes", action="store_true",
+        help="Refresh only the current generation hashes.",
+    )
     args = parser.parse_args()
+
+    snapshots = {}
+    for profile in sorted(PROFILE_CATALOG):
+        snapshots[profile] = snapshot(generate_grid(BUS_COUNT, get_profile(profile), seed=CONTROL_SEED))
+    control = {
+        "format": SNAPSHOT_FORMAT,
+        "bus_count": BUS_COUNT,
+        "seed": CONTROL_SEED,
+        "sha256": {profile: snapshot_sha256(data) for profile, data in snapshots.items()},
+    }
+    if args.current_hashes:
+        CURRENT_HASHES.parent.mkdir(parents=True, exist_ok=True)
+        write_json(CURRENT_HASHES, control)
+        return
+
+    import networkx
+    import numpy
+    import pandapower
+    import pandas
+    import scipy
+
     output_dir = args.output_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     revision = subprocess.check_output(
@@ -155,16 +178,10 @@ def main():
     ).strip()
     source_dirty = bool(tracked_changes)
 
-    snapshots = {}
-    for profile in sorted(PROFILE_CATALOG):
-        snapshots[profile] = snapshot(generate_grid(BUS_COUNT, get_profile(profile), seed=CONTROL_SEED))
     write_json(output_dir / "grid_sha256.json", {
         "revision": revision,
         "source_dirty": source_dirty,
-        "format": SNAPSHOT_FORMAT,
-        "bus_count": BUS_COUNT,
-        "seed": CONTROL_SEED,
-        "sha256": {profile: snapshot_sha256(data) for profile, data in snapshots.items()},
+        **control,
     })
     write_json(output_dir / "m4_24_seed42.json", snapshots["M4"])
 
