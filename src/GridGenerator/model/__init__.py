@@ -1,8 +1,19 @@
-"""Общие классы электрической сети, не зависящие от расчётных модулей."""
+"""Общие параметры и топология электрической сети."""
 
-from GridGenerator.model.Bus import Bus
-from GridGenerator.model.EnumSet import BusType
-from GridGenerator.model.Grid import BusConnections, Cycle, Grid
-from GridGenerator.model.Line import Line
+import sys
+
+from GridGenerator.model import bus, enum_set, grid, interface_set, line
+from GridGenerator.model.bus import Bus
+from GridGenerator.model.enum_set import BusType
+from GridGenerator.model.grid import BusConnections, Cycle, Grid
+from GridGenerator.model.line import Line
+
+# Совместимость путей импорта и сохранённых объектов. Отдельные
+# файлы с разным регистром не могут сосуществовать на Windows.
+sys.modules[f"{__name__}.Bus"] = bus
+sys.modules[f"{__name__}.EnumSet"] = enum_set
+sys.modules[f"{__name__}.Grid"] = grid
+sys.modules[f"{__name__}.InterfaceSet"] = interface_set
+sys.modules[f"{__name__}.Line"] = line
 
 __all__ = ["Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line"]

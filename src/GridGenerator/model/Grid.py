@@ -6,10 +6,8 @@ from typing import Dict, List, Tuple
 
 import networkx as nx
 
-from GridGenerator.model.Bus import Bus
-from GridGenerator.model.Line import Line
-from GridGenerator.model.InterfaceSet import IEqvProvider
-from GridGenerator.model.EnumSet import EqvProviderType
+from GridGenerator.model.bus import Bus
+from GridGenerator.model.line import Line
 
 
 @dataclass
@@ -168,14 +166,9 @@ class Grid:
             line.b = 0
 
 
-class Cycle(IEqvProvider):
+class Cycle:
     def __init__(self,sign_line_list: List[Tuple[int, Line]]):
         self.sign_line_list = sign_line_list
-        self.eqvn = 0
-
-    @property
-    def obj_eqv_type(self) -> EqvProviderType:
-        return EqvProviderType.Cycle
 
     def get_sign_by_line(self, line: Line):
         for sign, l in self.sign_line_list:
