@@ -328,12 +328,13 @@ def _draw_edges_with_parallel(
     """
     groups = _group_lines_by_pair(grid)
 
-    for _pair, lines in groups.items():
+    for lines in groups.values():
         curvatures = _compute_curvatures(len(lines))
+        first = lines[0]
+        start_pos = pos[first.start_bus]
+        end_pos = pos[first.end_bus]
+        # Одинаковый порядок концов разводит дуги даже при обратной ориентации ветви.
         for line, rad in zip(lines, curvatures):
-            start_pos = pos[line.start_bus]
-            end_pos = pos[line.end_bus]
-
             color = "#000000" if line.is_transformer else "#616161"
             ls = "--" if line.is_transformer else "-"
             lw = 2.5 if line.is_transformer else 2.0
@@ -414,4 +415,5 @@ def _compute_layout(graph: nx.Graph, *, layout: str = "kamada_kawai") -> dict:
             f"Unknown layout '{layout}'. "
             f"Available: {', '.join(layout_funcs)}"
         )
-    return func(graph)
+    # Раскладка позиционирует шины. Параллельные цепи рисуются отдельно.
+    return func(nx.Graph(graph) if graph.is_multigraph() else graph)

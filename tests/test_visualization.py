@@ -54,3 +54,18 @@ def test_draw_grid_uses_explicit_transformer_style_at_unity_ratio():
         assert styles == ["-", "--"]
     finally:
         plt.close(fig)
+
+
+def test_draw_grid_keeps_oppositely_oriented_parallel_curves_separate():
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ)
+    branches = [Line(start, end, 1, 2, 0, 0, 1), Line(end, start, 3, 4, 0, 0, 1)]
+    fig, ax = draw_grid(Grid([start, end], branches), pos={start: (0, 0), end: (1, 0)})
+    try:
+        fig.canvas.draw()
+        patches = [patch for patch in ax.patches if isinstance(patch, FancyArrowPatch)]
+        assert len(patches) == 2
+        control_heights = sorted(patch.get_path().vertices[1][1] for patch in patches)
+        assert control_heights[0] < 0 < control_heights[1]
+    finally:
+        plt.close(fig)

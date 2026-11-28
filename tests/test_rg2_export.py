@@ -247,7 +247,7 @@ def test_rejects_invalid_topology_or_branch_values(tmp_path, invalid):
     if invalid == "duplicate_node":
         grid.bus_list[1].id = grid.bus_list[0].id
     elif invalid == "missing_node":
-        grid.bus_list.pop()
+        grid.line_list[0].end_bus = make_bus(99, 110.0, BusType.PQ)
     else:
         grid.line_list[0].x = float("-inf")
     with pytest.raises(ValueError):
