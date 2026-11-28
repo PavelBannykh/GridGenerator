@@ -3,6 +3,14 @@ from GridGenerator.model.InterfaceSet import IEqvProvider, IVarProvider
 
 
 class Bus(IEqvProvider, IVarProvider):
+    """Узел сети с напряжением в кВ и мощностями в МВт/Мвар.
+
+    Шунтовые проводимости g_sh и b_sh задаются в сименсах (См).
+    b_sh < 0 — ёмкость (генерация Q), b_sh > 0 — индуктивность
+    (потребление Q). Мощности шунта: P_sh = g_sh * v²,
+    Q_sh = b_sh * v²; комплексная проводимость Y_sh = g_sh - j*b_sh.
+    """
+
     def __init__(self,id,u_nom,bus_type : BusType,p_load,q_load,p_gen,q_gen,q_min,q_max,v_inst, g_sh, b_sh):
         self.id: int = id
         self.u_nom: float = u_nom
