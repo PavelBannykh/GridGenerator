@@ -140,6 +140,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--case", action="append", nargs=3, metavar=("PROFILE", "BUSES", "SEED"),
+                        help="Run only specified cases. Repeat for several networks.")
     parser.add_argument("--output", type=Path, default=ROOT / "tests" / "baselines" / "contingency_acceptance_22.json")
     parser.add_argument("--reference-load", type=Path, metavar="POINT_21_JSON",
                         help="Use each matching nominal case's absolute requested load in MW")
@@ -165,7 +167,8 @@ def main():
             for case in series["cases"] if "dispatch" in case
         }
         report["reference_load"] = dict(report=args.reference_load.name, source=prior["source"])
-    job_keys = [(name, count, args.seed) for name in ("M2", "M3") for count in (24, 48)]
+    job_keys = ([(name, int(count), int(seed)) for name, count, seed in args.case] if args.case else
+                [(name, count, args.seed) for name in ("M2", "M3") for count in (24, 48)])
     jobs = [(*key, reference_loads[key] if args.reference_load is not None else None) for key in job_keys]
     with ProcessPoolExecutor(max_workers=args.workers) as workers:
         report["regional_studies"] = list(workers.map(record_regional, jobs))
