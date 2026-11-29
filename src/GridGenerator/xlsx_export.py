@@ -7,6 +7,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from GridGenerator._export_file import atomic_export, export_destination
+from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, branch_values, bus_values
 from GridGenerator.model import Grid
 from GridGenerator.optional_dependencies import import_optional
 
@@ -30,26 +31,26 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
     workbook.properties.title = "Параметры электрической сети"
     workbook.properties.description = "Исходные параметры узлов и ветвей, до масштабирования и расчёта режима."
 
-    def add_sheet(name, table_name, headers, rows, formats, freeze):
+    def add_sheet(name, table_name, columns, rows, freeze):
         sheet = workbook.create_sheet(name)
-        sheet.append(headers)
+        sheet.append([column.header for column in columns])
         for row in rows:
             sheet.append(row)
         sheet.freeze_panes = freeze
         sheet.sheet_view.showGridLines = False
         sheet.sheet_view.zoomScale = 90
         sheet.row_dimensions[1].height = 30
-        for column, (header, number_format) in enumerate(zip(headers, formats), 1):
-            letter = get_column_letter(column)
-            sheet.column_dimensions[letter].width = max(16, len(header) + 3)
-            cell = sheet.cell(1, column)
+        for index, column in enumerate(columns, 1):
+            letter = get_column_letter(index)
+            sheet.column_dimensions[letter].width = max(16, len(column.header) + 3)
+            cell = sheet.cell(1, index)
             cell.font = Font(name="Arial", size=10, color="FFFFFF", bold=True)
             cell.fill = PatternFill("solid", fgColor="243746")
             cell.alignment = Alignment(horizontal="center", vertical="center")
-            for cells in sheet.iter_rows(min_row=2, min_col=column, max_col=column):
+            for cells in sheet.iter_rows(min_row=2, min_col=index, max_col=index):
                 cell = cells[0]
                 cell.font = Font(name="Arial", size=10)
-                cell.number_format = number_format
+                cell.number_format = column.excel_format
                 cell.alignment = Alignment(
                     horizontal="left" if isinstance(cell.value, str) else "right",
                     vertical="center",
@@ -62,21 +63,9 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
             sheet.auto_filter.ref = sheet.dimensions
         sheet.print_title_rows = "1:1"
 
-    add_sheet("Узлы", "Buses", (
-        "№ узла", "Тип", "Uном, кВ", "Pнагр, МВт", "Qнагр, Мвар",
-        "Pген, МВт", "Qген, Мвар", "Qmin, Мвар", "Qmax, Мвар", "Uуст, кВ", "Gш, См", "Bш, См",
-    ), (
-        (bus.id, bus.type.name, bus.u_nom, bus.p_load, bus.q_load, bus.p_gen, bus.q_gen,
-         bus.q_min, bus.q_max, bus.v_inst, bus.g_sh, bus.b_sh)
-        for bus in grid.bus_list
-    ), ("0", "General", *("0.000",) * 8, "0.000000E+00", "0.000000E+00"), "B2")
-    add_sheet("Ветви", "Branches", (
-        "№ ветви", "Узел начала", "Узел конца", "Тип", "R, Ом", "X, Ом", "G, См", "B, См", "kt",
-    ), (
-        (number, line.start_bus.id, line.end_bus.id, "Трансформатор" if line.is_transformer else "Линия",
-         line.r, line.x, line.g, line.b, line.kt)
-        for number, line in enumerate(grid.line_list, 1)
-    ), ("0", "0", "0", "General", "0.000000", "0.000000", "0.000000E+00", "0.000000E+00", "0.000000000"), "D2")
+    add_sheet("Узлы", "Buses", BUS_COLUMNS, (bus_values(bus) for bus in grid.bus_list), "B2")
+    add_sheet("Ветви", "Branches", BRANCH_COLUMNS,
+              (branch_values(number, line) for number, line in enumerate(grid.line_list, 1)), "D2")
     workbook["Ветви"].column_dimensions["D"].width = 22
 
     with atomic_export(destination) as temporary:

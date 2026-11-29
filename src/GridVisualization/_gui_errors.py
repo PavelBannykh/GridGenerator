@@ -1,0 +1,83 @@
+"""User-facing GUI errors and bootstrap-safe traceback logging."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+import tempfile
+import traceback
+
+
+def write_error_log(error_type, error, trace, preferred_path=None) -> Path | None:
+    targets = [Path(preferred_path)] if preferred_path is not None else []
+    try:
+        targets.append(Path(tempfile.gettempdir()) / "GridGenerator" / "run_gui.log")
+    except OSError:
+        pass
+    details = "".join(traceback.format_exception(error_type, error, trace))
+    entry = f"\n[{datetime.now().isoformat(timespec='seconds')}]\n{details}"
+    for destination in targets:
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with destination.open("a", encoding="utf-8") as log:
+                log.write(entry)
+        except OSError:
+            continue
+        return destination
+    return None
+
+
+def _missing_dependency_message(error):
+    return (
+        f"Не установлен пакет {error.package}. Установите дополнение {error.extra} "
+        f"для текущего Python следующей командой в PowerShell.\n\n{error.install_command}"
+    )
+
+
+def _power_flow_message(error):
+    from GridGenerator.optional_dependencies import MissingDependencyError
+    from GridGenerator.power_flow import (
+        PowerFlowIncompleteResultError, PowerFlowInvalidVoltageError, PowerFlowNonConvergenceError,
+    )
+
+    if isinstance(error, MissingDependencyError):
+        return _missing_dependency_message(error)
+    if isinstance(error, PowerFlowNonConvergenceError):
+        iterations = error.iterations if error.iterations is not None else error.max_iterations
+        return f"Расчёт режима не сошёлся (число итераций {iterations}). Измените масштаб нагрузки или seed."
+    if isinstance(error, PowerFlowIncompleteResultError):
+        return "Расчёт вернул неполные данные. Проверьте параметры и связность сети."
+    if isinstance(error, PowerFlowInvalidVoltageError):
+        buses = ", ".join(str(bus_id) for bus_id, _ in error.voltages_pu)
+        if error.section_voltages_pu:
+            return "В расчёте получено неположительное напряжение. Проверьте параметры длинных линий и шин."
+        return f"В расчёте получено неположительное напряжение. Проверьте шины {buses}."
+    return f"Не удалось рассчитать режим.\n{error}"
+
+
+EXPORT_FORMATS = {"xlsx_export": "XLSX", "pandapower_export": "pandapower JSON", "rg2_export": "RastrWin RG2",
+                  "figure_export": "изображение"}
+_EXPORT_TITLES = {"xlsx_export": "Ошибка экспорта", "pandapower_export": "Ошибка экспорта pandapower",
+                  "rg2_export": "Ошибка экспорта RG2", "figure_export": "Ошибка сохранения"}
+
+
+def format_operation_error(operation, error):
+    from GridGenerator.optional_dependencies import MissingDependencyError
+
+    if operation == "power_flow":
+        return (
+            "Ошибка расчёта режима", _power_flow_message(error),
+            "Ошибка расчёта режима. Исходная сеть сохранена.",
+        )
+    if operation not in EXPORT_FORMATS:
+        return ("Ошибка генерации", str(error), "Не удалось создать схему. Проверьте параметры и повторите попытку.")
+    if isinstance(error, PermissionError):
+        app = "Excel" if operation == "xlsx_export" else "другой программе"
+        message = f"Нет доступа к файлу. Закройте его в {app} или выберите другую папку."
+    elif isinstance(error, MissingDependencyError):
+        message = _missing_dependency_message(error)
+    else:
+        message = str(error)
+    status = ("Не удалось сохранить XLSX." if operation == "xlsx_export"
+              else f"Не удалось экспортировать сеть в {EXPORT_FORMATS[operation]}.")
+    return _EXPORT_TITLES[operation], message, status

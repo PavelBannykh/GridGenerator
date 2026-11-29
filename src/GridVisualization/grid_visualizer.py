@@ -8,10 +8,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib.lines import Line2D
 import networkx as nx
 
 if TYPE_CHECKING:
@@ -20,7 +23,44 @@ if TYPE_CHECKING:
 
 from GridGenerator.model import Bus, BusType, Grid, Line
 
-__all__ = ["show_grid", "draw_grid"]
+__all__ = ["show_grid", "draw_grid", "compute_layout", "LAYOUTS"]
+
+DEFAULT_LAYOUT = "kamada_kawai"
+DEFAULT_NODE_SIZE = 700
+DEFAULT_LABEL_FONT_SIZE = 9
+GUI_NODE_SIZE = 500
+GUI_LABEL_FONT_SIZE = 8
+GUI_COMPACT_NODE_SIZE = 180
+GUI_COMPACT_LABEL_FONT_SIZE = 6
+GUI_COMPACT_BUS_THRESHOLD = 60
+BALANCING_NODE_SIZE_OFFSET = 200
+TITLE_FONT_SIZE = 14
+NODE_MARKER = "o"
+BALANCING_NODE_MARKER = "s"
+TRANSFORMER_STYLE = {"color": "#000000", "linestyle": "--", "linewidth": 2.5}
+LINE_STYLE = {"color": "#616161", "linestyle": "-", "linewidth": 2.0}
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    label: str
+    compute: Callable[[nx.Graph], dict]
+
+
+LAYOUTS = MappingProxyType({
+    DEFAULT_LAYOUT: Layout("Камада — Каваи", nx.kamada_kawai_layout),
+    "spring": Layout("Пружинная", nx.spring_layout),
+    "spectral": Layout("Спектральная", nx.spectral_layout),
+    "shell": Layout("По окружностям", nx.shell_layout),
+    "planar": Layout("Планарная", nx.planar_layout),
+})
+
+
+def network_plot_style(bus_count: int) -> dict[str, int]:
+    """Use the same marker and label sizes for the embedded plot and its image export."""
+    if bus_count > GUI_COMPACT_BUS_THRESHOLD:
+        return {"node_size": GUI_COMPACT_NODE_SIZE, "font_size": GUI_COMPACT_LABEL_FONT_SIZE}
+    return {"node_size": GUI_NODE_SIZE, "font_size": GUI_LABEL_FONT_SIZE}
 
 # ------------------------------------------------------------------
 # Палитра цветов по номинальному напряжению (кВ)
@@ -74,7 +114,7 @@ def _build_labels(grid: Grid) -> Dict[Bus, str]:
 
 
 def _format_voltage(u_nom: float) -> str:
-    """Форматирует напряжение: целое если .0, иначе с одним знаком.
+    """Форматирует номинал без округления различных классов до одной подписи.
 
     Args:
         u_nom: Номинальное напряжение, кВ.
@@ -84,7 +124,7 @@ def _format_voltage(u_nom: float) -> str:
     """
     if u_nom == int(u_nom):
         return str(int(u_nom))
-    return f"{u_nom:.1f}"
+    return str(u_nom)
 
 
 # ------------------------------------------------------------------
@@ -116,34 +156,27 @@ def _group_buses_by_type(
 # Формирование легенды
 # ------------------------------------------------------------------
 
-def _build_legend_handles(grid: Grid) -> List[mpatches.Patch]:
+def _build_legend_handles(grid: Grid) -> list[mpatches.Patch | Line2D]:
     """Создаёт элементы легенды по классам напряжения, присутствующим в сети.
 
     Args:
         grid: Объект электрической сети.
 
     Returns:
-        Список Patch-объектов для legend.
+        Элементы классов напряжения и трансформаторных ветвей.
     """
     seen_voltages: Dict[float, str] = {}
     for bus in grid.bus_list:
         if bus.u_nom not in seen_voltages:
             seen_voltages[bus.u_nom] = _color_for_voltage(bus.u_nom)
 
-    handles: List[mpatches.Patch] = []
+    handles: list[mpatches.Patch | Line2D] = []
     for u_nom in sorted(seen_voltages):
         label = f"{_format_voltage(u_nom)} кВ"
         handles.append(mpatches.Patch(color=seen_voltages[u_nom], label=label))
 
-    # Маркер трансформаторной ветви
-    handles.append(
-        mpatches.Patch(
-            facecolor="white",
-            edgecolor="black",
-            linestyle="--",
-            label="Трансформатор",
-        )
-    )
+    if any(line.is_transformer for line in grid.line_list):
+        handles.append(Line2D([], [], label="Трансформатор", **TRANSFORMER_STYLE))
     return handles
 
 
@@ -155,10 +188,10 @@ def draw_grid(
     grid: Grid,
     *,
     ax: Optional[Axes] = None,
-    layout: str = "kamada_kawai",
+    layout: str = DEFAULT_LAYOUT,
     pos: Optional[dict] = None,
-    node_size: int = 700,
-    font_size: int = 9,
+    node_size: int = DEFAULT_NODE_SIZE,
+    font_size: int = DEFAULT_LABEL_FONT_SIZE,
     title: Optional[str] = None,
 ) -> Tuple[Figure, Axes]:
     """Отрисовывает граф сети на заданных или новых осях matplotlib.
@@ -180,7 +213,7 @@ def draw_grid(
 
     # --- Раскладка ---
     if pos is None:
-        pos = _compute_layout(graph, layout=layout)
+        pos = compute_layout(graph, layout=layout)
 
     # --- Создание осей ---
     if ax is None:
@@ -196,11 +229,11 @@ def draw_grid(
 
     _draw_bus_group(
         graph, pos, other_buses, ax=ax,
-        node_shape="o", node_size=node_size,
+        node_shape=NODE_MARKER, node_size=node_size,
     )
     _draw_bus_group(
         graph, pos, vd_buses, ax=ax,
-        node_shape="s", node_size=node_size + 200,
+        node_shape=BALANCING_NODE_MARKER, node_size=node_size + BALANCING_NODE_SIZE_OFFSET,
         linewidths=2.5,
     )
 
@@ -217,17 +250,13 @@ def draw_grid(
 
     # --- Легенда ---
     handles = _build_legend_handles(grid)
-    ax.legend(
-        handles=handles,
-        loc="upper left",
-        fontsize=font_size,
-        framealpha=0.9,
-    )
+    if handles:
+        ax.legend(handles=handles, loc="upper left", fontsize=font_size, framealpha=0.9)
 
     # --- Оформление ---
     ax.set_title(
         title or "Топология электрической сети",
-        fontsize=14,
+        fontsize=TITLE_FONT_SIZE,
         fontweight="bold",
     )
     ax.axis("off")
@@ -239,9 +268,9 @@ def draw_grid(
 def show_grid(
     grid: Grid,
     *,
-    layout: str = "kamada_kawai",
-    node_size: int = 700,
-    font_size: int = 9,
+    layout: str = DEFAULT_LAYOUT,
+    node_size: int = DEFAULT_NODE_SIZE,
+    font_size: int = DEFAULT_LABEL_FONT_SIZE,
     title: Optional[str] = None,
 ) -> None:
     """Отрисовывает граф сети и открывает интерактивное окно просмотра.
@@ -335,19 +364,13 @@ def _draw_edges_with_parallel(
         end_pos = pos[first.end_bus]
         # Одинаковый порядок концов разводит дуги даже при обратной ориентации ветви.
         for line, rad in zip(lines, curvatures):
-            color = "#000000" if line.is_transformer else "#616161"
-            ls = "--" if line.is_transformer else "-"
-            lw = 2.5 if line.is_transformer else 2.0
-
             arrow = mpatches.FancyArrowPatch(
                 posA=start_pos,
                 posB=end_pos,
                 connectionstyle=f"arc3,rad={rad}",
                 arrowstyle="-",
-                color=color,
-                linestyle=ls,
-                linewidth=lw,
                 zorder=1,
+                **(TRANSFORMER_STYLE if line.is_transformer else LINE_STYLE),
             )
             ax.add_patch(arrow)
 
@@ -358,8 +381,8 @@ def _draw_bus_group(
     buses: List[Bus],
     *,
     ax: Axes,
-    node_shape: str = "o",
-    node_size: int = 700,
+    node_shape: str = NODE_MARKER,
+    node_size: int = DEFAULT_NODE_SIZE,
     linewidths: float = 1.5,
 ) -> None:
     """Отрисовывает группу узлов одним маркером.
@@ -389,7 +412,7 @@ def _draw_bus_group(
     )
 
 
-def _compute_layout(graph: nx.Graph, *, layout: str = "kamada_kawai") -> dict:
+def compute_layout(graph: nx.Graph, *, layout: str = DEFAULT_LAYOUT) -> dict:
     """Вычисляет позиции узлов по выбранному алгоритму.
 
     Args:
@@ -402,18 +425,14 @@ def _compute_layout(graph: nx.Graph, *, layout: str = "kamada_kawai") -> dict:
     Raises:
         ValueError: Неизвестный алгоритм раскладки.
     """
-    layout_funcs = {
-        "kamada_kawai": nx.kamada_kawai_layout,
-        "spring": nx.spring_layout,
-        "spectral": nx.spectral_layout,
-        "planar": nx.planar_layout,
-        "shell": nx.shell_layout,
-    }
-    func = layout_funcs.get(layout)
-    if func is None:
+    entry = LAYOUTS.get(layout)
+    if entry is None:
         raise ValueError(
             f"Unknown layout '{layout}'. "
-            f"Available: {', '.join(layout_funcs)}"
+            f"Available: {', '.join(LAYOUTS)}"
         )
     # Раскладка позиционирует шины. Параллельные цепи рисуются отдельно.
-    return func(nx.Graph(graph) if graph.is_multigraph() else graph)
+    return entry.compute(nx.Graph(graph) if graph.is_multigraph() else graph)
+
+
+_compute_layout = compute_layout

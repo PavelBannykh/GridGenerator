@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import traceback
 
 
 ROOT = Path(__file__).resolve().parent
@@ -26,13 +25,10 @@ def _preferred_python():
 
 
 def _show_startup_error(error):
-    details = traceback.format_exc()
-    log_path = ROOT / "run_gui.log"
-    try:
-        log_path.write_text(details, encoding="utf-8")
-        log_hint = f"\n\nПодробности: {log_path}"
-    except OSError:
-        log_hint = ""
+    from GridVisualization._gui_errors import write_error_log
+
+    log_path = write_error_log(type(error), error, error.__traceback__, ROOT / "run_gui.log")
+    log_hint = f"\n\nПодробности: {log_path}" if log_path is not None else ""
     python = Path(sys.executable)
     if python.name.lower() == "pythonw.exe":
         python = python.with_name("python.exe")
@@ -61,6 +57,8 @@ def _show_startup_error(error):
 
 
 def main():
+    # Launch the checkout even if it has not been installed with pip -e.
+    sys.path.insert(0, str(ROOT / "src"))
     try:
         interpreter = _preferred_python()
         if os.path.normcase(str(interpreter)) != os.path.normcase(sys.executable):
@@ -69,11 +67,9 @@ def main():
             return 0
         if sys.version_info[:2] != (3, 13):
             raise RuntimeError("Требуется Python 3.13.")
-        # Launch the checkout even if it has not been installed with pip -e.
-        sys.path.insert(0, str(ROOT / "src"))
         from GridVisualization.gui import main as launch_gui
 
-        launch_gui()
+        launch_gui(log_path=ROOT / "run_gui.log")
         return 0
     except Exception as error:
         _show_startup_error(error)
