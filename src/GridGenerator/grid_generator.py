@@ -32,6 +32,7 @@ from GridGenerator.grid_profile import (
 from GridGenerator.m1_topology import plan_m1
 from GridGenerator.m5_topology import m5_receiving_count, plan_m5, select_m5_connections
 from GridGenerator.operating_scenarios import apply_nominal_scenario
+from GridGenerator.reactive import plan_reactive_devices
 from GridGenerator.parameters import (
     assign_generation,
     assign_loads,
@@ -519,13 +520,16 @@ def generate_grid(
                     all_lines.extend(group.branches)
 
     scenario = None
+    reactive_plan = None
     if profile.operating_scenario is not None:
         scenario = apply_nominal_scenario(
             profile.operating_scenario, all_buses, all_lines, slack, profile._power_scale,
         )
+        reactive_plan = plan_reactive_devices(all_buses, all_lines, slack, radial_transfer=is_m5)
         boundary_role = SiteRole.SUPPLY if is_m1 else SiteRole.SUPPORT if is_m5 else SiteRole.INTERTIE
         site = sites[slack.site_id]
         sites[slack.site_id] = replace(site, roles=site.roles | {boundary_role, SiteRole.SOURCE})
     return Grid(
         all_buses, all_lines, sites=sites.values(), routes=routes.values(), operating_scenario=scenario,
+        reactive_plan=reactive_plan,
     )
