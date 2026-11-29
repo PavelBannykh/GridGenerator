@@ -309,9 +309,9 @@ python -m build
 GitHub Actions запускает тесты с покрытием на Windows с Python 3.13,
 проверяет отсутствие пропусков и один раз собирает пакет.
 
-## Использование в PyGridAnalysis
+## Публичная сетевая модель
 
-В PyGridAnalysis зависимость фиксируется на коммите этого репозитория.
+GridGenerator устанавливается, проверяется и выпускается самостоятельно.
 Импорты `from GridGenerator import ...` и `from GridVisualization import ...` сохранены.
 Сетевые типы доступны через `GridGenerator.model` и его модули
 `bus`, `line`, `grid`, `enum_set`. Прежние пути `Bus`, `Line`, `Grid`
@@ -355,25 +355,16 @@ GitHub Actions запускает тесты с покрытием на Windows 
 `parallel_count` равными единице. Если несколько пар уровней используют
 общие площадки, их настройки должны быть совместимы.
 
-Пакет `Model` в PyGridAnalysis добавляет к сетевым данным состояние собственного
-решателя. Он инициализирует текущие напряжения, углы и потоки, назначает номера
-переменных и уравнений и вычисляет потери, токи и мощности шунтов. Интерфейсы
-решателя импортируются из `Model.InterfaceSet`, а его перечисления из
-`Model.EnumSet`. При установленном совместимом PyGridAnalysis прежние
-пути `GridGenerator.model.InterfaceSet` и `GridGenerator.model.EnumSet`
-предоставляют соответствующие расчётные типы.
+Состояние решателя и его интерфейсы принадлежат тому пакету, который их
+использует. GridGenerator прекратил экспорт `EquationType`,
+`VariableType`, `VarProviderType`, `EqvProviderType`, `IEqvProvider`
+и `IVarProvider`. Старый модуль `GridGenerator.model.EnumSet` сохраняет
+`BusType`. Путь `GridGenerator.model.InterfaceSet` сохранён как пустой модуль.
 
-Для оптимизации нагрузки PyGridAnalysis вычисляет
-`tg_fi_fix` как отношение реактивной нагрузки к активной, используя
-значение 1,0 при нулевой активной нагрузке, и фиксирует коэффициент
-на время оптимизации.
-
-Для работы над обоими проектами разместите клоны рядом и после установки
-зависимостей PyGridAnalysis выполните в его Python-окружении:
-
-```powershell
-python -m pip install -e "../GridGenerator[visualization]"
-```
+[Историческая сверка с PyGridAnalysis](docs/PyGridAnalysis.md) описывает
+внешнего потребителя. Его экспериментальная ветка `roadmap/gridgenerator-model`
+осталась локальной. Она служит справкой и не участвует в проверках и выпуске
+GridGenerator.
 
 ## Происхождение
 
