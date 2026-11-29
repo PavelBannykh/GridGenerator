@@ -14,10 +14,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install ".[gui,dev]"
-      - name: Check lint and formatting
-        run: |
-          python -m ruff check .
-          python -m ruff format --check .
+      - name: Check lint
+        run: python -m ruff check .
+      - name: Check formatting
+        run: python -m ruff format --check .
       - name: Check library types and launcher
         run: python -m mypy src run_gui.py
       - name: Run tests with coverage
