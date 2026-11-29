@@ -181,6 +181,37 @@ def test_real_ac_attempt_reports_exhausted_iteration_budget():
     assert exc.value.iterations in (None, 1)
 
 
+def test_nonconverged_backend_return_is_rejected_without_exposing_results(monkeypatch):
+    original_runpp = pp.runpp
+
+    def mark_unsolved(net, **kwargs):
+        original_runpp(net, **kwargs)
+        net.converged = False
+
+    monkeypatch.setattr(pp, "runpp", mark_unsolved)
+    with pytest.raises(PowerFlowNonConvergenceError) as caught:
+        solve_power_flow(rated_test_grid(), PowerFlowSettings())
+    assert caught.value.iterations > 0
+    assert caught.value.__cause__ is None
+
+
+@pytest.mark.parametrize("corruption,indices", [("row", (0,)), ("column", ())])
+def test_incomplete_active_line_result_reports_table_and_index(monkeypatch, corruption, indices):
+    original_runpp = pp.runpp
+
+    def corrupt(net, **kwargs):
+        original_runpp(net, **kwargs)
+        if corruption == "row":
+            net.res_line.drop(index=0, inplace=True)
+        else:
+            net.res_line.drop(columns="i_from_ka", inplace=True)
+
+    monkeypatch.setattr(pp, "runpp", corrupt)
+    with pytest.raises(PowerFlowIncompleteResultError) as caught:
+        solve_power_flow(rated_test_grid(), PowerFlowSettings())
+    assert (caught.value.table, caught.value.indices) == ("res_line", indices)
+
+
 @pytest.mark.parametrize("voltage", [math.nan, 0.0, -1.0])
 def test_corrupted_energized_bus_results_have_specific_failure_types(monkeypatch, voltage):
     actual_runpp = pp.runpp

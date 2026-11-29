@@ -4,11 +4,20 @@ import pytest
 from conftest import snapshot
 
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+from GridGenerator.model import Grid
 from GridGenerator.pandapower_converter import grid_to_pandapower
 from GridGenerator.pandapower_export import export_grid_pandapower
 
 pp = pytest.importorskip("pandapower")
 assert_frame_equal = pytest.importorskip("pandas").testing.assert_frame_equal
+
+
+def test_native_json_round_trip_preserves_empty_tables(tmp_path):
+    destination = tmp_path / "empty.json"
+    assert export_grid_pandapower(Grid([], []), destination) == destination
+    restored = pp.from_json(str(destination))
+    for name in ("bus", "line", "trafo", "load", "gen", "sgen", "shunt", "ext_grid"):
+        assert restored[name].empty
 
 
 @pytest.mark.parametrize("profile", sorted(PROFILE_CATALOG))

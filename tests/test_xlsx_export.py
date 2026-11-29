@@ -2,9 +2,25 @@ import pytest
 from conftest import snapshot
 
 from GridGenerator import generate_grid, get_profile
+from GridGenerator.model import Grid
 from GridGenerator.xlsx_export import export_grid_xlsx
 
 openpyxl = pytest.importorskip("openpyxl")
+
+
+def test_xlsx_with_no_model_elements_keeps_both_header_tables(tmp_path):
+    destination = tmp_path / "empty.xlsx"
+    assert export_grid_xlsx(Grid([], []), destination) == destination
+    workbook = openpyxl.load_workbook(destination)
+    try:
+        assert workbook.sheetnames == ["Узлы", "Ветви"]
+        for name, first_header in (("Узлы", "№ узла"), ("Ветви", "№ ветви")):
+            sheet = workbook[name]
+            assert sheet.max_row == 1
+            assert sheet.cell(1, 1).value == first_header
+            assert sheet.auto_filter.ref == sheet.dimensions
+    finally:
+        workbook.close()
 
 
 def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tmp_path):

@@ -237,3 +237,25 @@ def test_conversion_rejects_mismatched_nominal_voltages_without_transformer():
 def test_conversion_rejects_invalid_base_values(options):
     with pytest.raises(ValueError, match="finite and positive"):
         grid_to_pandapower(generate_grid(2, get_profile("simple_110"), seed=42), **options)
+
+
+@pytest.mark.parametrize("voltage", [0.0, -110.0, math.nan, math.inf])
+def test_conversion_rejects_invalid_nominal_bus_voltage(voltage):
+    bus = make_bus(42, voltage, BusType.VD)
+    with pytest.raises(ValueError, match="Bus 42: nominal voltage must be finite and positive"):
+        grid_to_pandapower(Grid([bus], []))
+
+
+@pytest.mark.parametrize("ratio", [0.0, -0.5, math.nan, math.inf])
+def test_conversion_rejects_invalid_transformer_ratio(ratio):
+    start, end = make_bus(1, 110, BusType.VD), make_bus(2, 10, BusType.PQ)
+    transformer = Line(start, end, r=2, x=10, g=0, b=0, kt=ratio, kind="transformer")
+    with pytest.raises(ValueError, match="Transformer ratio kt must be finite and positive"):
+        grid_to_pandapower(Grid([start, end], [transformer]))
+
+
+def test_conversion_rejects_negative_transformer_reactance():
+    start, end = make_bus(1, 110, BusType.VD), make_bus(2, 10, BusType.PQ)
+    transformer = Line(start, end, r=2, x=-10, g=0, b=0, kt=10 / 110)
+    with pytest.raises(ValueError, match="Transformer series reactance must be nonnegative"):
+        grid_to_pandapower(Grid([start, end], [transformer]))
