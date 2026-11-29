@@ -54,9 +54,13 @@ class Grid:
         sites: Iterable[Site] = (), routes: Iterable[Route] = (),
         operating_scenario: OperatingScenario | None = None,
         reactive_plan: ReactivePlan | None = None,
+        contingency_protection: frozenset[tuple[str, int]] | None = None,
     ):
         self.operating_scenario = operating_scenario
         self.reactive_plan = reactive_plan
+        self.contingency_protection = (
+            frozenset(contingency_protection) if contingency_protection is not None else None
+        )
         self._sites: dict[int, Site] = {}
         for site in sites:
             if site.site_id in self._sites:
@@ -164,6 +168,10 @@ class Grid:
             buses, remaining, sites=self._sites.values(), routes=self._routes.values(),
             operating_scenario=self.operating_scenario,
             reactive_plan=plan,
+            contingency_protection=(
+                self.contingency_protection - {("equipment", equipment_id)}
+                if self.contingency_protection is not None else None
+            ),
         )
 
     @property
@@ -213,6 +221,7 @@ class Grid:
             state.pop(field_name, None)
         state.setdefault("operating_scenario", None)
         state.setdefault("reactive_plan", None)
+        state.setdefault("contingency_protection", None)
         state.setdefault("_sites", {})
         state.setdefault("_routes", {})
         self.__dict__.update(state)

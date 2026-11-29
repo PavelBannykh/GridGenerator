@@ -44,6 +44,8 @@ class GridArchitecture(StrEnum):
     """Специализированный способ построения электрического каркаса."""
 
     M1_URBAN_RING = "m1_urban_ring"
+    M2_REGIONAL_RING = "m2_regional_ring"
+    M3_INTERREGIONAL_RING = "m3_interregional_ring"
     M4_EHV_INTERCONNECT = "m4_ehv_interconnect"
     M5_LONG_RADIAL = "m5_long_radial"
 
@@ -328,7 +330,7 @@ class GridProfile:
             балансирующий (VD) узел.
         slack_v_set_pu: Уставка напряжения балансирующего узла
             (в о.е. от номинала).
-        architecture: Специализированный план M1, M4 или M5. При отсутствии
+        architecture: Специализированный план магистрального профиля. При отсутствии
             применяются общие правила топологии уровня.
         operating_scenario: Штатные ограничения и цели обмена. Отсутствие сценария
             сохраняет прямую выборку профильных мощностей.
@@ -530,8 +532,13 @@ class GridProfile:
             add("radial_overall", "Must be a Boolean.")
 
         is_m4 = self.architecture == GridArchitecture.M4_EHV_INTERCONNECT
-        source_kv = 750 if is_m4 else 220
-        required_voltages = {750, 500, 330} if is_m4 else {220, 110}
+        if is_m4:
+            required_voltages = {750, 500, 330}
+        elif self.architecture == GridArchitecture.M3_INTERREGIONAL_RING:
+            required_voltages = {500, 220}
+        else:
+            required_voltages = {220, 110}
+        source_kv = max(required_voltages)
         m4_lower_share_valid = True
         if is_m4 and levels_are_valid and voltages == required_voltages and fractions_are_valid:
             m4_lower_share_valid = any(

@@ -12,6 +12,7 @@ from itertools import count
 import random
 from typing import Dict, Iterable, List, Optional
 
+import networkx as nx
 from networkx.utils import UnionFind
 
 from GridGenerator.geography import place_sites, plan_route
@@ -371,6 +372,10 @@ def generate_grid(
     # Назначаем источники и потребителей до выбора географических связей.
     is_m1 = profile.architecture == GridArchitecture.M1_URBAN_RING
     is_m5 = profile.architecture == GridArchitecture.M5_LONG_RADIAL
+    regional_backbone = {
+        GridArchitecture.M2_REGIONAL_RING: 220,
+        GridArchitecture.M3_INTERREGIONAL_RING: 500,
+    }.get(profile.architecture)
     separate_inlets = False
     if is_m5:
         hv_count = level_counts[220]
@@ -481,7 +486,26 @@ def generate_grid(
             route_specs.update((edge, (RouteRole.SUPPLY, None)) for edge in edges)
         if m4_backbone:
             route_specs.update((edge, (RouteRole.BACKBONE, None)) for edge in edges)
+        if kv == regional_backbone:
+            route_specs.update((edge, (RouteRole.BACKBONE, None)) for edge in edges)
         level_edges.append((cfg, edges))
+
+    if regional_backbone is not None:
+        # Identify lower radial tails in the full network, including transformer bypasses.
+        route_graph = nx.Graph()
+        route_graph.add_edges_from(edge for _, edges in level_edges for edge in edges)
+        for _, connections in transformer_plans:
+            for start, end, third, _ in connections:
+                route_graph.add_edge(start, end)
+                if third is not None:
+                    route_graph.add_edge(start, third)
+        tails = {frozenset(edge) for edge in nx.bridges(route_graph)}
+        for cfg, edges in level_edges:
+            if cfg.voltage_kv == regional_backbone:
+                continue
+            for edge in edges:
+                role = RouteRole.BRANCH if frozenset(edge) in tails else RouteRole.LOCAL
+                route_specs[edge] = role, None
 
     routes: dict[int, Route] = {}
     alternatives: Counter[tuple[int, int]] = Counter()
@@ -521,6 +545,7 @@ def generate_grid(
 
     scenario = None
     reactive_plan = None
+    contingency_protection = None
     if profile.operating_scenario is not None:
         scenario = apply_nominal_scenario(
             profile.operating_scenario, all_buses, all_lines, slack, profile._power_scale,
@@ -529,7 +554,15 @@ def generate_grid(
         boundary_role = SiteRole.SUPPLY if is_m1 else SiteRole.SUPPORT if is_m5 else SiteRole.INTERTIE
         site = sites[slack.site_id]
         sites[slack.site_id] = replace(site, roles=site.roles | {boundary_role, SiteRole.SOURCE})
+        protected = set()
+        if is_m1 or regional_backbone is not None or profile.architecture == GridArchitecture.M4_EHV_INTERCONNECT:
+            for line in all_lines:
+                if line.is_transformer:
+                    protected.add(("equipment", line.equipment_id))
+                elif routes[line.route_id].role in (RouteRole.BACKBONE, RouteRole.SUPPLY):
+                    protected.add(("circuit", line.circuit_id))
+        contingency_protection = frozenset(protected)
     return Grid(
         all_buses, all_lines, sites=sites.values(), routes=routes.values(), operating_scenario=scenario,
-        reactive_plan=reactive_plan,
+        reactive_plan=reactive_plan, contingency_protection=contingency_protection,
     )

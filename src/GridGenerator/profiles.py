@@ -145,13 +145,14 @@ def profile_m2_220_110_regional() -> GridProfile:
     """
     return GridProfile(
         name="M2_220_110_regional_mesh",
+        architecture=GridArchitecture.M2_REGIONAL_RING,
         operating_scenario=M2_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=220,
                 bus_fraction=0.25,
-                topology=Topology.MESH,
-                ring_density=0.35,
+                topology=Topology.RING,
+                ring_density=0.0,
                 parallel_line_fraction=0.25,
                 **_OVERHEAD_220_KV,
                 line_length_km=(30, 180),
@@ -196,14 +197,15 @@ def profile_m3_500_220_backbone() -> GridProfile:
     """
     return GridProfile(
         name="M3_500_220_backbone",
+        architecture=GridArchitecture.M3_INTERREGIONAL_RING,
         operating_scenario=M3_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=500,
                 bus_fraction=0.2,
-                topology=Topology.MESH,
-                ring_density=0.25,
-                parallel_line_fraction=0.3,
+                topology=Topology.RING,
+                ring_density=0.0,
+                parallel_line_fraction=0.35,
                 **_OVERHEAD_500_KV,
                 line_length_km=_OVERHEAD_500_KV_LENGTH_KM,
                 load_p_mw=(0, 0),
