@@ -15,6 +15,8 @@ class SiteRole(StrEnum):
     SUBSTATION = "substation"
     TRANSIT = "transit"
     SUPPORT = "support"
+    SUPPLY = "supply"
+    INTERTIE = "intertie"
     TERMINAL = "terminal"
 
 

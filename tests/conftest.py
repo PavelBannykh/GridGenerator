@@ -8,7 +8,7 @@ from types import MemberDescriptorType
 from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v7"
+SNAPSHOT_FORMAT = "grid-parameters-v8"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
@@ -61,7 +61,11 @@ def snapshot(grid):
         }
         for _, group in sorted(grid.transformer_groups.items())
     ]
-    return {"buses": buses, "lines": lines, "sites": sites, "routes": routes, "transformer_groups": groups}
+    scenario = getattr(grid, "operating_scenario", None)
+    return {
+        "buses": buses, "lines": lines, "sites": sites, "routes": routes,
+        "transformer_groups": groups, "operating_scenario": asdict(scenario) if scenario else None,
+    }
 
 
 def _canonical_snapshot(value):

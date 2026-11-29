@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from dataclasses import replace
 from itertools import count
 import random
 from typing import Dict, Iterable, List, Optional
@@ -30,6 +31,7 @@ from GridGenerator.grid_profile import (
 )
 from GridGenerator.m1_topology import plan_m1
 from GridGenerator.m5_topology import m5_receiving_count, plan_m5, select_m5_connections
+from GridGenerator.operating_scenarios import apply_nominal_scenario
 from GridGenerator.parameters import (
     assign_generation,
     assign_loads,
@@ -516,4 +518,14 @@ def generate_grid(
                     all_buses.append(group.star_bus)
                     all_lines.extend(group.branches)
 
-    return Grid(all_buses, all_lines, sites=sites.values(), routes=routes.values())
+    scenario = None
+    if profile.operating_scenario is not None:
+        scenario = apply_nominal_scenario(
+            profile.operating_scenario, all_buses, all_lines, slack, profile._power_scale,
+        )
+        boundary_role = SiteRole.SUPPLY if is_m1 else SiteRole.SUPPORT if is_m5 else SiteRole.INTERTIE
+        site = sites[slack.site_id]
+        sites[slack.site_id] = replace(site, roles=site.roles | {boundary_role, SiteRole.SOURCE})
+    return Grid(
+        all_buses, all_lines, sites=sites.values(), routes=routes.values(), operating_scenario=scenario,
+    )

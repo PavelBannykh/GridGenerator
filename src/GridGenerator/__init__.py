@@ -40,6 +40,7 @@ from GridGenerator.model import (
     BranchKind, LinePassport, Route, RouteRole, Site, SiteRole, ThreeWindingTransformer,
     create_three_winding_transformer,
 )
+from GridGenerator.operating_scenarios import GeneratorCapability, OperatingScenario, ScenarioConfig
 from GridGenerator.transformer_catalog import (
     ShortCircuitTest, TransformerPassport, transformer_passport_for,
 )
@@ -66,6 +67,9 @@ __all__ = [
     "Topology",
     "VoltageLevelConfig",
     "TransformerConfig",
+    "GeneratorCapability",
+    "OperatingScenario",
+    "ScenarioConfig",
     "BranchKind",
     "LinePassport",
     "ShortCircuitTest",

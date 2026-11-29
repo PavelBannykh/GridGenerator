@@ -16,6 +16,7 @@ from GridGenerator.model.line import Line
 from GridGenerator.model.transformer import ThreeWindingTransformer, create_three_winding_transformer
 
 if TYPE_CHECKING:
+    from GridGenerator.operating_scenarios import OperatingScenario
     from GridGenerator.transformer_catalog import TransformerPassport
 
 
@@ -50,7 +51,9 @@ class Grid:
     def __init__(
         self, bus_list: Iterable[Bus], line_list: Iterable[Line], *,
         sites: Iterable[Site] = (), routes: Iterable[Route] = (),
+        operating_scenario: OperatingScenario | None = None,
     ):
+        self.operating_scenario = operating_scenario
         self._sites: dict[int, Site] = {}
         for site in sites:
             if site.site_id in self._sites:
@@ -147,7 +150,10 @@ class Grid:
                 raise ValueError(f"Unexpected connections to transformer star bus {group.star_bus.id}")
             buses = [bus for bus in buses if bus is not group.star_bus]
         remaining = [line for line in self._line_list if line not in removed]
-        return Grid(buses, remaining, sites=self._sites.values(), routes=self._routes.values())
+        return Grid(
+            buses, remaining, sites=self._sites.values(), routes=self._routes.values(),
+            operating_scenario=self.operating_scenario,
+        )
 
     @property
     def sites(self) -> Mapping[int, Site]:
@@ -194,6 +200,7 @@ class Grid:
         state.pop("cycle_list", None)
         for field_name in self._DERIVED_FIELDS:
             state.pop(field_name, None)
+        state.setdefault("operating_scenario", None)
         state.setdefault("_sites", {})
         state.setdefault("_routes", {})
         self.__dict__.update(state)

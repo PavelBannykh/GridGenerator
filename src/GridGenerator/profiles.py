@@ -13,6 +13,10 @@ from __future__ import annotations
 
 from typing import Callable, TypedDict
 
+from GridGenerator.operating_scenarios import (
+    DISTRIBUTION_SCENARIO, M1_SCENARIO, M2_SCENARIO, M3_SCENARIO, M4_SCENARIO,
+    M5_SCENARIO, SIMPLE_SCENARIO,
+)
 from GridGenerator.grid_profile import (
     GridArchitecture,
     GridProfile,
@@ -90,6 +94,7 @@ def profile_m1_110kv_urban_ring() -> GridProfile:
     """
     return GridProfile(
         name="M1_110kv_urban_ring",
+        operating_scenario=M1_SCENARIO,
         architecture=GridArchitecture.M1_URBAN_RING,
         voltage_levels=[
             VoltageLevelConfig(
@@ -106,6 +111,7 @@ def profile_m1_110kv_urban_ring() -> GridProfile:
                 gen_fraction=0.3,
                 gen_p_mw=(100, 500),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
             VoltageLevelConfig(
                 voltage_kv=110,
@@ -139,6 +145,7 @@ def profile_m2_220_110_regional() -> GridProfile:
     """
     return GridProfile(
         name="M2_220_110_regional_mesh",
+        operating_scenario=M2_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=220,
@@ -154,6 +161,7 @@ def profile_m2_220_110_regional() -> GridProfile:
                 gen_fraction=0.2,
                 gen_p_mw=(200, 800),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
             VoltageLevelConfig(
                 voltage_kv=110,
@@ -188,6 +196,7 @@ def profile_m3_500_220_backbone() -> GridProfile:
     """
     return GridProfile(
         name="M3_500_220_backbone",
+        operating_scenario=M3_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=500,
@@ -203,6 +212,7 @@ def profile_m3_500_220_backbone() -> GridProfile:
                 gen_fraction=0.5,
                 gen_p_mw=(200, 1500),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
             VoltageLevelConfig(
                 voltage_kv=220,
@@ -218,6 +228,7 @@ def profile_m3_500_220_backbone() -> GridProfile:
                 gen_fraction=0.1,
                 gen_p_mw=(200, 800),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
         ],
         transformers=[
@@ -239,6 +250,7 @@ def profile_m4_750_intersystem() -> GridProfile:
     """
     return GridProfile(
         name="M4_750kv_intersystem",
+        operating_scenario=M4_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=750,
@@ -254,6 +266,7 @@ def profile_m4_750_intersystem() -> GridProfile:
                 gen_fraction=0.5,
                 gen_p_mw=(500, 1500),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
             VoltageLevelConfig(
                 voltage_kv=500,
@@ -269,6 +282,7 @@ def profile_m4_750_intersystem() -> GridProfile:
                 gen_fraction=0.3,
                 gen_p_mw=(200, 1000),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
             VoltageLevelConfig(
                 voltage_kv=330,
@@ -284,6 +298,7 @@ def profile_m4_750_intersystem() -> GridProfile:
                 gen_fraction=0.1,
                 gen_p_mw=(100, 500),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
         ],
         transformers=[
@@ -312,6 +327,7 @@ def profile_m5_220_long_radial() -> GridProfile:
     """
     return GridProfile(
         name="M5_220kv_long_radial",
+        operating_scenario=M5_SCENARIO,
         architecture=GridArchitecture.M5_LONG_RADIAL,
         voltage_levels=[
             VoltageLevelConfig(
@@ -328,6 +344,7 @@ def profile_m5_220_long_radial() -> GridProfile:
                 gen_fraction=0.0,
                 gen_p_mw=(100, 500),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
             VoltageLevelConfig(
                 voltage_kv=110,
@@ -369,6 +386,7 @@ def profile_a_urban_10kv() -> GridProfile:
     """
     return GridProfile(
         name="A_urban_10kv",
+        operating_scenario=DISTRIBUTION_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=10,
@@ -419,6 +437,7 @@ def profile_b_rural_10kv() -> GridProfile:
     """
     return GridProfile(
         name="B_rural_10kv",
+        operating_scenario=DISTRIBUTION_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=10,
@@ -469,6 +488,7 @@ def profile_c_mixed_10kv() -> GridProfile:
     """
     return GridProfile(
         name="C_mixed_10kv",
+        operating_scenario=DISTRIBUTION_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=10,
@@ -526,6 +546,7 @@ def profile_simple_110kv() -> GridProfile:
     """
     return GridProfile(
         name="simple_110kv",
+        operating_scenario=SIMPLE_SCENARIO,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=110,
@@ -539,6 +560,7 @@ def profile_simple_110kv() -> GridProfile:
                 gen_fraction=0.15,
                 gen_p_mw=(50, 300),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
+                gen_v_set_pu=(0.995, 1.005),
             ),
         ],
         slack_voltage_kv=110,

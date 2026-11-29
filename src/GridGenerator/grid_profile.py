@@ -20,6 +20,8 @@ import networkx as nx
 from GridGenerator.model.line import LinePassport
 from GridGenerator.model.transformer import winding_voltages_match
 
+from GridGenerator.operating_scenarios import ScenarioConfig
+
 if TYPE_CHECKING:
     from GridGenerator.transformer_catalog import TransformerPassport
 
@@ -328,6 +330,8 @@ class GridProfile:
             (в о.е. от номинала).
         architecture: Специализированный план M1, M4 или M5. При отсутствии
             применяются общие правила топологии уровня.
+        operating_scenario: ??????? ??????????? ? ???? ??????. ?????????? ????????
+            ????????? ?????? ??????? ?????????? ?????????.
         radial_overall: Если ``True``, все уровни имеют тип ``radial``,
             а пары уровней образуют дерево с одним питающим уровнем
             для каждого уровня НН.
@@ -344,9 +348,13 @@ class GridProfile:
     radial_overall: bool = False
     architecture: GridArchitecture | None = field(default=None, kw_only=True)
 
+    operating_scenario: ScenarioConfig | None = field(default=None, kw_only=True)
+    _power_scale: float = field(default=1.0, init=False, repr=False)
+
     def __setstate__(self, state) -> None:
         _, values = state
-        for name, value in {"architecture": None, **values}.items():
+        defaults = {"architecture": None, "operating_scenario": None, "_power_scale": 1.0}
+        for name, value in {**defaults, **values}.items():
             setattr(self, name, value)
 
     def _bus_counts(self, bus_count: int) -> dict[float, int]:
@@ -396,6 +404,7 @@ class GridProfile:
         for level in scaled_profile.voltage_levels:
             level.load_p_mw = scale_bounds(level.load_p_mw)
             level.gen_p_mw = scale_bounds(level.gen_p_mw)
+        scaled_profile._power_scale *= factor
         return scaled_profile
 
     @property
@@ -442,6 +451,9 @@ class GridProfile:
         def add(path: str, reason: str | None) -> None:
             if reason:
                 errors.append((path, reason))
+
+        if self.operating_scenario is not None and not isinstance(self.operating_scenario, ScenarioConfig):
+            add("operating_scenario", "Must be a ScenarioConfig or None.")
 
         levels = self.voltage_levels
         levels_are_sequence = isinstance(levels, (list, tuple))
