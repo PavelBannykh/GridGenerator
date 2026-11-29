@@ -515,11 +515,17 @@ def generate_grid(
     ]
 
     # Параметры цепей рассчитываются после выбора всех трасс.
-    all_lines = [
-        create_line_from_edge(start, end, cfg, rng=rng, route=route)
-        for cfg, connections in route_plans
-        for start, end, route in connections
-    ]
+    all_lines = []
+    for cfg, connections in route_plans:
+        for start, end, route in connections:
+            # The 110 kV path next to a transformation site carries loop transfer after an outage.
+            regional_bypass = (
+                regional_backbone == 220 and cfg.voltage_kv == 110 and route.role is RouteRole.LOCAL
+                and any(SiteRole.SUBSTATION in sites[bus.site_id].roles for bus in (start, end))
+            )
+            all_lines.append(create_line_from_edge(
+                start, end, cfg, rng=rng, route=route, min_ampacity_ka=.390 if regional_bypass else None,
+            ))
     for index, line in enumerate(all_lines, start=1):
         line.circuit_id = index
 

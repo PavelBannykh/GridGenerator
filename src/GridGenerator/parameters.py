@@ -40,6 +40,7 @@ def create_line_from_edge(
     *,
     rng: random.Random,
     route: Route,
+    min_ampacity_ka: float | None = None,
 ) -> Line:
     """Создаёт линию с параметрами уровня напряжения.
 
@@ -55,12 +56,17 @@ def create_line_from_edge(
         level_cfg: Конфигурация уровня напряжения.
         route: Общая физическая трасса цепей.
         rng: Генератор случайных чисел текущей сети.
+        min_ampacity_ka: Нижняя граница паспортного тока, если каталог
+            уровня содержит подходящую цепь.
 
     Returns:
         Объект :class:`Line` с заполненными параметрами.
     """
     length_km = route.length_km
     passport = rng.choice(level_cfg.line_passports) if level_cfg.line_passports else None
+    if passport is not None and min_ampacity_ka is not None and passport.ampacity_ka < min_ampacity_ka:
+        candidates = (p for p in level_cfg.line_passports if p.ampacity_ka >= min_ampacity_ka)
+        passport = min(candidates, key=lambda p: p.ampacity_ka, default=passport)
     if passport is None:
         r0 = _uniform(level_cfg.line_r0, rng=rng)
         x0 = _uniform(level_cfg.line_x0, rng=rng)

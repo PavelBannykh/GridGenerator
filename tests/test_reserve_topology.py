@@ -5,7 +5,7 @@ import networkx as nx
 import pytest
 
 from GridGenerator import generate_grid, get_profile
-from GridGenerator.model import RouteRole
+from GridGenerator.model import RouteRole, SiteRole
 
 
 @pytest.mark.parametrize(("name", "upper"), [("M2", 220), ("M3", 500)])
@@ -27,6 +27,11 @@ def test_regional_backbone_survives_each_protected_circuit_and_apparatus(name, u
             circuit_count[line.route_id] += 1
         else:
             assert route.role in {RouteRole.BRANCH, RouteRole.LOCAL}
+            if name == "M2" and route.role is RouteRole.LOCAL and any(
+                SiteRole.SUBSTATION in grid.sites[bus.site_id].roles
+                for bus in (line.start_bus, line.end_bus)
+            ):
+                assert line.ampacity_ka >= .390
         low, high = next(cfg.line_length_km for cfg in profile.voltage_levels
                          if cfg.voltage_kv == line.start_bus.u_nom)
         assert low - 1e-8 <= route.length_km <= high + 1e-8
@@ -74,3 +79,26 @@ def test_protected_assets_survive_serialization_and_equipment_removal_updates_sc
     equipment = next(key for key in grid.contingency_protection if key[0] == "equipment")
     reduced = grid.without_equipment(equipment[1])
     assert reduced.contingency_protection == grid.contingency_protection - {equipment}
+
+
+def test_m2_substation_bypass_carries_archived_load_after_loss_of_circuit():
+    pytest.importorskip("pandapower")
+    from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
+
+    grid = generate_grid(48, get_profile("M2"), seed=42)
+    outage = next(line for line in grid.line_list if line.circuit_id == 3)
+    bypass = next(line for line in grid.line_list if line.circuit_id == 19)
+    archived_load_mw = 310.3080124746057
+    settings = PowerFlowSettings(
+        enforce_q_limits=True,
+        contingency=True,
+        load_scale=archived_load_mw / sum(bus.p_load for bus in grid.bus_list),
+    )
+
+    def open_circuit(net, mapping):
+        mapping.set_line_in_service(net, outage, False)
+
+    result = solve_power_flow(grid, settings, configure_net=open_circuit)
+    assert result.admissible
+    assert result.power_balance.served_load_mw == pytest.approx(archived_load_mw)
+    assert result.branch(bypass).loading_percent <= 100
