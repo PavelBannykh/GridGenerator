@@ -41,6 +41,9 @@ def grid_to_pandapower(
     ``b < 0`` is capacitive; ``kt = U_end / U_start``. Transformer shunts
     are separate elements at the original start bus, preserving the model's
     one-sided shunt placement and both signs of reactive power.
+    Ordinary lines use their physical route length when available. Dividing
+    branch totals by this length preserves their electrical parameters in
+    pandapower's per-kilometre line data.
 
     Args:
         grid: Source electrical grid, before any per-unit conversion.
@@ -99,6 +102,7 @@ def grid_to_pandapower(
                            name=f"Load {bus.id}")
         _create_shunt(net, index, bus.g_sh, bus.b_sh, f"Shunt {bus.id}")
 
+    routes = grid.routes
     for line in grid.line_list:
         start = mapping.bus_to_pp[line.start_bus]
         end = mapping.bus_to_pp[line.end_bus]
@@ -110,11 +114,13 @@ def grid_to_pandapower(
             _create_shunt(net, start, line.g, line.b,
                           f"Trafo shunt {line.start_bus.id}-{line.end_bus.id}")
         else:
+            route = routes.get(line.route_id) if line.route_id is not None else None
+            length_km = route.length_km if route is not None else 1.0
             index = pp.create_line_from_parameters(
-                net, from_bus=start, to_bus=end, length_km=1.0,
-                r_ohm_per_km=line.r, x_ohm_per_km=line.x,
-                c_nf_per_km=-line.b * 1e9 / (2 * math.pi * f_hz),
-                g_us_per_km=line.g * 1e6, max_i_ka=999.0,
+                net, from_bus=start, to_bus=end, length_km=length_km,
+                r_ohm_per_km=line.r / length_km, x_ohm_per_km=line.x / length_km,
+                c_nf_per_km=-line.b * 1e9 / (2 * math.pi * f_hz * length_km),
+                g_us_per_km=line.g * 1e6 / length_km, max_i_ka=999.0,
                 name=f"Line {line.start_bus.id}-{line.end_bus.id}",
             )
         mapping.line_to_pp[line] = index

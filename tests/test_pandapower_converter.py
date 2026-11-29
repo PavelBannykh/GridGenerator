@@ -8,7 +8,7 @@ pp = pytest.importorskip("pandapower")
 
 from conftest import make_bus, snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.model import BranchKind, BusType, Grid, Line
+from GridGenerator.model import BranchKind, BusType, Grid, Line, Route, Site
 from GridGenerator.pandapower_converter import grid_to_pandapower
 
 
@@ -110,6 +110,23 @@ def test_line_capacitance_and_bus_shunt_units(f_hz, b_sign):
     voltage_kv = net.res_bus.at[mapping.bus_to_pp[end], "vm_pu"] * end.u_nom
     assert net.res_shunt.p_mw.sum() == pytest.approx(end.g_sh * voltage_kv**2)
     assert net.res_shunt.q_mvar.sum() == pytest.approx(end.b_sh * voltage_kv**2)
+
+
+def test_converter_uses_route_length_without_scaling_electrical_totals():
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ)
+    start.site_id, end.site_id = 1, 2
+    line = Line(start, end, r=2.0, x=8.0, g=1e-6, b=-2e-4, kt=1.0, route_id=10)
+    sites = [Site(1, 0.0, 0.0), Site(2, 6.0, 0.0)]
+    route = Route(10, 1, 2, ((0.0, 0.0), (3.0, 4.0), (6.0, 0.0)))
+    net, mapping = grid_to_pandapower(Grid([start, end], [line], sites=sites, routes=[route]), f_hz=60)
+
+    row = net.line.loc[mapping.line_to_pp[line]]
+    assert row.length_km == route.length_km == 10.0
+    assert row.r_ohm_per_km * row.length_km == pytest.approx(line.r)
+    assert row.x_ohm_per_km * row.length_km == pytest.approx(line.x)
+    assert row.g_us_per_km * row.length_km == pytest.approx(line.g * 1e6)
+    assert row.c_nf_per_km * row.length_km == pytest.approx(-line.b * 1e9 / (2 * math.pi * 60))
 
 
 def test_pq_reactive_only_generation_is_preserved():
