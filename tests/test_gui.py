@@ -158,6 +158,8 @@ def test_save_generated_network_as_png(generated_app, monkeypatch, tmp_path):
     output = tmp_path / "схема сети.png"
     monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
     app.save_figure()
+    assert app.busy
+    finish_generation(app)
     assert output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     assert output.stat().st_size > 1000
 
@@ -170,7 +172,7 @@ def test_failed_generation_preserves_previous_result_and_recovers(app, monkeypat
     with monkeypatch.context() as patch:
         def fail(*args, **kwargs):
             raise RuntimeError("Layout failed")
-        patch.setattr("GridVisualization.gui._compute_layout", fail)
+        patch.setattr("GridVisualization.gui.compute_layout", fail)
         app.generate()
         finish_generation(app)
     assert app.errors[-1][1] == "Layout failed"
@@ -293,6 +295,8 @@ def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(ap
     app.buses_var.set("12")
     app.power_scale_var.set("0.1")
     app.export_button.invoke()
+    assert app.busy
+    finish_generation(app)
     assert not app.errors
     workbook = openpyxl.load_workbook(output, read_only=True)
     try:
@@ -314,6 +318,7 @@ def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(ap
         raise PermissionError("File is open in Excel")
     monkeypatch.setattr("GridVisualization.gui.export_grid_xlsx", access_denied)
     app.export_xlsx()
+    finish_generation(app)
     assert "Закройте" in app.errors[-1][1]
     assert str(app.export_button["state"]) == "normal"
     assert not app.busy

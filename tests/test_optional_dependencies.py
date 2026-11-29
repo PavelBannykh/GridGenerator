@@ -4,7 +4,7 @@ import sys
 from textwrap import dedent
 
 from GridGenerator import MissingDependencyError
-from GridVisualization.gui import _missing_dependency_message, _power_flow_message
+from GridVisualization._gui_errors import _missing_dependency_message, _power_flow_message
 
 
 def test_fresh_core_and_rg2_work_without_extras_and_other_exports_report_requirements(tmp_path):

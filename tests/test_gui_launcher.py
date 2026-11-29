@@ -33,10 +33,10 @@ def test_launcher_imports_checkout_from_another_working_directory(monkeypatch, t
     monkeypatch.setattr(sys, "path", list(sys.path))
     gui = ModuleType("GridVisualization.gui")
     calls = []
-    gui.main = lambda: calls.append(True)
+    gui.main = lambda *, log_path: calls.append(log_path)
     monkeypatch.setitem(sys.modules, "GridVisualization.gui", gui)
     assert launcher.main() == 0
-    assert calls == [True]
+    assert calls == [launcher.ROOT / "run_gui.log"]
     assert sys.path[0] == str(launcher.ROOT / "src")
 
 
@@ -45,7 +45,7 @@ def test_launcher_reports_startup_failure(monkeypatch):
     monkeypatch.setattr(launcher, "_preferred_python", lambda: Path(sys.executable))
     monkeypatch.setattr(sys, "path", list(sys.path))
     gui = ModuleType("GridVisualization.gui")
-    def fail():
+    def fail(*, log_path):
         raise ImportError("Missing GUI dependency")
     gui.main = fail
     monkeypatch.setitem(sys.modules, "GridVisualization.gui", gui)
