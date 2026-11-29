@@ -65,7 +65,7 @@ def solve_dispatch(
 
     bus_indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
     gen_at_bus = {row.bus: index for index, row in net.gen.iterrows()}
-    isolated = unsupplied_buses(net)
+    supplied = set(net.bus.index[net.bus.in_service]) - unsupplied_buses(net)
     stations = []
     for capability in scenario.generators:
         index = gen_at_bus[bus_indices[capability.bus_id]]
@@ -76,26 +76,28 @@ def solve_dispatch(
         net.gen.at[index, "max_p_mw"] = maximum
         net.gen.at[index, "min_q_mvar"] = capability.q_min_mvar * generation_scale
         net.gen.at[index, "max_q_mvar"] = capability.q_max_mvar * generation_scale
-        if row.in_service and row.bus not in isolated:
+        if row.in_service and row.bus in supplied:
             preferred = min(maximum, max(minimum, float(row.p_mw)))
             stations.append(_Station(index, preferred, minimum, maximum))
     stations = tuple(stations)
 
     boundary = bus_indices[scenario.boundary_bus_id]
-    boundary_rows = net.ext_grid.index[(net.ext_grid.bus == boundary) & net.ext_grid.in_service]
+    boundary_rows = net.ext_grid.index[
+        (net.ext_grid.bus == boundary) & net.ext_grid.in_service & net.ext_grid.bus.isin(supplied)
+    ]
     load_mw = net.load.p_mw * net.load.scaling
     requested_load = float(load_mw.sum())
-    active_load = float(load_mw[net.load.in_service & ~net.load.bus.isin(isolated)].sum())
+    active_load = float(load_mw[net.load.in_service & net.load.bus.isin(supplied)].sum())
     target = scenario.target_external_p_ratio * requested_load
     tolerance = max(1e-6, 1e-8 * requested_load)
     minimum = math.fsum(station.minimum for station in stations)
     maximum = math.fsum(station.maximum for station in stations)
     other_gen = net.gen.loc[
-        net.gen.in_service & ~net.gen.bus.isin(isolated) & ~net.gen.index.isin(
+        net.gen.in_service & net.gen.bus.isin(supplied) & ~net.gen.index.isin(
             station.index for station in stations
         ), "p_mw",
     ].sum()
-    sgen = net.sgen.loc[net.sgen.in_service & ~net.sgen.bus.isin(isolated)]
+    sgen = net.sgen.loc[net.sgen.in_service & net.sgen.bus.isin(supplied)]
     other_gen += (sgen.p_mw * sgen.scaling).sum()
     total = min(maximum, max(minimum, active_load - target - other_gen))
     if dispatch_enabled:

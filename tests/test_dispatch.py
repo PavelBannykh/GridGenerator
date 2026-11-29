@@ -54,3 +54,16 @@ def test_fixed_station_dispatch_keeps_initial_active_setpoint():
     assert dispatch.ac_solves == 1
     assert dispatch.local_p_mw == pytest.approx(3)
     assert dispatch.external_p_mw > 17
+
+
+@pytest.mark.parametrize("element", ["line", "bus"])
+def test_dispatch_excludes_unserved_generators_following_switching(element):
+    grid, plant, scenario = _dispatch_grid(30)
+    net, mapping = grid_to_pandapower(grid)
+    index = mapping.bus_to_pp[plant] if element == "bus" else net.line.index[0]
+    net[element].at[index, "in_service"] = False
+    _, dispatch = solve_dispatch(net, mapping, scenario, _run_ac)
+    assert dispatch.ac_solves == 1
+    assert dispatch.requested_load_mw == 20
+    assert dispatch.local_p_mw == 0
+    assert dispatch.external_p_mw == 0
