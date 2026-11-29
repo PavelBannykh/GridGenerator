@@ -6,8 +6,8 @@ from collections import Counter
 from itertools import count
 from math import isfinite
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
+from GridGenerator._export_file import atomic_export, export_destination
 from GridGenerator._rg2_schema import write_rg2
 from GridGenerator.line_equivalents import line_sections_km
 from GridGenerator.model import BusType, Grid
@@ -106,9 +106,9 @@ def _branch_rows(
 
 def export_grid_to_rg2(grid: Grid, filename: str | Path) -> Path:
     """Write the RG2 calculation network in kV, MW/Mvar, ohms and siemens."""
-    destination = Path(filename)
-    if destination.suffix.lower() != ".rg2":
-        raise ValueError("Для экспорта RastrWin3 выберите файл с расширением .rg2.")
+    destination = export_destination(
+        filename, ".rg2", "Для экспорта RastrWin3 выберите файл с расширением .rg2.",
+    )
 
     nodes = _node_rows(grid)
     branches = _branch_rows(grid, nodes)
@@ -122,14 +122,6 @@ def export_grid_to_rg2(grid: Grid, filename: str | Path) -> Path:
         raise ValueError("Параметры сети для экспорта RG2 должны быть конечными.")
     data = write_rg2(nodes, branches)
 
-    temporary = None
-    try:
-        with NamedTemporaryFile(prefix=".rg2_export_", suffix=".rg2",
-                                dir=destination.parent, delete=False) as stream:
-            temporary = Path(stream.name)
-            stream.write(data)
-        temporary.replace(destination)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    with atomic_export(destination) as temporary:
+        temporary.write_bytes(data)
     return destination

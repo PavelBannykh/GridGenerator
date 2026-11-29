@@ -41,6 +41,7 @@ from GridGenerator.model import (
     create_three_winding_transformer,
 )
 from GridGenerator.operating_scenarios import GeneratorCapability, OperatingScenario, ScenarioConfig
+from GridGenerator.optional_dependencies import MissingDependencyError
 from GridGenerator.transformer_catalog import (
     ShortCircuitTest, TransformerPassport, transformer_passport_for,
 )
@@ -70,6 +71,7 @@ __all__ = [
     "GeneratorCapability",
     "OperatingScenario",
     "ScenarioConfig",
+    "MissingDependencyError",
     "BranchKind",
     "LinePassport",
     "ShortCircuitTest",

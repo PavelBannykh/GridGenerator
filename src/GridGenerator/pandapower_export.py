@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
+from GridGenerator._export_file import atomic_export, export_destination
 from GridGenerator.model import Grid
+from GridGenerator.optional_dependencies import import_optional
 
 
 def export_grid_pandapower(grid: Grid, filename: str | Path) -> Path:
@@ -14,27 +15,13 @@ def export_grid_pandapower(grid: Grid, filename: str | Path) -> Path:
     Convert a fresh network so export is independent of power-flow settings
     and results. Preserve an existing destination if conversion or writing fails.
     """
-    destination = Path(filename)
-    if destination.suffix.lower() != ".json":
-        raise ValueError("Для экспорта pandapower выберите файл с расширением .json.")
-    try:
-        import pandapower as pp
-        from GridGenerator.pandapower_converter import grid_to_pandapower
-    except ImportError as error:
-        raise ImportError(
-            "Для экспорта установите зависимости GUI:\n"
-            '.venv/Scripts/python.exe -m pip install -e ".[gui]"'
-        ) from error
+    destination = export_destination(
+        filename, ".json", "Для экспорта pandapower выберите файл с расширением .json.",
+    )
+    pp = import_optional("pandapower", "pandapower")
+    from GridGenerator.pandapower_converter import grid_to_pandapower
 
     net, _ = grid_to_pandapower(grid)
-    temporary = None
-    try:
-        with NamedTemporaryFile(prefix=".pandapower_export_", suffix=".json",
-                                dir=destination.parent, delete=False) as stream:
-            temporary = Path(stream.name)
+    with atomic_export(destination) as temporary:
         pp.to_json(net, str(temporary))
-        temporary.replace(destination)
-    finally:
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
     return destination

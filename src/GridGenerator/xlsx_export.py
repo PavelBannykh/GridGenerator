@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from zipfile import ZIP_DEFLATED, ZipFile
 
+from GridGenerator._export_file import atomic_export, export_destination
 from GridGenerator.model import Grid
+from GridGenerator.optional_dependencies import import_optional
 
 
 def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
@@ -15,21 +18,13 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
     Display formats do not round the stored values. An existing destination is
     replaced only after the complete workbook has been written successfully.
     """
-    try:
-        from openpyxl import Workbook
-        from openpyxl.styles import Alignment, Font, PatternFill
-        from openpyxl.utils import get_column_letter
-        from openpyxl.worksheet.table import Table, TableStyleInfo
-    except ImportError as error:
-        raise ImportError(
-            "Для экспорта XLSX установите зависимости GUI:\n"
-            '.venv/Scripts/python.exe -m pip install -e ".[gui]"'
-        ) from error
-
-    destination = Path(filename)
-    if destination.suffix.lower() != ".xlsx":
-        raise ValueError("Выберите файл с расширением .xlsx.")
-    workbook = Workbook()
+    destination = export_destination(filename, ".xlsx", "Выберите файл с расширением .xlsx.")
+    openpyxl = import_optional("openpyxl", "gui")
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.table import Table, TableStyleInfo
+    from openpyxl.writer.excel import ExcelWriter
+    workbook = openpyxl.Workbook()
     workbook.remove(workbook.active)
     workbook.properties.creator = "GridGenerator"
     workbook.properties.title = "Параметры электрической сети"
@@ -84,14 +79,12 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
     ), ("0", "0", "0", "General", "0.000000", "0.000000", "0.000000E+00", "0.000000E+00", "0.000000000"), "D2")
     workbook["Ветви"].column_dimensions["D"].width = 22
 
-    temporary = None
-    try:
-        with NamedTemporaryFile(prefix=".grid_export_", suffix=".xlsx", dir=destination.parent, delete=False) as stream:
-            temporary = Path(stream.name)
-        workbook.save(temporary)
-        temporary.replace(destination)
-    finally:
-        workbook.close()
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
+    with atomic_export(destination) as temporary:
+        try:
+            # Workbook.save manages the archive only on success. Own its handle on Windows.
+            workbook.properties.modified = datetime.now(UTC).replace(tzinfo=None)
+            with ZipFile(temporary, "w", ZIP_DEFLATED) as archive:
+                ExcelWriter(workbook, archive).write_data()
+        finally:
+            workbook.close()
     return destination
