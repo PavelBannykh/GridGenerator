@@ -276,9 +276,13 @@ def _solve_prepared_power_flow(
     import pandapower as pp
     from pandapower.topology import unsupplied_buses
 
+    # A compound residual across all buses can otherwise exceed the
+    # 1e-6 MW operating-point floor even when each node has converged.
+    tolerance_mva = 1e-9 if grid.operating_scenario is not None else 1e-8
+
     def run_ac(candidate):
         try:
-            pp.runpp(candidate, algorithm="nr", max_iteration=settings.max_iterations, tolerance_mva=1e-8,
+            pp.runpp(candidate, algorithm="nr", max_iteration=settings.max_iterations, tolerance_mva=tolerance_mva,
                      enforce_q_lims=settings.enforce_q_limits, numba=False, lightsim2grid=False)
         except pp.LoadflowNotConverged as error:
             raise PowerFlowNonConvergenceError(settings.max_iterations, _solver_iterations(candidate)) from error
