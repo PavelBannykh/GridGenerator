@@ -4,6 +4,8 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+import json
+from math import fsum
 from pathlib import Path
 import platform
 import subprocess
@@ -67,8 +69,7 @@ def record_outage(outage):
     return {**data, **record_flow(outage.power_flow, outage.voltage_pu)}
 
 
-def record_study(grid):
-    settings = PowerFlowSettings(enforce_q_limits=True)
+def record_study(grid, settings):
     study = study_contingencies(grid, settings)
     rows = [record_outage(outage) for outage in study.results]
     groups = {"protected": [c for c in rows if c["protected"]],
@@ -94,11 +95,18 @@ def record_study(grid):
 
 
 def record_regional(job):
-    name, count, seed = job
+    name, count, seed, reference_mw = job
     grid = generate_grid(count, get_profile(name), seed=seed)
-    result = record_study(grid)
+    installed_demand_mw = fsum(bus.p_load for bus in grid.bus_list)
+    settings = PowerFlowSettings(
+        enforce_q_limits=True,
+        load_scale=reference_mw / installed_demand_mw if reference_mw is not None else None,
+        generation_scale=1.0,
+    )
+    result = record_study(grid, settings)
     print(name, count, seed, result["counts"], flush=True)
-    return dict(profile=name, bus_count=count, seed=seed, scenario=asdict(grid.operating_scenario), **result)
+    return dict(profile=name, bus_count=count, seed=seed, raw_load_mw=installed_demand_mw,
+                reference_load_mw=reference_mw, scenario=asdict(grid.operating_scenario), **result)
 
 
 def diagnostic_grid():
@@ -131,6 +139,8 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--output", type=Path, default=ROOT / "tests" / "baselines" / "contingency_acceptance_22.json")
+    parser.add_argument("--reference-load", type=Path, metavar="POINT_21_JSON",
+                        help="Use each matching nominal case's absolute requested load in MW")
     args = parser.parse_args()
     scope = ("src", "tests/record_contingency_acceptance.py")
     report = {
@@ -143,13 +153,25 @@ def main():
         "environment": dict(platform=platform.platform(), python=platform.python_version(),
                             pandapower=pp.__version__, numpy=np.__version__, scipy=scipy.__version__),
     }
-    jobs = [(name, count, args.seed) for name in ("M2", "M3") for count in (24, 48)]
+    reference_loads = {}
+    if args.reference_load is not None:
+        with args.reference_load.open(encoding="utf-8") as source:
+            prior = json.load(source)
+        reference_loads = {
+            (series["profile"], series["bus_count"], case["seed"]): case["dispatch"]["requested_load_mw"]
+            for series in prior["series"] if series["load_scale"] == 1
+            for case in series["cases"] if "dispatch" in case
+        }
+        report["reference_load"] = dict(report=args.reference_load.name, source=prior["source"])
+    job_keys = [(name, count, args.seed) for name in ("M2", "M3") for count in (24, 48)]
+    jobs = [(*key, reference_loads[key] if args.reference_load is not None else None) for key in job_keys]
     with ProcessPoolExecutor(max_workers=args.workers) as workers:
         report["regional_studies"] = list(workers.map(record_regional, jobs))
     manual_grid = diagnostic_grid()
     report["diagnostic_study"] = dict(
         description="Parallel 220 kV circuits, radial 220 kV load, and a three-winding transformer",
-        scenario=asdict(manual_grid.operating_scenario), **record_study(manual_grid),
+        scenario=asdict(manual_grid.operating_scenario),
+        **record_study(manual_grid, PowerFlowSettings(enforce_q_limits=True)),
     )
     write_json(args.output, report)
 
