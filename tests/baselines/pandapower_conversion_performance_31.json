@@ -1,0 +1,258 @@
+{
+  "before": {
+    "source": "6b503798793a6f90804dd9af86c582f01f838b46",
+    "runner_sha256": "4341ac9156dd961d4db636c5b1fd873ba6bc93f47d9c4cca4673a806e1648da8",
+    "seed": 42,
+    "environment": {
+      "platform": "Windows-11-10.0.26200-SP0",
+      "python": "3.13.15",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11300H @ 3.10GHz",
+      "pandapower": "3.5.6",
+      "networkx": "3.7",
+      "numpy": "2.4.6",
+      "scipy": "1.18.1",
+      "pandas": "2.3.3",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "core_import_s": 0.4279390000010608,
+    "converter_import_s": 3.4459376000013435,
+    "warmup_generation_s": 0.001823999991756864,
+    "warmup_conversion_s": 0.1941992000065511,
+    "measurements": [
+      {
+        "bus_count": 48,
+        "shape": {
+          "physical_buses": 48,
+          "physical_branches": 105,
+          "pandapower_buses": 48,
+          "pandapower_lines": 69,
+          "pandapower_trafo": 36
+        },
+        "samples": [
+          {
+            "generation_s": 0.002907800007960759,
+            "conversion_s": 0.6108876999933273
+          },
+          {
+            "generation_s": 0.002665399995748885,
+            "conversion_s": 0.7809195000008913
+          },
+          {
+            "generation_s": 0.0027593999984674156,
+            "conversion_s": 0.6805878000013763
+          }
+        ],
+        "median_generation_s": 0.0027593999984674156,
+        "median_conversion_s": 0.6805878000013763
+      },
+      {
+        "bus_count": 1000,
+        "shape": {
+          "physical_buses": 1000,
+          "physical_branches": 2120,
+          "pandapower_buses": 1000,
+          "pandapower_lines": 1492,
+          "pandapower_trafo": 628
+        },
+        "samples": [
+          {
+            "generation_s": 0.08533190000161994,
+            "conversion_s": 11.95091769999999
+          },
+          {
+            "generation_s": 0.08627260000503156,
+            "conversion_s": 11.483703899997636
+          },
+          {
+            "generation_s": 0.08417309999640565,
+            "conversion_s": 14.325479299994186
+          }
+        ],
+        "median_generation_s": 0.08533190000161994,
+        "median_conversion_s": 11.95091769999999
+      }
+    ],
+    "profile_1000": {
+      "total_s": 31.053975199999982,
+      "creator_s": 30.923244300000004,
+      "entry_s": 27.952026600000003,
+      "other_s": 0.13073089999997833,
+      "creators": [
+        {
+          "api": "create_line_from_parameters",
+          "calls": 1492,
+          "inclusive_s": 10.8337292
+        },
+        {
+          "api": "create_shunt",
+          "calls": 1628,
+          "inclusive_s": 9.075766000000002
+        },
+        {
+          "api": "create_transformer_from_parameters",
+          "calls": 628,
+          "inclusive_s": 5.578390000000001
+        },
+        {
+          "api": "create_bus",
+          "calls": 1000,
+          "inclusive_s": 2.4966532000000003
+        },
+        {
+          "api": "create_load",
+          "calls": 465,
+          "inclusive_s": 1.7084624000000002
+        },
+        {
+          "api": "create_gen",
+          "calls": 190,
+          "inclusive_s": 0.9607913
+        },
+        {
+          "api": "create_empty_network",
+          "calls": 1,
+          "inclusive_s": 0.2667733
+        },
+        {
+          "api": "create_ext_grid",
+          "calls": 1,
+          "inclusive_s": 0.0026789
+        }
+      ]
+    }
+  },
+  "after": {
+    "source": "654b8022abaaf254f603bb0e305a651ad5ecd629",
+    "runner_sha256": "4341ac9156dd961d4db636c5b1fd873ba6bc93f47d9c4cca4673a806e1648da8",
+    "seed": 42,
+    "environment": {
+      "platform": "Windows-11-10.0.26200-SP0",
+      "python": "3.13.15",
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11300H @ 3.10GHz",
+      "pandapower": "3.5.6",
+      "networkx": "3.7",
+      "numpy": "2.4.6",
+      "scipy": "1.18.1",
+      "pandas": "2.3.3",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1"
+    },
+    "core_import_s": 0.5162754000048153,
+    "converter_import_s": 3.1448336000030395,
+    "warmup_generation_s": 0.0018158000020775944,
+    "warmup_conversion_s": 0.204203300003428,
+    "measurements": [
+      {
+        "bus_count": 48,
+        "shape": {
+          "physical_buses": 48,
+          "physical_branches": 105,
+          "pandapower_buses": 48,
+          "pandapower_lines": 69,
+          "pandapower_trafo": 36
+        },
+        "samples": [
+          {
+            "generation_s": 0.0033159000013256446,
+            "conversion_s": 0.353946499992162
+          },
+          {
+            "generation_s": 0.003013299996382557,
+            "conversion_s": 0.42785780000849627
+          },
+          {
+            "generation_s": 0.003915399996913038,
+            "conversion_s": 0.4874790999892866
+          }
+        ],
+        "median_generation_s": 0.0033159000013256446,
+        "median_conversion_s": 0.42785780000849627
+      },
+      {
+        "bus_count": 1000,
+        "shape": {
+          "physical_buses": 1000,
+          "physical_branches": 2120,
+          "pandapower_buses": 1000,
+          "pandapower_lines": 1492,
+          "pandapower_trafo": 628
+        },
+        "samples": [
+          {
+            "generation_s": 0.12608810000529047,
+            "conversion_s": 5.263941000011982
+          },
+          {
+            "generation_s": 0.08774809999158606,
+            "conversion_s": 6.809278599990648
+          },
+          {
+            "generation_s": 0.13378930000180844,
+            "conversion_s": 5.798200699995505
+          }
+        ],
+        "median_generation_s": 0.12608810000529047,
+        "median_conversion_s": 5.798200699995505
+      }
+    ],
+    "profile_1000": {
+      "total_s": 13.8713476,
+      "creator_s": 13.7754893,
+      "entry_s": 11.519089500000002,
+      "other_s": 0.09585829999999973,
+      "creators": [
+        {
+          "api": "create_transformer_from_parameters",
+          "calls": 628,
+          "inclusive_s": 6.8670993000000005
+        },
+        {
+          "api": "create_shunt",
+          "calls": 628,
+          "inclusive_s": 4.5733869
+        },
+        {
+          "api": "create_gen",
+          "calls": 190,
+          "inclusive_s": 1.8554101
+        },
+        {
+          "api": "create_empty_network",
+          "calls": 1,
+          "inclusive_s": 0.4028199
+        },
+        {
+          "api": "create_shunts",
+          "calls": 1,
+          "inclusive_s": 0.019499000000000002
+        },
+        {
+          "api": "create_loads",
+          "calls": 1,
+          "inclusive_s": 0.0183655
+        },
+        {
+          "api": "create_lines_from_parameters",
+          "calls": 1,
+          "inclusive_s": 0.0140779
+        },
+        {
+          "api": "create_buses",
+          "calls": 1,
+          "inclusive_s": 0.011720300000000001
+        },
+        {
+          "api": "create_line_from_parameters",
+          "calls": 1,
+          "inclusive_s": 0.007196800000000001
+        },
+        {
+          "api": "create_ext_grid",
+          "calls": 1,
+          "inclusive_s": 0.005913600000000001
+        }
+      ]
+    }
+  }
+}
