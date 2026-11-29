@@ -1,6 +1,6 @@
 """Shared builders and electrical grid snapshots for the test suite."""
 
-from dataclasses import fields, is_dataclass
+from dataclasses import asdict, fields, is_dataclass
 import hashlib
 import json
 from types import MemberDescriptorType
@@ -8,7 +8,7 @@ from types import MemberDescriptorType
 from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v4"
+SNAPSHOT_FORMAT = "grid-parameters-v5"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
@@ -39,6 +39,8 @@ def snapshot(grid):
         values = _instance_parameters(line)
         values["start_bus"] = line.start_bus.id
         values["end_bus"] = line.end_bus.id
+        if line.passport is not None:
+            values["passport"] = asdict(line.passport)
         lines.append(values)
     sites = [
         dict(_instance_parameters(site), roles=sorted(role.value for role in site.roles))

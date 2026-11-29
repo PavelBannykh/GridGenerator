@@ -40,10 +40,16 @@ def test_generated_routes_have_reproducible_geometry_and_electrical_totals(name)
         config = configs[line.start_bus.u_nom]
         minimum, maximum = config.line_length_km
         assert minimum - 1e-12 <= route.length_km <= maximum + 1e-12
-        for total, bounds in ((line.r, config.line_r0), (line.x, config.line_x0), (line.b, config.line_b0)):
-            per_km = total / route.length_km
-            assert bounds[0] <= per_km or per_km == pytest.approx(bounds[0], rel=1e-12, abs=1e-15)
-            assert per_km <= bounds[1] or per_km == pytest.approx(bounds[1], rel=1e-12, abs=1e-15)
+        assert line.length_km == route.length_km
+        passport = line.passport
+        assert passport is not None
+        assert passport in config.line_passports
+        assert line.ampacity_ka == passport.ampacity_ka
+        assert (line.r, line.x, line.b) == pytest.approx((
+            route.length_km * passport.r0_ohm_per_km,
+            route.length_km * passport.x0_ohm_per_km,
+            route.length_km * passport.b0_siemens_per_km,
+        ))
 
 
 def test_source_load_and_substation_roles_match_the_assigned_assets():
