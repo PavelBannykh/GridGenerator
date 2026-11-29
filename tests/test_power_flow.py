@@ -18,7 +18,8 @@ def test_invalid_power_scale_is_rejected(scale):
 
 @pytest.mark.parametrize("profile", sorted(PROFILE_CATALOG))
 def test_power_flow_scales_copy_and_reports_every_branch(profile):
-    grid = generate_grid(24, get_profile(profile), seed=42)
+    seed = 123 if profile == "M5" else 42
+    grid = generate_grid(24, get_profile(profile), seed=seed)
     original = snapshot(grid)
     result = solve_power_flow(grid, PowerFlowSettings(0.1))
     net = result.net

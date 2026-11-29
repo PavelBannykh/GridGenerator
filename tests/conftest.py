@@ -8,7 +8,7 @@ from types import MemberDescriptorType
 from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v6"
+SNAPSHOT_FORMAT = "grid-parameters-v7"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
@@ -49,7 +49,7 @@ def snapshot(grid):
         for _, site in sorted(grid.sites.items())
     ]
     routes = [
-        dict(_instance_parameters(route), length_km=route.length_km)
+        dict(_instance_parameters(route), length_km=route.length_km, role=route.role.value if route.role else None)
         for _, route in sorted(grid.routes.items())
     ]
     groups = [
