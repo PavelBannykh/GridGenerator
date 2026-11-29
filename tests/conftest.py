@@ -8,7 +8,7 @@ from types import MemberDescriptorType
 from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v3"
+SNAPSHOT_FORMAT = "grid-parameters-v4"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
@@ -32,7 +32,7 @@ def _instance_parameters(instance):
 
 
 def snapshot(grid):
-    """Capture instance parameters, branch orientation and parallel branches."""
+    """Capture electrical parameters and physical geometry without display positions."""
     buses = [dict(_instance_parameters(bus), type=bus.type.name) for bus in grid.bus_list]
     lines = []
     for line in grid.line_list:
@@ -40,24 +40,31 @@ def snapshot(grid):
         values["start_bus"] = line.start_bus.id
         values["end_bus"] = line.end_bus.id
         lines.append(values)
-    return {"buses": buses, "lines": lines}
+    sites = [
+        dict(_instance_parameters(site), roles=sorted(role.value for role in site.roles))
+        for _, site in sorted(grid.sites.items())
+    ]
+    routes = [
+        dict(_instance_parameters(route), length_km=route.length_km)
+        for _, route in sorted(grid.routes.items())
+    ]
+    return {"buses": buses, "lines": lines, "sites": sites, "routes": routes}
+
+
+def _canonical_snapshot(value):
+    if isinstance(value, float):
+        return format(value, f".{SNAPSHOT_SIGNIFICANT_DIGITS}g")
+    if isinstance(value, dict):
+        return {name: _canonical_snapshot(item) for name, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical_snapshot(item) for item in value]
+    return value
 
 
 def snapshot_sha256(parameters):
     # Small libm differences (e.g. tan(acos(cos_phi))) must not change a
     # fingerprint across platforms. Keep the source snapshot at full precision.
-    normalized = {
-        group: [
-            {
-                name: format(value, f".{SNAPSHOT_SIGNIFICANT_DIGITS}g")
-                if isinstance(value, float) else value
-                for name, value in row.items()
-            }
-            for row in rows
-        ]
-        for group, rows in parameters.items()
-    }
     canonical = json.dumps(
-        normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
+        _canonical_snapshot(parameters), sort_keys=True, separators=(",", ":"), allow_nan=False
     )
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()
