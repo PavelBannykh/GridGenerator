@@ -6,6 +6,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict
 import hashlib
 import json
+from math import isfinite
 import os
 from pathlib import Path
 import platform
@@ -35,7 +36,7 @@ def git(*args):
 def provenance():
     if git("status", "--porcelain", "--", "src"):
         raise RuntimeError("Commit model and solver changes before running acceptance.")
-    files = ("record_acceptance.py", "record_baseline.py", "record_regional_metrics.py")
+    files = ("record_acceptance.py", "record_baseline.py", "record_regional_metrics.py", "record_contingency_acceptance.py")
     method = {name: hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in files}
     return dict(commit=git("rev-parse", "HEAD"), source_tree=git("rev-parse", "HEAD:src"), method=method,
                 python=platform.python_version(), platform=platform.platform(), pandapower=pp.__version__)
@@ -51,6 +52,10 @@ def flow_record(result=None, *, error=None):
     demand = float((net.load.p_mw * net.load.scaling).sum())
     external_p, external_q = float(net.res_ext_grid.p_mw.sum()), float(net.res_ext_grid.q_mvar.sum())
     balance = result.power_balance
+    line_loadings = [float(value) for value in net.res_line.loading_percent if isfinite(value)]
+    transformer_loadings = [
+        result.branch(line).loading_percent for line in result.mapping.line_to_pp if line.is_transformer
+    ]
     return dict(
         converged=result.converged, admissible=result.admissible, iterations=result.iterations,
         voltage_pu=[float(voltages.min()), float(voltages.max())],
@@ -59,6 +64,8 @@ def flow_record(result=None, *, error=None):
         active_balance_residual_mw=balance.residual_mw, external_p_mw=external_p, external_q_mvar=external_q,
         external_p_ratio=external_p / demand if demand else None,
         external_q_ratio=external_q / demand if demand else None,
+        worst_line_loading_percent=max(line_loadings, default=None),
+        worst_transformer_loading_percent=max((value for value in transformer_loadings if value is not None), default=None),
         dispatch=asdict(dispatch) if dispatch else None,
         reactive=asdict(result.reactive) if result.reactive else None,
         violations=[asdict(violation) for violation in result.violations],
@@ -100,14 +107,16 @@ def run_job(job):
             for label, scale in (("minimum_60_percent", .6), ("maximum_120_percent", 1.2)):
                 record["scenarios"][label] = solve(grid, PowerFlowSettings(load_scale=scale, enforce_q_limits=True))
     else:
+        rows = []
         try:
-            study = study_contingencies(grid, NOMINAL)
+            study = study_contingencies(grid, NOMINAL, on_result=lambda result: rows.append(outage_record(result)),
+                                        retain_results=False)
         except InadmissibleBaseCaseError as failure:
             record["nominal"] = flow_record(failure.result, error=failure.error)
             record["outages"] = None
         else:
             record["nominal"] = flow_record(study.base)
-            record["outages"] = [outage_record(outage) for outage in study.results]
+            record["outages"] = rows
     write_json(checkpoint_path(folder, phase, key), record)
     return key, phase
 
