@@ -228,3 +228,132 @@ def test_unhandled_tk_callback_logs_traceback_and_shows_actual_path(monkeypatch,
             window.destroy()
         else:
             application.close()
+
+
+def test_main_runs_tk_event_loop_and_returns_after_app_closes(monkeypatch, tmp_path):
+    create_app = gui.GridGeneratorApp
+    opened = []
+    logfile = tmp_path / "run_gui.log"
+
+    def close_on_idle(root, *, log_path):
+        application = create_app(root, log_path=log_path)
+        root.withdraw()
+
+        def finish():
+            opened.append(application)
+            # Скрытый корень фикстур остаётся в том же потоке Tk.
+            root.quit()
+            application.close()
+
+        root.after_idle(finish)
+        return application
+
+    monkeypatch.setattr(gui, "GridGeneratorApp", close_on_idle)
+    assert gui.main(log_path=logfile) == 0
+    [application] = opened
+    assert application.log_path == logfile and application._closed
+    assert application.poll_id is None and not application.busy
+
+
+def test_failed_figure_write_preserves_file_and_restores_controls(generated_app, monkeypatch, tmp_path):
+    from matplotlib.figure import Figure
+
+    app = generated_app
+    stem = tmp_path / "existing"
+    output = stem.with_suffix(".png")
+    output.write_bytes(b"original")
+    monkeypatch.setattr(gui.filedialog, "asksaveasfilename", lambda **kwargs: str(stem))
+
+    def fail_after_partial_write(self, filename, **kwargs):
+        assert Path(filename).parent == output.parent
+        Path(filename).write_bytes(b"partial")
+        raise OSError("Диск заполнен")
+
+    monkeypatch.setattr(Figure, "savefig", fail_after_partial_write)
+    app.save_figure()
+    assert app.busy
+    finish_generation(app)
+    assert_buttons(app, "normal")
+    [(title, message)] = app.errors
+    assert title == "Ошибка сохранения"
+    assert "Диск заполнен" in message
+    assert output.read_bytes() == b"original"
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_close_while_poll_displays_error_leaves_no_pending_timer(generated_app, tk_root, monkeypatch, tmp_path):
+    app = generated_app
+    output = tmp_path / "missing.rg2"
+    monkeypatch.setattr(gui.filedialog, "asksaveasfilename", lambda **kwargs: str(output))
+    closed_in_dialog = []
+    unexpected_updates = []
+
+    def reject_export(*args):
+        raise OSError("Запись прервана")
+
+    def close_in_dialog(title, message, *, parent):
+        assert parent is app.root
+        assert "Запись прервана" in message
+        assert get_ident() == window_thread
+        app.close()
+        monkeypatch.setattr(app, "_set_busy", lambda *args: unexpected_updates.append(args))
+        closed_in_dialog.append(title)
+
+    window_thread = get_ident()
+    monkeypatch.setattr(gui, "export_grid_to_rg2", reject_export)
+    monkeypatch.setattr(gui.messagebox, "showerror", close_in_dialog)
+    app.export_rg2()
+    wait_for(tk_root, lambda: closed_in_dialog)
+    assert closed_in_dialog == ["Ошибка экспорта RG2"]
+    assert not app.root.winfo_exists()
+    assert app.poll_id is None and app.results is None and not app.busy
+    assert not unexpected_updates and not output.exists()
+
+
+def test_worker_start_failure_cancels_poll_and_restores_controls(generated_app, monkeypatch, tmp_path):
+    app = generated_app
+    output = tmp_path / "not written.xlsx"
+    monkeypatch.setattr(gui.filedialog, "asksaveasfilename", lambda **kwargs: str(output))
+    attempted_timers = []
+
+    class FailingThread:
+        def __init__(self, **kwargs):
+            pass
+
+        def start(self):
+            attempted_timers.append(app.poll_id)
+            raise RuntimeError("Не удалось создать рабочий поток")
+
+    monkeypatch.setattr(gui, "Thread", FailingThread)
+    app.export_xlsx()
+    [timer_id] = attempted_timers
+    assert timer_id
+    with pytest.raises(tk.TclError):
+        app.root.tk.call("after", "info", timer_id)
+    assert app.poll_id is None and app.results is None and not app.busy
+    assert_buttons(app, "normal")
+    [(title, message)] = app.errors
+    assert title == "Ошибка экспорта"
+    assert "Не удалось создать рабочий поток" in message
+    assert not output.exists()
+
+
+def test_failed_render_preserves_old_canvas_and_destroys_partial_widget(generated_app, monkeypatch):
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+    app = generated_app
+    model, canvas, toolbar = app.grid_model, app.canvas, app.toolbar
+    children = app.plot_frame.winfo_children()
+
+    def fail_canvas_draw(self):
+        assert self is not canvas
+        raise RuntimeError("Ошибка отрисовки нового холста")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(FigureCanvasTkAgg, "draw", fail_canvas_draw)
+        app.generate()
+        finish_generation(app)
+    assert (app.grid_model, app.canvas, app.toolbar) == (model, canvas, toolbar)
+    assert app.plot_frame.winfo_children() == children
+    assert "Ошибка отрисовки нового холста" in app.errors[0][1]
+    assert_buttons(app, "normal")

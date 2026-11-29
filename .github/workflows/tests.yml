@@ -21,7 +21,9 @@ jobs:
       - name: Check library types and launcher
         run: python -m mypy src run_gui.py
       - name: Run tests with coverage
-        run: python -m pytest -q --cov=GridGenerator --cov=GridVisualization --cov-report=term-missing --junitxml=pytest-results.xml
+        run: >-
+          python -m pytest -q --cov=GridGenerator --cov=GridVisualization --cov=run_gui
+          --cov-report=term-missing --junitxml=pytest-results.xml
 
       - name: Reject skipped tests
         shell: python
