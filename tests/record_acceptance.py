@@ -175,7 +175,8 @@ def summarize_group(screens, contingency):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, default=Path(os.environ["TEMP"]) / "gridgenerator-acceptance-24")
-    parser.add_argument("--phase", choices=("screen", "n1", "all"), default="all")
+    parser.add_argument("--phase", choices=("screen", "n1", "all", "report"), default="all",
+                        help="Use report to summarize existing checkpoints without solving new cases")
     parser.add_argument("--profile", choices=PROFILE_CATALOG, action="append")
     parser.add_argument("--seed", choices=SEEDS, type=int, action="append")
     parser.add_argument("--bus-count", choices=SIZES, type=int, action="append")
@@ -190,7 +191,7 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     profiles, sizes, seeds = args.profile or PROFILE_CATALOG, args.bus_count or SIZES, args.seed or SEEDS
     keys = [(profile, size, seed) for profile in profiles for size in sizes for seed in seeds]
-    phases = ("screen", "n1") if args.phase == "all" else (args.phase,)
+    phases = {"all": ("screen", "n1"), "report": ()}.get(args.phase, (args.phase,))
     print(f"{origin['commit']} {folder}", flush=True)
     for phase in phases:
         jobs = [(key, phase, folder, fingerprint) for key in keys if not checkpoint_path(folder, phase, key).is_file()]
