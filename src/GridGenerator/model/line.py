@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
+from numbers import Real
 import math
 from typing import TYPE_CHECKING
 
@@ -8,11 +10,52 @@ if TYPE_CHECKING:
     from GridGenerator.model.bus import Bus
 
 
+def _is_finite_real(value: object) -> bool:
+    if not isinstance(value, Real) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 class BranchKind(StrEnum):
     """Физический вид ветви."""
 
     LINE = "line"
     TRANSFORMER = "transformer"
+
+
+@dataclass(frozen=True, slots=True)
+class LinePassport:
+    """Параметры одной трёхфазной цепи и допустимый длительный ток фазы.
+
+    Удельные R/X/B относятся к фазе в целом, включая расщепление.
+    ``ampacity_ka`` — ток всей фазы одной цепи в условиях паспорта.
+    """
+
+    conductor: str
+    construction: str
+    conductors_per_phase: int
+    r0_ohm_per_km: float
+    x0_ohm_per_km: float
+    b0_siemens_per_km: float
+    ampacity_ka: float
+
+    def __post_init__(self) -> None:
+        for name in ("conductor", "construction"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string")
+        count = self.conductors_per_phase
+        if not isinstance(count, int) or isinstance(count, bool) or count < 1:
+            raise ValueError("conductors_per_phase must be a positive integer")
+        for name in ("r0_ohm_per_km", "x0_ohm_per_km", "b0_siemens_per_km", "ampacity_ka"):
+            value = getattr(self, name)
+            if not _is_finite_real(value):
+                raise ValueError(f"{name} must be finite")
+        if self.r0_ohm_per_km <= 0 or self.ampacity_ka <= 0:
+            raise ValueError("Line resistance and ampacity must be positive")
 
 
 class Line:
@@ -42,11 +85,13 @@ class Line:
         route_id: Идентификатор трассы, общий для её параллельных цепей.
         equipment_id: Идентификатор отдельного трансформатора.
         site_id: Площадка трансформатора, общая для обоих его концов.
+        length_km: Физическая длина цепи в километрах, если известна.
+        passport: Паспорт цепи, если известен.
     """
 
     __slots__ = (
         "start_bus", "end_bus", "r", "x", "g", "b", "kt",
-        "kind", "circuit_id", "route_id", "equipment_id", "site_id", "__dict__",
+        "kind", "circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport", "__dict__",
     )
 
     def __init__(
@@ -57,6 +102,8 @@ class Line:
         route_id: int | None = None,
         equipment_id: int | None = None,
         site_id: int | None = None,
+        length_km: float | None = None,
+        passport: LinePassport | None = None,
     ) -> None:
         self.start_bus = start_bus
         self.end_bus = end_bus
@@ -70,6 +117,12 @@ class Line:
         self.route_id = route_id
         self.equipment_id = equipment_id
         self.site_id = site_id
+        if length_km is not None and (not _is_finite_real(length_km) or length_km <= 0):
+            raise ValueError("Line length must be finite and positive")
+        if passport is not None and (not isinstance(passport, LinePassport) or self.is_transformer):
+            raise ValueError("A line passport must be a LinePassport for an ordinary branch")
+        self.length_km = length_km
+        self.passport = passport
 
     @staticmethod
     def _kind_from_ratio(kt: float) -> BranchKind:
@@ -82,7 +135,7 @@ class Line:
         values = dict(state) if isinstance(state, dict) else {**(state[0] or {}), **state[1]}
         if "kind" not in values:
             values["kind"] = self._kind_from_ratio(values["kt"])
-        for name in ("circuit_id", "route_id", "equipment_id", "site_id"):
+        for name in ("circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport"):
             values.setdefault(name, None)
         for name, value in values.items():
             setattr(self, name, value)
@@ -96,6 +149,11 @@ class Line:
     @property
     def is_transformer(self) -> bool:
         return self.kind == BranchKind.TRANSFORMER
+
+    @property
+    def ampacity_ka(self) -> float | None:
+        """Допустимый ток фазы одной цепи, кА."""
+        return self.passport.ampacity_ka if self.passport is not None else None
 
     @property
     def square_z(self) ->float:

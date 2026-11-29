@@ -16,6 +16,8 @@ from typing import List, Sequence, Tuple
 
 import networkx as nx
 
+from GridGenerator.model.line import LinePassport
+
 MIN_BUSES_PER_LEVEL = 2
 _UNSPECIFIED = object()
 
@@ -112,6 +114,9 @@ class VoltageLevelConfig:
             Полная проводимость ветви ``b = line_b0 * длина_км``;
             в П-схеме на каждом конце учитывается ``b/2``.
         line_length_km: Диапазон длин сегментов, км ``(min, max)``.
+        line_passports: Допустимые паспорта цепей уровня. При непустом
+            наборе удельные параметры выбираются из одного паспорта для
+            каждой цепи. Пустой набор включает пользовательские диапазоны.
         load_p_mw: Диапазон активной нагрузки на узел, МВт
             ``(min, max)``.  ``(0, 0)`` — без нагрузки.
         load_cos_phi: Диапазон коэффициента мощности нагрузки
@@ -149,6 +154,15 @@ class VoltageLevelConfig:
     gen_p_mw: Tuple[float, float] = (50.0, 500.0)
     gen_v_set_pu: Tuple[float, float] = (1.00, 1.05)
     gen_q_limits_pu: Tuple[float, float] = (-0.5, 0.5)
+
+
+    line_passports: tuple[LinePassport, ...] = field(default=(), kw_only=True)
+
+    def __setstate__(self, state) -> None:
+        _, values = state
+        values = {"line_passports": (), **values}
+        for name, value in values.items():
+            setattr(self, name, value)
 
 
 @dataclass(slots=True)
@@ -394,6 +408,10 @@ class GridProfile:
                 add(f"{path}.{field_name}", _range_error(getattr(level, field_name), minimum=0))
             for field_name in ("line_x0", "line_b0", "gen_q_limits_pu"):
                 add(f"{path}.{field_name}", _range_error(getattr(level, field_name)))
+            if not isinstance(level.line_passports, (tuple, list)) or not all(
+                isinstance(passport, LinePassport) for passport in level.line_passports
+            ):
+                add(f"{path}.line_passports", "Must be a list or tuple of LinePassport records.")
             add(f"{path}.load_cos_phi", _range_error(
                 level.load_cos_phi, minimum=0, maximum=1, strict_minimum=True
             ))

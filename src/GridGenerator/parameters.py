@@ -56,9 +56,15 @@ def create_line_from_edge(
         Объект :class:`Line` с заполненными параметрами.
     """
     length_km = route.length_km
-    r0 = _uniform(level_cfg.line_r0, rng=rng)
-    x0 = _uniform(level_cfg.line_x0, rng=rng)
-    b0 = _uniform(level_cfg.line_b0, rng=rng)
+    passport = rng.choice(level_cfg.line_passports) if level_cfg.line_passports else None
+    if passport is None:
+        r0 = _uniform(level_cfg.line_r0, rng=rng)
+        x0 = _uniform(level_cfg.line_x0, rng=rng)
+        b0 = _uniform(level_cfg.line_b0, rng=rng)
+    else:
+        r0 = passport.r0_ohm_per_km
+        x0 = passport.x0_ohm_per_km
+        b0 = passport.b0_siemens_per_km
 
     r = r0 * length_km
     x = x0 * length_km
@@ -75,6 +81,8 @@ def create_line_from_edge(
         kt=1,
         kind=BranchKind.LINE,
         route_id=route.route_id,
+        length_km=length_km,
+        passport=passport,
     )
 
 

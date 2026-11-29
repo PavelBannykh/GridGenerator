@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from math import isclose
 from types import MappingProxyType
 import warnings
 
@@ -216,6 +217,10 @@ class Grid:
             route = self._routes.get(route_id)
             if route is not None and route_ends != frozenset((route.start_site_id, route.end_site_id)):
                 raise ValueError(f"Route {route_id} does not join the sites of buses {start.id} and {end.id}")
+            if route is not None and line.length_km is not None and not isclose(
+                line.length_km, route.length_km, rel_tol=1e-12, abs_tol=0.0
+            ):
+                raise ValueError(f"Branch circuit length does not match route {route_id}")
             existing_ends = self._route_ends.get(route_id)
             if existing_ends is not None and existing_ends != route_ends:
                 raise ValueError(f"Route {route_id} has inconsistent endpoints at buses {start.id} and {end.id}")

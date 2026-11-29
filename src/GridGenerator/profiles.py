@@ -11,7 +11,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, NotRequired, TypedDict
+from typing import Callable, TypedDict
 
 from GridGenerator.grid_profile import (
     GridProfile,
@@ -19,39 +19,46 @@ from GridGenerator.grid_profile import (
     TransformerConfig,
     VoltageLevelConfig,
 )
+from GridGenerator.line_catalog import (
+    AERIAL_04_KV,
+    CABLE_04_KV,
+    CABLE_10_KV,
+    OVERHEAD_10_KV,
+    OVERHEAD_110_KV,
+    OVERHEAD_220_KV,
+    OVERHEAD_330_KV,
+    OVERHEAD_500_KV,
+    OVERHEAD_750_KV,
+)
+from GridGenerator.model import LinePassport
 
 
 class _LineParameters(TypedDict):
     line_r0: tuple[float, float]
     line_x0: tuple[float, float]
-    line_b0: NotRequired[tuple[float, float]]
+    line_b0: tuple[float, float]
+    line_passports: tuple[LinePassport, ...]
 
 
-_OVERHEAD_110_KV_B0 = (-2.808e-6, -2.547e-6)
+def _line_parameters(passports: tuple[LinePassport, ...]) -> _LineParameters:
+    r0 = [entry.r0_ohm_per_km for entry in passports]
+    x0 = [entry.x0_ohm_per_km for entry in passports]
+    b0 = [entry.b0_siemens_per_km for entry in passports]
+    return _LineParameters(
+        line_r0=(min(r0), max(r0)),
+        line_x0=(min(x0), max(x0)),
+        line_b0=(min(b0), max(b0)),
+        line_passports=passports,
+    )
+
+
 _OVERHEAD_500_KV_LENGTH_KM = (80, 350)
-_CABLE_04_KV_X0 = (0.059, 0.073)
 _TRANSMISSION_LOAD_COS_PHI = (0.95, 0.99)
 _TRANSMISSION_GEN_Q_LIMITS_PU = (-0.4, 0.6)
 
-_OVERHEAD_110_KV = _LineParameters(
-    line_r0=(0.118, 0.422),
-    line_x0=(0.405, 0.444),
-    line_b0=_OVERHEAD_110_KV_B0,
-)
-_OVERHEAD_220_KV = _LineParameters(
-    line_r0=(0.059, 0.118),
-    line_x0=(0.413, 0.435),
-    line_b0=(-2.740e-6, -2.604e-6),
-)
-_OVERHEAD_500_KV = _LineParameters(
-    line_r0=(0.0197, 0.033),
-    line_x0=(0.304, 0.310),
-    line_b0=(-3.970e-6, -3.604e-6),
-)
-_SIP_04_KV = _LineParameters(
-    line_r0=(0.129, 1.940),
-    line_x0=_CABLE_04_KV_X0,
-)
+_OVERHEAD_110_KV = _line_parameters(OVERHEAD_110_KV)
+_OVERHEAD_220_KV = _line_parameters(OVERHEAD_220_KV)
+_OVERHEAD_500_KV = _line_parameters(OVERHEAD_500_KV)
 
 
 # ======================================================================
@@ -228,9 +235,7 @@ def profile_m4_750_intersystem() -> GridProfile:
                 topology=Topology.MESH,
                 ring_density=0.15,
                 parallel_line_fraction=0.25,
-                line_r0=(0.014, 0.024),
-                line_x0=(0.286, 0.308),
-                line_b0=(-4.13e-6, -3.76e-6),
+                **_line_parameters(OVERHEAD_750_KV),
                 line_length_km=(150, 600),
                 load_p_mw=(0, 0),
                 load_cos_phi=_TRANSMISSION_LOAD_COS_PHI,
@@ -260,9 +265,7 @@ def profile_m4_750_intersystem() -> GridProfile:
                 topology=Topology.MESH,
                 ring_density=0.2,
                 parallel_line_fraction=0.2,
-                line_r0=(0.0295, 0.059),
-                line_x0=(0.320, 0.331),
-                line_b0=(-3.790e-6, -3.410e-6),
+                **_line_parameters(OVERHEAD_330_KV),
                 line_length_km=(40, 200),
                 load_p_mw=(50, 400),
                 load_cos_phi=_TRANSMISSION_LOAD_COS_PHI,
@@ -352,7 +355,7 @@ def profile_m5_220_long_radial() -> GridProfile:
 def profile_a_urban_10kv() -> GridProfile:
     """Профиль A — городская кабельная сеть 10/0.4 кВ.
 
-    Кабельные линии 10 кВ (СПЭ/бумажная изоляция) и 0.4 кВ.
+    Кабельные линии 10 кВ с изоляцией из СПЭ и КЛ 0.4 кВ.
 
     Returns:
         Профиль городской распределительной сети.
@@ -365,9 +368,8 @@ def profile_a_urban_10kv() -> GridProfile:
                 bus_fraction=0.35,
                 topology=Topology.RADIAL,
                 ring_density=0.0,
-                # СПЭ-кабель 10 кВ, Al, 70-300 мм²
-                line_r0=(0.100, 0.443),
-                line_x0=(0.096, 0.119),
+                # СПЭ-кабель 10 кВ, Al, 70–240 мм²
+                **_line_parameters(CABLE_10_KV),
                 line_length_km=(0.1, 1.0),
                 load_p_mw=(0.0, 0.0),
                 load_fraction=0.0,
@@ -379,8 +381,7 @@ def profile_a_urban_10kv() -> GridProfile:
                 topology=Topology.RADIAL,
                 ring_density=0.0,
                 # Кабель 0.4 кВ, Al
-                line_r0=(0.129, 3.100),
-                line_x0=_CABLE_04_KV_X0,
+                **_line_parameters(CABLE_04_KV),
                 line_length_km=(0.02, 0.3),
                 load_p_mw=(0.01, 0.25),
                 load_cos_phi=(0.92, 0.97),
@@ -419,9 +420,8 @@ def profile_b_rural_10kv() -> GridProfile:
                 bus_fraction=0.35,
                 topology=Topology.RADIAL,
                 ring_density=0.0,
-                # ВЛ 10 кВ, АС 25-150 мм²
-                line_r0=(0.194, 1.150),
-                line_x0=(0.349, 0.402),
+                # ВЛ 10 кВ, А и АС 25–120 мм²
+                **_line_parameters(OVERHEAD_10_KV),
                 line_length_km=(0.2, 3.0),
                 load_p_mw=(0.0, 0.0),
                 load_fraction=0.0,
@@ -433,7 +433,7 @@ def profile_b_rural_10kv() -> GridProfile:
                 topology=Topology.RADIAL,
                 ring_density=0.0,
                 # СИП 0.4 кВ
-                **_SIP_04_KV,
+                **_line_parameters(AERIAL_04_KV),
                 line_length_km=(0.05, 0.6),
                 load_p_mw=(0.005, 0.1),
                 load_cos_phi=(0.90, 0.95),
@@ -473,8 +473,7 @@ def profile_c_mixed_10kv() -> GridProfile:
                 topology=Topology.RADIAL,
                 ring_density=0.0,
                 # Смесь кабеля и ВЛ 10 кВ
-                line_r0=(0.100, 0.620),
-                line_x0=(0.083, 0.402),
+                **_line_parameters(CABLE_10_KV + OVERHEAD_10_KV[2:]),
                 line_length_km=(0.1, 2.0),
                 load_p_mw=(0.5, 5.0),
                 load_cos_phi=(0.92, 0.97),
@@ -487,7 +486,7 @@ def profile_c_mixed_10kv() -> GridProfile:
                 topology=Topology.RADIAL,
                 ring_density=0.0,
                 # Смесь кабеля и СИП 0.4 кВ
-                **_SIP_04_KV,
+                **_line_parameters(CABLE_04_KV + AERIAL_04_KV),
                 line_length_km=(0.03, 0.4),
                 load_p_mw=(0.01, 0.2),
                 load_cos_phi=(0.91, 0.97),
@@ -532,9 +531,7 @@ def profile_simple_110kv() -> GridProfile:
                 topology=Topology.MESH,
                 ring_density=0.2,
                 parallel_line_fraction=0.1,
-                line_r0=(0.118, 0.301),
-                line_x0=(0.405, 0.434),
-                line_b0=_OVERHEAD_110_KV_B0,
+                **_line_parameters(OVERHEAD_110_KV[1:]),
                 line_length_km=(10, 60),
                 load_p_mw=(10, 100),
                 load_fraction=0.7,
