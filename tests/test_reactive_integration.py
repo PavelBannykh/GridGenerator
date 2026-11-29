@@ -8,7 +8,7 @@ from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.parameters import create_transformer_line
 from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
 from GridGenerator.reactive import CapacitorBank, ReactivePlan, ReactorBank, TapChanger
-from GridGenerator.transformer_catalog import transformer_passport_for
+from GridGenerator.transformer_catalog import THREE_WINDING_220_110_11, transformer_passport_for
 
 
 def test_regulating_tap_preserves_fixed_nameplate_correction_and_outages():
@@ -90,3 +90,25 @@ def test_enforcing_station_q_limits_changes_the_ac_voltage():
     assert limited.net.res_gen.q_mvar.iloc[0] == pytest.approx(station.q_max)
     assert free.net.res_bus.at[free.mapping.bus_to_pp[station], "vm_pu"] == pytest.approx(1.04)
     assert limited.net.res_bus.at[limited.mapping.bus_to_pp[station], "vm_pu"] < 1.0
+
+
+def test_three_winding_regulator_targets_the_physical_middle_winding():
+    buses = [make_bus(1, 220, BusType.VD), make_bus(2, 110, BusType.PQ), make_bus(3, 10, BusType.PQ)]
+    for bus in buses:
+        bus.site_id = 1
+    settings = PowerFlowSettings(reactive_control=False)
+    neutral = Grid(buses, [])
+    neutral.add_three_winding_transformer(*buses, THREE_WINDING_220_110_11, equipment_id=17)
+    base = solve_power_flow(neutral, settings)
+
+    plan = ReactivePlan(tap_changers=(TapChanger(17, "lv", 0, -8, 8, 1.25, 1, winding_index=1),))
+    regulated = Grid(buses, [], reactive_plan=plan)
+    group = regulated.add_three_winding_transformer(
+        *buses, THREE_WINDING_220_110_11, equipment_id=17,
+    )
+    changed = solve_power_flow(regulated, settings)
+    assert changed.mapping.tap_changer_to_pp[17] == (changed.mapping.line_to_pp[group.branches[1]],)
+    for bus, ratio in zip(buses, (1., 1.0125, 1.), strict=True):
+        base_voltage = base.net.res_bus.at[base.mapping.bus_to_pp[bus], "vm_pu"]
+        actual_voltage = changed.net.res_bus.at[changed.mapping.bus_to_pp[bus], "vm_pu"]
+        assert actual_voltage == pytest.approx(base_voltage * ratio, abs=1e-8)

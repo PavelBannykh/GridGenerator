@@ -4,7 +4,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 import json
-from math import isfinite
+from math import isfinite, sqrt
 from pathlib import Path
 import platform
 import subprocess
@@ -20,6 +20,35 @@ from record_baseline import PROFILES, ROOT, SEEDS, write_json
 
 def number(value):
     return float(value) if isfinite(value) else None
+
+
+def thermal_extents(result):
+    worst = {"line": None, "transformer": None}
+    for line, index in result.mapping.line_to_pp.items():
+        branch = result.branch(line)
+        if branch.loading_percent is None:
+            continue
+        terminals = [("start", branch.i_start), ("end", branch.i_end)]
+        if line.is_transformer:
+            kind = "transformer"
+            row = result.net.trafo.loc[index]
+            start, end = ("hv", "lv") if line.start_bus.u_nom >= line.end_bus.u_nom else ("lv", "hv")
+            ratings = [line.rated_mva / (sqrt(3) * row[f"vn_{side}_kv"]) for side in (start, end)]
+            if line.winding_index is not None:
+                terminals = terminals[:1]
+                ratings = ratings[:1]
+        else:
+            kind = "line"
+            ratings = [line.ampacity_ka] * 2
+        if worst[kind] is None or branch.loading_percent > worst[kind]["loading_percent"]:
+            (side, current), rating = max(zip(terminals, ratings, strict=True), key=lambda x: x[0][1] / x[1])
+            worst[kind] = dict(
+                bus_ids=[line.start_bus.id, line.end_bus.id], terminal=side,
+                circuit_id=line.circuit_id, equipment_id=line.equipment_id, winding_index=line.winding_index,
+                current_ka=current, rated_current_ka=rating, rated_mva=line.rated_mva,
+                loading_percent=branch.loading_percent,
+            )
+    return worst
 
 
 def record_case(job):
@@ -56,6 +85,11 @@ def record_case(job):
         for kind, registry in (("reactor", mapping.reactor_to_pp), ("capacitor", mapping.capacitor_to_pp))
         for bus_id, i in registry.items()
     ]
+    q_supply = sum(float(table.q_mvar.sum()) for table in (net.res_ext_grid, net.res_gen, net.res_sgen))
+    q_demand = float((net.load.q_mvar * net.load.scaling).sum())
+    q_served = float(net.res_load.q_mvar.sum())
+    q_shunts = float(net.res_shunt.q_mvar.sum())
+    q_branches = float(net.res_line.ql_mvar.sum() + net.res_trafo.ql_mvar.sum())
     return {
         **case, "status": "admissible" if result.admissible else "inadmissible", "iterations": result.iterations,
         "voltage_pu_extent": [min(voltages), max(voltages)], "boundary": boundary, "stations": stations,
@@ -63,6 +97,11 @@ def record_case(job):
         "external_p_ratio": boundary[0]["p_mw"] / dispatch.requested_load_mw,
         "external_q_ratio": boundary[0]["q_mvar"] / dispatch.requested_load_mw,
         "controls": asdict(result.reactive), "shunts": shunts,
+        "active_balance": {**asdict(result.power_balance), "residual_mw": result.power_balance.residual_mw},
+        "reactive_balance": dict(supply_mvar=q_supply, requested_load_mvar=q_demand, served_load_mvar=q_served,
+                                 branch_net_mvar=q_branches, shunt_mvar=q_shunts,
+                                 residual_mvar=q_supply - q_served - q_branches - q_shunts),
+        "worst_loading": thermal_extents(result),
         "violations": [asdict(violation) for violation in result.violations],
     }
 
