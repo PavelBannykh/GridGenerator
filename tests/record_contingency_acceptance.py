@@ -41,6 +41,8 @@ def record_flow(result, voltages):
     return {
         "admissible": result.admissible,
         "iterations": result.iterations,
+        "requested_load_mw": float((net.load.p_mw * net.load.scaling).sum()),
+        "requested_load_mvar": float((net.load.q_mvar * net.load.scaling).sum()),
         "voltage_pu": voltages,
         "boundary": [dict(bus_id=mapping.pp_to_bus[row.bus].id, p_mw=float(net.res_ext_grid.at[i, "p_mw"]),
                           q_mvar=float(net.res_ext_grid.at[i, "q_mvar"]))
