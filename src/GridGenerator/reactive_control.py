@@ -83,6 +83,7 @@ def solve_with_reactive_controls(
 
     plan, scenario = grid.reactive_plan, grid.operating_scenario
     supplied = set(net.bus.index[net.bus.in_service]) - unsupplied_buses(net)
+    supplied_model_buses = sorted(supplied.intersection(mapping.pp_to_bus))
     indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
     boundary_bus = indices[scenario.boundary_bus_id]
     boundary = net.ext_grid.index[(net.ext_grid.bus == boundary_bus) & net.ext_grid.in_service]
@@ -137,7 +138,7 @@ def solve_with_reactive_controls(
             abs(v.value - v.limit) / scale[v.unit] for v in relevant
             if v.value is not None and v.limit is not None
         ]
-        voltage = candidate.res_bus.loc[sorted(supplied), "vm_pu"]
+        voltage = candidate.res_bus.loc[supplied_model_buses, "vm_pu"]
         deviation = float((voltage - 1.).abs().mean()) if len(voltage) else 0.
         q_error = abs(boundary_q(candidate) - q_target) / max(10., load_mw)
         return max(penalties, default=0.), sum(penalties), q_error + deviation
@@ -152,7 +153,7 @@ def solve_with_reactive_controls(
         voltages = solved.res_bus.vm_pu
         q = boundary_q(solved)
         q_gap = q_target - q
-        local_values = voltages.loc[sorted(supplied)]
+        local_values = voltages.loc[supplied_model_buses]
         low = min(local_values, default=1.) < voltage_lower
         high = max(local_values, default=1.) > voltage_upper
 

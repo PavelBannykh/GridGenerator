@@ -75,7 +75,7 @@ def check_operating_point(
     voltage_bounds = DEFAULT_VOLTAGE_PU
     if scenario is not None:
         voltage_bounds = scenario.contingency_voltage_pu if settings.contingency else scenario.voltage_pu
-    for index in sorted(energized):
+    for index in sorted(energized.intersection(mapping.pp_to_bus)):
         check("voltage_limit", "bus", mapping.pp_to_bus[index].id,
               float(net.res_bus.at[index, "vm_pu"]), voltage_bounds, "pu")
 
@@ -110,11 +110,15 @@ def check_operating_point(
                       float(net.res_gen.at[index, "q_mvar"]), (station.min_q_mvar, station.max_q_mvar), "Mvar")
 
     for line, index in mapping.line_to_pp.items():
-        table = net.trafo if line.is_transformer else net.line
-        if not table.at[index, "in_service"] or any(
-            mapping.bus_to_pp[bus] not in energized for bus in (line.start_bus, line.end_bus)
-        ):
-            continue
+        if line.is_transformer:
+            if not net.trafo.at[index, "in_service"] or any(
+                mapping.bus_to_pp[bus] not in energized for bus in (line.start_bus, line.end_bus)
+            ):
+                continue
+        else:
+            sections = net.line.loc[list(mapping.line_to_pp_sections.get(line, (index,)))]
+            if not (sections.in_service & sections.from_bus.isin(energized) & sections.to_bus.isin(energized)).any():
+                continue
         element_type, element_id = _branch_identity(line)
         loading = result.branch(line).loading_percent
         if loading is None:

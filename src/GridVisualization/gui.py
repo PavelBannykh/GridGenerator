@@ -68,6 +68,8 @@ def _power_flow_message(error):
         return "Расчёт вернул неполные данные. Проверьте параметры и связность сети."
     if isinstance(error, PowerFlowInvalidVoltageError):
         buses = ", ".join(str(bus_id) for bus_id, _ in error.voltages_pu)
+        if error.section_voltages_pu:
+            return "В расчёте получено неположительное напряжение. Проверьте параметры длинных линий и шин."
         return f"В расчёте получено неположительное напряжение. Проверьте шины {buses}."
     if isinstance(error.__cause__, ImportError):
         return 'Для расчёта установите зависимости GUI командой python -m pip install ".[gui]".'
@@ -283,7 +285,7 @@ class GridGeneratorApp:
         ), results)
         self.branch_result_table = self._make_table("  Потоки и потери  ", (
             "№", "Начало", "Конец", "Тип", "Pнач, МВт", "Qнач, Мвар", "Pкон, МВт", "Qкон, Мвар",
-            "Iнач, кА", "Iкон, кА", "ΔP, МВт", "ΔQ, Мвар",
+            "Iнач, кА", "Iкон, кА", "ΔP, МВт", "ΔQ, Мвар", "Загрузка, %",
         ), results)
         self.source_result_table = self._make_table("  Источники  ", (
             "Узел", "Источник", "P, МВт", "Q, Мвар",
@@ -359,6 +361,7 @@ class GridGeneratorApp:
                     branch.p_start, branch.q_start, branch.p_end, branch.q_end,
                     branch.i_start, branch.i_end, branch.p_loss, branch.q_loss,
                 )),
+                f"{branch.loading_percent:.6g}" if branch.loading_percent is not None else "—",
             ))
         for elements, values, label in (
             (net.ext_grid, net.res_ext_grid, "Балансирующий"),
@@ -381,10 +384,11 @@ class GridGeneratorApp:
                 _OPERATING_UNITS[violation.unit],
             ))
         acceptance = "Режим допустим" if result.admissible else f"Нарушений: {len(result.violations)}"
+        voltages = result.physical_bus_voltages_pu
         self.power_flow_summary_var.set(
             f"Расчёт сошёлся • {acceptance} • Коэффициент: {result.settings.power_scale:g} • "
             f"Пределы Q: {'включены' if result.settings.enforce_q_limits else 'выключены'}\n"
-            f"Напряжение: {net.res_bus.vm_pu.min():.5f}…{net.res_bus.vm_pu.max():.5f} о.е.\n"
+            f"Напряжение: {voltages.min():.5f}…{voltages.max():.5f} о.е.\n"
             f"Потери в ветвях: ΔP = {p_loss:.5f} МВт; ΔQ = {q_loss:.5f} Мвар\n"
             f"Балансирующий источник: P = {net.res_ext_grid.p_mw.sum():.5f} МВт; "
             f"Q = {net.res_ext_grid.q_mvar.sum():.5f} Мвар"

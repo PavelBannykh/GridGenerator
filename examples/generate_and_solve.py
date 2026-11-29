@@ -29,12 +29,13 @@ def main() -> None:
         result = solve_power_flow(grid, settings)
     except PowerFlowError as error:
         parser.exit(1, f"{error}\n")
-    net = result.net
+    voltages = result.physical_bus_voltages_pu
     print(f"Profile: {args.profile}, seed: {args.seed}")
     print(f"Demand multiplier: {settings.load_multiplier:g}, generation multiplier: {settings.generation_multiplier:g}")
-    print(f"Buses: {len(net.bus)}, lines: {len(net.line)}, transformers: {len(net.trafo)}")
+    print(f"Buses: {len(grid.bus_list)}, lines: {sum(not line.is_transformer for line in grid.line_list)}, "
+          f"transformer branches: {sum(line.is_transformer for line in grid.line_list)}")
     print(f"Converged: {result.converged}, admissible: {result.admissible}")
-    print(f"Voltage range: {net.res_bus.vm_pu.min():.6f} .. {net.res_bus.vm_pu.max():.6f} pu")
+    print(f"Voltage range: {voltages.min():.6f} .. {voltages.max():.6f} pu")
     print(f"Active balance residual: {result.power_balance.residual_mw:.6g} MW")
     for violation in result.violations:
         element = f"{violation.element_type} {violation.element_id}" if violation.element_id is not None else violation.element_type

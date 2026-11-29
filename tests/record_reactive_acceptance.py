@@ -39,12 +39,14 @@ def thermal_extents(result):
                 ratings = ratings[:1]
         else:
             kind = "line"
-            ratings = [line.ampacity_ka] * 2
+            terminals = [(branch.peak_section_terminal, branch.i_section_max)]
+            ratings = [line.ampacity_ka]
         if worst[kind] is None or branch.loading_percent > worst[kind]["loading_percent"]:
             (side, current), rating = max(zip(terminals, ratings, strict=True), key=lambda x: x[0][1] / x[1])
             worst[kind] = dict(
                 bus_ids=[line.start_bus.id, line.end_bus.id], terminal=side,
                 circuit_id=line.circuit_id, equipment_id=line.equipment_id, winding_index=line.winding_index,
+                section=branch.peak_section,
                 current_ka=current, rated_current_ka=rating, rated_mva=line.rated_mva,
                 loading_percent=branch.loading_percent,
             )
@@ -65,7 +67,7 @@ def record_case(job):
         return {**case, "status": "solver_error", "error_type": type(error).__name__, "detail": str(error)}
 
     net, mapping = result.net, result.mapping
-    voltages = [float(value) for value in net.res_bus.vm_pu if isfinite(value)]
+    voltages = [float(value) for value in result.physical_bus_voltages_pu if isfinite(value)]
     dispatch = result.dispatch
     boundary = [
         dict(bus_id=mapping.pp_to_bus[row.bus].id, p_mw=number(net.res_ext_grid.at[i, "p_mw"]),
