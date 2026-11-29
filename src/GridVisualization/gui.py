@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import gc
+import math
 from queue import Empty, Queue
 import secrets
 from threading import Thread
@@ -17,7 +18,14 @@ from GridGenerator import PROFILE_CATALOG, Topology, generate_grid, get_profile
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import Grid
 from GridGenerator.pandapower_export import export_grid_pandapower
-from GridGenerator.power_flow import PowerFlowResult, PowerFlowSettings, solve_power_flow
+from GridGenerator.power_flow import (
+    PowerFlowIncompleteResultError,
+    PowerFlowInvalidVoltageError,
+    PowerFlowNonConvergenceError,
+    PowerFlowResult,
+    PowerFlowSettings,
+    solve_power_flow,
+)
 from GridGenerator.rg2_export import export_grid_to_rg2
 from GridGenerator.xlsx_export import export_grid_xlsx
 from GridVisualization.grid_visualizer import _compute_layout, draw_grid
@@ -32,6 +40,38 @@ LAYOUTS = {
 
 EXPORT_FORMATS = {"pandapower_export": "pandapower JSON", "rg2_export": "RastrWin RG2"}
 MAX_BUSES = 1000
+
+_OPERATING_LABELS = {
+    "voltage_limit": "Предел напряжения",
+    "station_p_limit": "Предел P станции",
+    "station_q_limit": "Предел Q станции",
+    "external_p_limit": "Предел обмена P",
+    "external_q_limit": "Предел обмена Q",
+    "loading_limit": "Перегрузка",
+    "unknown_passport": "Нет паспортных данных",
+    "unserved_load": "Необслуженная нагрузка",
+    "active_power_balance": "Небаланс P",
+}
+_OPERATING_ELEMENTS = {
+    "bus": "шина", "station": "станция", "boundary": "ввод", "circuit": "цепь",
+    "transformer": "трансформатор", "winding": "обмотка", "network": "сеть",
+}
+_OPERATING_UNITS = {"pu": "о.е.", "MW": "МВт", "Mvar": "Мвар", "%": "%"}
+_OPERATING_BOUNDS = {"lower": "≥ ", "upper": "≤ ", "absolute": "± "}
+
+
+def _power_flow_message(error):
+    if isinstance(error, PowerFlowNonConvergenceError):
+        iterations = error.iterations if error.iterations is not None else error.max_iterations
+        return f"Расчёт режима не сошёлся (число итераций {iterations}). Измените масштаб нагрузки или seed."
+    if isinstance(error, PowerFlowIncompleteResultError):
+        return "Расчёт вернул неполные данные. Проверьте параметры и связность сети."
+    if isinstance(error, PowerFlowInvalidVoltageError):
+        buses = ", ".join(str(bus_id) for bus_id, _ in error.voltages_pu)
+        return f"В расчёте получено неположительное напряжение. Проверьте шины {buses}."
+    if isinstance(error.__cause__, ImportError):
+        return 'Для расчёта установите зависимости GUI командой python -m pip install ".[gui]".'
+    return f"Не удалось рассчитать режим.\n{error}"
 
 
 @dataclass(frozen=True)
@@ -248,6 +288,10 @@ class GridGeneratorApp:
         self.source_result_table = self._make_table("  Источники  ", (
             "Узел", "Источник", "P, МВт", "Q, Мвар",
         ), results)
+        self.violation_table = self._make_table("  Нарушения  ", (
+            "Проверка", "Элемент", "Значение", "Предел", "Ед.",
+        ), results)
+        self.violation_table.column("Проверка", width=210, minwidth=180)
         ttk.Label(self.power_flow_frame, wraplength=780, text=(
             "Узлы: P/Q > 0 — потребление, < 0 — выдача. Ветви: P/Q на обоих концах направлены внутрь ветви. "
             "Источники: P/Q > 0 — выдача."
@@ -256,7 +300,7 @@ class GridGeneratorApp:
     def _clear_power_flow(self, message="Режим ещё не рассчитан."):
         self.power_flow_result = None
         self.power_flow_summary_var.set(message)
-        for table in (self.bus_result_table, self.branch_result_table, self.source_result_table):
+        for table in (self.bus_result_table, self.branch_result_table, self.source_result_table, self.violation_table):
             children = table.get_children()
             if children:
                 table.delete(*children)
@@ -298,9 +342,10 @@ class GridGeneratorApp:
         net, mapping = result.net, result.mapping
         for bus, index in mapping.bus_to_pp.items():
             row = net.res_bus.loc[index]
+            voltage = ((f"{row.vm_pu * bus.u_nom:.5f}", f"{row.vm_pu:.6f}", f"{row.va_degree:.4f}")
+                       if math.isfinite(row.vm_pu) else ("—", "—", "—"))
             self.bus_result_table.insert("", "end", values=(
-                bus.id, f"{bus.u_nom:g}", f"{row.vm_pu * bus.u_nom:.5f}",
-                f"{row.vm_pu:.6f}", f"{row.va_degree:.4f}", f"{row.p_mw:.5f}", f"{row.q_mvar:.5f}",
+                bus.id, f"{bus.u_nom:g}", *voltage, f"{row.p_mw:.5f}", f"{row.q_mvar:.5f}",
             ))
         p_loss = q_loss = 0.0
         for number, line in enumerate(mapping.line_to_pp, 1):
@@ -325,8 +370,19 @@ class GridGeneratorApp:
                 self.source_result_table.insert("", "end", values=(
                     mapping.pp_to_bus[int(element.bus)].id, label, f"{row.p_mw:.5f}", f"{row.q_mvar:.5f}",
                 ))
+        for violation in result.violations:
+            element = _OPERATING_ELEMENTS[violation.element_type]
+            if violation.element_id is not None:
+                element += f" {violation.element_id}"
+            self.violation_table.insert("", "end", values=(
+                _OPERATING_LABELS[violation.code], element,
+                f"{violation.value:.5g}" if violation.value is not None else "—",
+                f"{_OPERATING_BOUNDS.get(violation.bound, '')}{violation.limit:.5g}" if violation.limit is not None else "—",
+                _OPERATING_UNITS[violation.unit],
+            ))
+        acceptance = "Режим допустим" if result.admissible else f"Нарушений: {len(result.violations)}"
         self.power_flow_summary_var.set(
-            f"Расчёт сошёлся • Коэффициент: {result.settings.power_scale:g} • "
+            f"Расчёт сошёлся • {acceptance} • Коэффициент: {result.settings.power_scale:g} • "
             f"Пределы Q: {'включены' if result.settings.enforce_q_limits else 'выключены'}\n"
             f"Напряжение: {net.res_bus.vm_pu.min():.5f}…{net.res_bus.vm_pu.max():.5f} о.е.\n"
             f"Потери в ветвях: ΔP = {p_loss:.5f} МВт; ΔQ = {q_loss:.5f} Мвар\n"
@@ -334,7 +390,7 @@ class GridGeneratorApp:
             f"Q = {net.res_ext_grid.q_mvar.sum():.5f} Мвар"
         )
         self.power_flow_result = result
-        self.status_var.set(f"Режим сети {self.settings.profile_name} рассчитан. Seed: {self.settings.seed}.")
+        self.status_var.set(f"{acceptance}. {self.settings.profile_name}, seed {self.settings.seed}.")
 
     def _update_profile_info(self, _event=None):
         profile = get_profile(self.profile_var.get())
@@ -412,7 +468,8 @@ class GridGeneratorApp:
             else:
                 self.status_var.set("Не удалось создать схему. Проверьте параметры и повторите попытку.")
                 title = "Ошибка генерации"
-            messagebox.showerror(title, str(error), parent=self.root)
+            message = _power_flow_message(error) if operation == "power_flow" else str(error)
+            messagebox.showerror(title, message, parent=self.root)
         finally:
             self._set_busy(False)
 

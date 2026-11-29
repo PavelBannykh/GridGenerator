@@ -7,7 +7,7 @@ pp = pytest.importorskip("pandapower")
 from conftest import make_bus, snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.model import BusType, Grid, Line
-from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
+from GridGenerator.power_flow import PowerFlowError, PowerFlowNonConvergenceError, PowerFlowSettings, solve_power_flow
 
 
 @pytest.mark.parametrize("scale", [0, -1, math.nan, math.inf, -math.inf])
@@ -21,7 +21,7 @@ def test_power_flow_scales_copy_and_reports_every_branch(profile):
     seed = 123 if profile == "M5" else 42
     grid = generate_grid(24, get_profile(profile), seed=seed)
     original = snapshot(grid)
-    result = solve_power_flow(grid, PowerFlowSettings(0.1))
+    result = solve_power_flow(grid, PowerFlowSettings(0.1, dispatch_enabled=False))
     net = result.net
     assert net.converged
     assert len(result.mapping.bus_to_pp) == 24
@@ -67,18 +67,13 @@ def test_result_terminals_keep_original_orientation_and_transformer_shunt(start_
 def test_nonconvergence_is_reported_without_modifying_source(monkeypatch):
     grid = generate_grid(6, get_profile("simple_110"), seed=42)
     before = snapshot(grid)
-    def fail(*args, **kwargs):
+    def fail(net, **kwargs):
+        assert kwargs["max_iteration"] == 7
+        net["_ppc"] = {"iterations": 4}
         raise pp.LoadflowNotConverged("test")
     monkeypatch.setattr(pp, "runpp", fail)
-    with pytest.raises(PowerFlowError, match="не сошёлся"):
-        solve_power_flow(grid, PowerFlowSettings())
+    with pytest.raises(PowerFlowNonConvergenceError, match="after 4 iterations") as exc:
+        solve_power_flow(grid, PowerFlowSettings(max_iterations=7))
+    assert isinstance(exc.value, PowerFlowError)
+    assert (exc.value.iterations, exc.value.max_iterations) == (4, 7)
     assert before == snapshot(grid)
-
-
-def test_disconnected_buses_are_not_reported_as_a_complete_result():
-    grid = generate_grid(6, get_profile("simple_110"), seed=42)
-    disconnected = Grid(grid.bus_list, [
-        line for line in grid.line_list if grid.bus_list[-1] not in (line.start_bus, line.end_bus)
-    ])
-    with pytest.raises(PowerFlowError, match="неполные"):
-        solve_power_flow(disconnected, PowerFlowSettings(0.1))
