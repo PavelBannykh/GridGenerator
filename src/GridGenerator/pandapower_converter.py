@@ -8,10 +8,15 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import pandapower as pp
 
+from GridGenerator.line_equivalents import line_pi_parameters
 from GridGenerator.model import Bus, BusType, Grid, Line
+
+if TYPE_CHECKING:
+    from GridGenerator.reactive import TapChanger
 
 __all__ = ["ConversionMap", "grid_to_pandapower"]
 
@@ -39,6 +44,9 @@ class ConversionMap:
     line_to_pp: dict[Line, int] = field(default_factory=dict)
     line_shunt_to_pp: dict[Line, int] = field(default_factory=dict)
     _transformers: dict[int, _TransformerElements] = field(default_factory=dict, repr=False)
+    reactor_to_pp: dict[int, int] = field(default_factory=dict)
+    capacitor_to_pp: dict[int, int] = field(default_factory=dict)
+    tap_changer_to_pp: dict[int, tuple[int, ...]] = field(default_factory=dict)
 
     def transformer_branches(self, equipment_id: int) -> tuple[Line, ...]:
         """Return all source branches of one apparatus."""
@@ -105,6 +113,8 @@ def grid_to_pandapower(
 
     net = pp.create_empty_network(name="GridGenerator", f_hz=f_hz, sn_mva=sn_mva)
     mapping = ConversionMap()
+    plan = grid.reactive_plan
+    taps = {tap.equipment_id: tap for tap in plan.tap_changers} if plan else {}
     for bus in grid.bus_list:
         index = pp.create_bus(net, vn_kv=bus.u_nom, name=f"Bus {bus.id}")
         mapping.bus_to_pp[bus] = index
@@ -127,12 +137,36 @@ def grid_to_pandapower(
                            name=f"Load {bus.id}")
         _create_shunt(net, index, bus.g_sh, bus.b_sh, f"Shunt {bus.id}")
 
+    if plan is not None:
+        bus_indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
+        for banks, indices, sign, label in (
+            (plan.reactors, mapping.reactor_to_pp, 1, "Reactor"),
+            (plan.capacitors, mapping.capacitor_to_pp, -1, "Capacitor"),
+        ):
+            for bank in banks:
+                indices[bank.bus_id] = pp.create_shunt(
+                    net, bus_indices[bank.bus_id], p_mw=0.0, q_mvar=sign * bank.step_mvar,
+                    step=bank.initial_steps, max_step=bank.max_steps, name=f"{label} {bank.bus_id}",
+                )
+
     routes = grid.routes
     for line in grid.line_list:
         start = mapping.bus_to_pp[line.start_bus]
         end = mapping.bus_to_pp[line.end_bus]
         if line.is_transformer:
-            index = _create_transformer(net, line, start, end)
+            tap = taps.get(line.equipment_id)
+            tap_side = tap.side if tap is not None else None
+            if tap is not None and line.winding_group_id is not None:
+                # Star-equivalent windings are ordered from their terminal to the star.
+                if line.winding_index != (0 if tap.side == "hv" else 2):
+                    tap = None
+                else:
+                    tap_side = "hv" if line.start_bus.u_nom >= line.end_bus.u_nom else "lv"
+            index = _create_transformer(net, line, start, end, tap=tap, tap_side=tap_side)
+            if tap is not None:
+                mapping.tap_changer_to_pp[tap.equipment_id] = (
+                    *mapping.tap_changer_to_pp.get(tap.equipment_id, ()), index,
+                )
             # Keep the Gamma-equivalent shunt at the original start bus.
             # An internal pandapower magnetizing branch would change its
             # location and cannot preserve a capacitive shunt in pp 3.x.
@@ -155,11 +189,13 @@ def grid_to_pandapower(
             if not math.isfinite(length_km) or length_km <= 0:
                 raise ValueError("Line length must be finite and positive")
             max_i_ka = line.ampacity_ka
+            series_ohm, shunt_siemens = line_pi_parameters(line)
             index = pp.create_line_from_parameters(
                 net, from_bus=start, to_bus=end, length_km=length_km,
-                r_ohm_per_km=line.r / length_km, x_ohm_per_km=line.x / length_km,
-                c_nf_per_km=-line.b * 1e9 / (2 * math.pi * f_hz * length_km),
-                g_us_per_km=line.g * 1e6 / length_km,
+                r_ohm_per_km=series_ohm.real / length_km,
+                x_ohm_per_km=series_ohm.imag / length_km,
+                c_nf_per_km=shunt_siemens.imag * 1e9 / (2 * math.pi * f_hz * length_km),
+                g_us_per_km=shunt_siemens.real * 1e6 / length_km,
                 max_i_ka=max_i_ka if max_i_ka is not None else math.nan,
                 name=f"Line {line.start_bus.id}-{line.end_bus.id}",
             )
@@ -183,7 +219,10 @@ def _create_shunt(
     )
 
 
-def _create_transformer(net: pp.pandapowerNet, line: Line, start: int, end: int) -> int:
+def _create_transformer(
+    net: pp.pandapowerNet, line: Line, start: int, end: int, *,
+    tap: TapChanger | None = None, tap_side: str | None = None,
+) -> int:
     """Preserve start-referred impedance and the actual voltage ratio."""
     if line.start_bus.u_nom >= line.end_bus.u_nom:
         hv, lv = start, end
@@ -214,6 +253,14 @@ def _create_transformer(net: pp.pandapowerNet, line: Line, start: int, end: int)
         tap_kwargs = dict(
             tap_side="lv", tap_neutral=0, tap_pos=1 if tap_factor > 1 else -1,
             tap_step_percent=abs(tap_factor - 1) * 100, tap_changer_type="Ratio",
+        )
+    if tap is not None:
+        # Use a separate fixed tap for the difference between nameplate and network kV.
+        tap_kwargs = {key.replace("tap_", "tap2_", 1): value for key, value in tap_kwargs.items()}
+        tap_kwargs.update(
+            tap_side=tap_side, tap_pos=tap.initial_position, tap_neutral=tap.neutral,
+            tap_min=tap.min_position, tap_max=tap.max_position,
+            tap_step_percent=tap.step_percent, tap_changer_type="Ratio",
         )
     return pp.create_transformer_from_parameters(
         net, hv_bus=hv, lv_bus=lv, sn_mva=transformer_base_mva,
