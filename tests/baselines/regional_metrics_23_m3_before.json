@@ -1,0 +1,1192 @@
+{
+  "format": "grid-regional-metrics-23-v1",
+  "seed_range_inclusive": [
+    0,
+    99
+  ],
+  "source": {
+    "commit": "293601e44e5b78aa4e5865f6a4e3176f219e37a7",
+    "dirty": false,
+    "dirty_scope": [
+      "src"
+    ]
+  },
+  "measurement_script_sha256": "2c8e59a007effd4a4f46f03a4fad0ba500ad68c369aea262567481e6290345ed",
+  "environment": {
+    "platform": "Windows-11-10.0.26200-SP0",
+    "python": "3.13.15",
+    "networkx": "3.7"
+  },
+  "series": [
+    {
+      "profile": "M3",
+      "bus_count": 24,
+      "count": 100,
+      "overall": {
+        "components": {
+          "n": 100,
+          "min": 1,
+          "p10": 1.0,
+          "median": 1.0,
+          "p90": 1.0,
+          "max": 1
+        },
+        "cycle_rank": {
+          "n": 100,
+          "min": 22,
+          "p10": 22.0,
+          "median": 22.0,
+          "p90": 22.0,
+          "max": 22
+        },
+        "circuit_bridges": {
+          "n": 100,
+          "min": 0,
+          "p10": 0.0,
+          "median": 3.0,
+          "p90": 5.0,
+          "max": 10
+        },
+        "two_branch_basis_cycles": {
+          "n": 100,
+          "min": 12,
+          "p10": 12.0,
+          "median": 12.0,
+          "p90": 12.0,
+          "max": 12
+        },
+        "buses": {
+          "n": 100,
+          "min": 24,
+          "p10": 24.0,
+          "median": 24.0,
+          "p90": 24.0,
+          "max": 24
+        },
+        "sites": {
+          "n": 100,
+          "min": 18,
+          "p10": 18.0,
+          "median": 18.0,
+          "p90": 18.0,
+          "max": 18
+        },
+        "circuits": {
+          "n": 100,
+          "min": 33,
+          "p10": 33.0,
+          "median": 33.0,
+          "p90": 33.0,
+          "max": 33
+        },
+        "routes": {
+          "n": 100,
+          "min": 27,
+          "p10": 27.0,
+          "median": 27.0,
+          "p90": 27.0,
+          "max": 27
+        },
+        "apparatus": {
+          "n": 100,
+          "min": 12,
+          "p10": 12.0,
+          "median": 12.0,
+          "p90": 12.0,
+          "max": 12
+        },
+        "requested_p_mw": {
+          "n": 100,
+          "min": 197.22107358314258,
+          "p10": 264.7835763969255,
+          "median": 508.9501872483397,
+          "p90": 721.6604543198182,
+          "max": 1126.6267099533616
+        },
+        "requested_q_mvar": {
+          "n": 100,
+          "min": 57.52281312841657,
+          "p10": 77.22854311576992,
+          "median": 148.44380461409907,
+          "p90": 210.4842991766136,
+          "max": 328.5994570697304
+        },
+        "scheduled_local_p_mw": {
+          "n": 100,
+          "min": 171.58233401733403,
+          "p10": 230.3617114653252,
+          "median": 442.7866629060556,
+          "p90": 627.8445952582418,
+          "max": 980.1652376594245
+        },
+        "installed_transformer_mva": {
+          "n": 100,
+          "min": 6012.0,
+          "p10": 6012.0,
+          "median": 6012.0,
+          "p90": 6012.0,
+          "max": 6012.0
+        },
+        "circuit_km": {
+          "n": 100,
+          "min": 1492.2405287565723,
+          "p10": 1578.3982468699162,
+          "median": 1705.4039133431938,
+          "p90": 1837.4444994145729,
+          "max": 1950.3673854207357
+        },
+        "route_km": {
+          "n": 100,
+          "min": 1193.4075566995732,
+          "p10": 1240.6167988026875,
+          "median": 1325.952155133395,
+          "p90": 1410.1176797050086,
+          "max": 1476.3845705015658
+        },
+        "substations": {
+          "n": 100,
+          "min": 6,
+          "p10": 6.0,
+          "median": 6.0,
+          "p90": 6.0,
+          "max": 6
+        },
+        "apparatus_bridges": {
+          "n": 100,
+          "min": 0,
+          "p10": 0.0,
+          "median": 0.0,
+          "p90": 0.0,
+          "max": 0
+        },
+        "two_branch_basis_share": {
+          "numerator": 1200,
+          "denominator": 2200,
+          "fraction": 0.5454545454545454
+        }
+      },
+      "layers": [
+        {
+          "kv": 220,
+          "medium": "overhead",
+          "counts": {
+            "circuits": 2500,
+            "routes": 2100,
+            "multichain_routes": 400
+          },
+          "distribution": {
+            "circuit_km": {
+              "n": 2500,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 32.30223559726704,
+              "p90": 51.010404905980366,
+              "max": 94.45758822316807
+            },
+            "route_km": {
+              "n": 2100,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 32.058940602487986,
+              "p90": 50.714870490536725,
+              "max": 94.45758822316807
+            },
+            "route_to_direct_ratio": {
+              "n": 2100,
+              "min": 1.0800299491036678,
+              "p10": 1.115444451750045,
+              "median": 1.240629152232815,
+              "p90": 2.4309043077977446,
+              "max": 45.61847689408216
+            }
+          },
+          "circuit_km": 92321.73311479554,
+          "route_km": 77133.16351871924,
+          "multichain_route_share": {
+            "numerator": 400,
+            "denominator": 2100,
+            "fraction": 0.19047619047619047
+          },
+          "circuit_km_share_within_medium": {
+            "numerator": 92321.73311479554,
+            "denominator": 170874.3704564858,
+            "fraction": 0.5402901141239659
+          }
+        },
+        {
+          "kv": 500,
+          "medium": "overhead",
+          "counts": {
+            "circuits": 800,
+            "routes": 600,
+            "multichain_routes": 200
+          },
+          "distribution": {
+            "circuit_km": {
+              "n": 800,
+              "min": 79.99999999999997,
+              "p10": 80.0,
+              "median": 80.03968228029979,
+              "p90": 136.99579730817928,
+              "max": 203.51266206764646
+            },
+            "route_km": {
+              "n": 600,
+              "min": 79.99999999999997,
+              "p10": 79.99999999999999,
+              "median": 80.0,
+              "p90": 129.51665264154377,
+              "max": 203.51266206764646
+            },
+            "route_to_direct_ratio": {
+              "n": 600,
+              "min": 1.0801001830044012,
+              "p10": 1.133970002436063,
+              "median": 1.4428309777314603,
+              "p90": 3.82994383047985,
+              "max": 36.541055609020965
+            }
+          },
+          "circuit_km": 78552.63734169026,
+          "route_km": 55426.36314791047,
+          "multichain_route_share": {
+            "numerator": 200,
+            "denominator": 600,
+            "fraction": 0.3333333333333333
+          },
+          "circuit_km_share_within_medium": {
+            "numerator": 78552.63734169026,
+            "denominator": 170874.3704564858,
+            "fraction": 0.4597098858760341
+          }
+        }
+      ],
+      "buses_by_voltage": [
+        {
+          "kv": 220,
+          "n": 100,
+          "min": 18,
+          "p10": 18.0,
+          "median": 18.0,
+          "p90": 18.0,
+          "max": 18
+        },
+        {
+          "kv": 500,
+          "n": 100,
+          "min": 6,
+          "p10": 6.0,
+          "median": 6.0,
+          "p90": 6.0,
+          "max": 6
+        }
+      ],
+      "circuit_km_share_by_medium": {
+        "overhead": {
+          "numerator": 170874.3704564858,
+          "denominator": 170874.3704564858,
+          "fraction": 1.0
+        }
+      },
+      "substations": [
+        {
+          "kv": 500,
+          "counts": {
+            "sites": 600,
+            "apparatus": 1200,
+            "rated_apparatus": 1200
+          },
+          "distribution": {
+            "apparatus_per_site": {
+              "n": 600,
+              "min": 2,
+              "p10": 2.0,
+              "median": 2.0,
+              "p90": 2.0,
+              "max": 2
+            },
+            "apparatus_mva": {
+              "n": 1200,
+              "min": 501,
+              "p10": 501.0,
+              "median": 501.0,
+              "p90": 501.0,
+              "max": 501
+            },
+            "installed_mva_per_site": {
+              "n": 600,
+              "min": 1002.0,
+              "p10": 1002.0,
+              "median": 1002.0,
+              "p90": 1002.0,
+              "max": 1002.0
+            }
+          },
+          "known_installed_mva": 601200.0,
+          "apparatus_by_voltage_combination": {
+            "500/220": 1200
+          }
+        }
+      ],
+      "fragments": [
+        {
+          "kv": 220,
+          "medium": "overhead",
+          "role": "branch",
+          "counts": {
+            "routes": 317,
+            "sites": 545,
+            "degree_one_sites": 463,
+            "multichain_routes": 47
+          },
+          "distribution": {
+            "route_km": {
+              "n": 317,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 31.46186285859364,
+              "p90": 49.23573571791092,
+              "max": 80.41874479282677
+            },
+            "route_to_direct_ratio": {
+              "n": 317,
+              "min": 1.0802820416608283,
+              "p10": 1.1179229347140007,
+              "median": 1.2483640188965408,
+              "p90": 2.535920783058122,
+              "max": 16.115107858863166
+            },
+            "site_degree": {
+              "n": 545,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 2.0,
+              "max": 3
+            },
+            "components": {
+              "n": 93,
+              "min": 1,
+              "p10": 1.0,
+              "median": 2.0,
+              "p90": 4.0,
+              "max": 5
+            },
+            "route_bridges": {
+              "n": 93,
+              "min": 1,
+              "p10": 2.0,
+              "median": 3.0,
+              "p90": 5.0,
+              "max": 10
+            },
+            "route_cycle_rank": {
+              "n": 93,
+              "min": 0,
+              "p10": 0.0,
+              "median": 0.0,
+              "p90": 0.0,
+              "max": 0
+            },
+            "fragment_km": {
+              "n": 93,
+              "min": 29.999999999999993,
+              "p10": 60.15836034205171,
+              "median": 110.89724274575309,
+              "p90": 197.21730188442237,
+              "max": 354.9482164697313
+            }
+          },
+          "multichain_route_share": {
+            "numerator": 47,
+            "denominator": 317,
+            "fraction": 0.14826498422712933
+          },
+          "degree_one_site_share": {
+            "numerator": 463,
+            "denominator": 545,
+            "fraction": 0.8495412844036697
+          }
+        },
+        {
+          "kv": 220,
+          "medium": "overhead",
+          "role": "local",
+          "counts": {
+            "routes": 1783,
+            "sites": 1485,
+            "degree_one_sites": 231,
+            "multichain_routes": 353
+          },
+          "distribution": {
+            "route_km": {
+              "n": 1783,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 32.24006259422572,
+              "p90": 51.046226591002906,
+              "max": 94.45758822316807
+            },
+            "route_to_direct_ratio": {
+              "n": 1783,
+              "min": 1.0800299491036678,
+              "p10": 1.115166184330255,
+              "median": 1.2398678333947912,
+              "p90": 2.4084441786458806,
+              "max": 45.61847689408216
+            },
+            "site_degree": {
+              "n": 1485,
+              "min": 1,
+              "p10": 1.0,
+              "median": 2.0,
+              "p90": 4.0,
+              "max": 7
+            },
+            "components": {
+              "n": 100,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 1.0,
+              "max": 2
+            },
+            "route_bridges": {
+              "n": 100,
+              "min": 0,
+              "p10": 2.0,
+              "median": 5.0,
+              "p90": 8.0,
+              "max": 11
+            },
+            "route_cycle_rank": {
+              "n": 100,
+              "min": 4,
+              "p10": 4.0,
+              "median": 4.0,
+              "p90": 4.0,
+              "max": 4
+            },
+            "fragment_km": {
+              "n": 100,
+              "min": 358.45934022984204,
+              "p10": 563.1994425615353,
+              "median": 652.8952793352864,
+              "p90": 746.1552869364833,
+              "max": 823.791913200476
+            }
+          },
+          "multichain_route_share": {
+            "numerator": 353,
+            "denominator": 1783,
+            "fraction": 0.19798093101514302
+          },
+          "degree_one_site_share": {
+            "numerator": 231,
+            "denominator": 1485,
+            "fraction": 0.15555555555555556
+          }
+        },
+        {
+          "kv": 500,
+          "medium": "overhead",
+          "role": "backbone",
+          "counts": {
+            "routes": 600,
+            "sites": 600,
+            "degree_one_sites": 0,
+            "multichain_routes": 200
+          },
+          "distribution": {
+            "route_km": {
+              "n": 600,
+              "min": 79.99999999999997,
+              "p10": 79.99999999999999,
+              "median": 80.0,
+              "p90": 129.51665264154377,
+              "max": 203.51266206764646
+            },
+            "route_to_direct_ratio": {
+              "n": 600,
+              "min": 1.0801001830044012,
+              "p10": 1.133970002436063,
+              "median": 1.4428309777314603,
+              "p90": 3.82994383047985,
+              "max": 36.541055609020965
+            },
+            "site_degree": {
+              "n": 600,
+              "min": 2,
+              "p10": 2.0,
+              "median": 2.0,
+              "p90": 2.0,
+              "max": 2
+            },
+            "components": {
+              "n": 100,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 1.0,
+              "max": 1
+            },
+            "route_bridges": {
+              "n": 100,
+              "min": 0,
+              "p10": 0.0,
+              "median": 0.0,
+              "p90": 0.0,
+              "max": 0
+            },
+            "route_cycle_rank": {
+              "n": 100,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 1.0,
+              "max": 1
+            },
+            "fragment_km": {
+              "n": 100,
+              "min": 480.0,
+              "p10": 504.2359596937818,
+              "median": 549.9785225240025,
+              "p90": 596.5658540047214,
+              "max": 652.7361113568686
+            }
+          },
+          "multichain_route_share": {
+            "numerator": 200,
+            "denominator": 600,
+            "fraction": 0.3333333333333333
+          },
+          "degree_one_site_share": {
+            "numerator": 0,
+            "denominator": 600,
+            "fraction": 0.0
+          }
+        }
+      ],
+      "overhead_500_share": {
+        "numerator": 78552.63734169026,
+        "denominator": 170874.3704564858,
+        "fraction": 0.4597098858760341,
+        "circuit_km_220": 92321.73311479554,
+        "per_grid_fraction": {
+          "n": 100,
+          "min": 0.375138653397952,
+          "p10": 0.426830592152359,
+          "median": 0.45824782575059014,
+          "p90": 0.48684545262120527,
+          "max": 0.5391859754191307
+        },
+        "target_fraction": [
+          0.31,
+          0.38
+        ],
+        "kegoc_reference_fraction": 0.3444,
+        "kegoc_delta_pp": 11.530988587603414
+      },
+      "overhead_500_multichain_target": {
+        "fraction": 0.3333333333333333,
+        "target_fraction": [
+          0.3,
+          0.7
+        ],
+        "inside_target": true
+      },
+      "structural_violations_by_check": {
+        "connected": 0,
+        "physical_bus_count": 0,
+        "route_length_220_kv": 0,
+        "route_length_500_kv": 0,
+        "voltage_allocation": 0
+      }
+    },
+    {
+      "profile": "M3",
+      "bus_count": 48,
+      "count": 100,
+      "overall": {
+        "components": {
+          "n": 100,
+          "min": 1,
+          "p10": 1.0,
+          "median": 1.0,
+          "p90": 1.0,
+          "max": 1
+        },
+        "cycle_rank": {
+          "n": 100,
+          "min": 42,
+          "p10": 42.0,
+          "median": 42.0,
+          "p90": 42.0,
+          "max": 42
+        },
+        "circuit_bridges": {
+          "n": 100,
+          "min": 2,
+          "p10": 5.0,
+          "median": 8.0,
+          "p90": 11.0,
+          "max": 14
+        },
+        "two_branch_basis_cycles": {
+          "n": 100,
+          "min": 24,
+          "p10": 24.0,
+          "median": 24.0,
+          "p90": 24.0,
+          "max": 24
+        },
+        "buses": {
+          "n": 100,
+          "min": 48,
+          "p10": 48.0,
+          "median": 48.0,
+          "p90": 48.0,
+          "max": 48
+        },
+        "sites": {
+          "n": 100,
+          "min": 37,
+          "p10": 37.0,
+          "median": 37.0,
+          "p90": 37.0,
+          "max": 37
+        },
+        "circuits": {
+          "n": 100,
+          "min": 67,
+          "p10": 67.0,
+          "median": 67.0,
+          "p90": 67.0,
+          "max": 67
+        },
+        "routes": {
+          "n": 100,
+          "min": 54,
+          "p10": 54.0,
+          "median": 54.0,
+          "p90": 54.0,
+          "max": 54
+        },
+        "apparatus": {
+          "n": 100,
+          "min": 22,
+          "p10": 22.0,
+          "median": 22.0,
+          "p90": 22.0,
+          "max": 22
+        },
+        "requested_p_mw": {
+          "n": 100,
+          "min": 293.78536284393783,
+          "p10": 410.2549357199123,
+          "median": 571.6860278792093,
+          "p90": 777.9640840733415,
+          "max": 1194.4697096773493
+        },
+        "requested_q_mvar": {
+          "n": 100,
+          "min": 85.68739749614852,
+          "p10": 119.6576895849744,
+          "median": 166.74175813143603,
+          "p90": 226.9061911880579,
+          "max": 348.38699865589354
+        },
+        "scheduled_local_p_mw": {
+          "n": 100,
+          "min": 255.59326567422588,
+          "p10": 356.9217940763237,
+          "median": 497.36684425491205,
+          "p90": 676.828753143807,
+          "max": 1039.1886474192938
+        },
+        "installed_transformer_mva": {
+          "n": 100,
+          "min": 11022.0,
+          "p10": 11022.0,
+          "median": 11022.0,
+          "p90": 11022.0,
+          "max": 11022.0
+        },
+        "circuit_km": {
+          "n": 100,
+          "min": 2815.581780580289,
+          "p10": 2898.117386046043,
+          "median": 2980.1260147472613,
+          "p90": 3074.20354783586,
+          "max": 3169.04611742193
+        },
+        "route_km": {
+          "n": 100,
+          "min": 2212.67005771968,
+          "p10": 2274.9601655759943,
+          "median": 2326.329573877803,
+          "p90": 2385.8304258287976,
+          "max": 2444.068274934561
+        },
+        "substations": {
+          "n": 100,
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "p90": 11.0,
+          "max": 11
+        },
+        "apparatus_bridges": {
+          "n": 100,
+          "min": 0,
+          "p10": 0.0,
+          "median": 0.0,
+          "p90": 0.0,
+          "max": 0
+        },
+        "two_branch_basis_share": {
+          "numerator": 2400,
+          "denominator": 4200,
+          "fraction": 0.5714285714285714
+        }
+      },
+      "layers": [
+        {
+          "kv": 220,
+          "medium": "overhead",
+          "counts": {
+            "circuits": 5200,
+            "routes": 4300,
+            "multichain_routes": 900
+          },
+          "distribution": {
+            "circuit_km": {
+              "n": 5200,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 30.000000000000007,
+              "p90": 39.47476487802195,
+              "max": 72.48034875376513
+            },
+            "route_km": {
+              "n": 4300,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 30.000000000000007,
+              "p90": 39.368500455177106,
+              "max": 72.48034875376513
+            },
+            "route_to_direct_ratio": {
+              "n": 4300,
+              "min": 1.0802783144138826,
+              "p10": 1.1277279682422083,
+              "median": 1.2628455402172867,
+              "p90": 2.454704128655151,
+              "max": 76.98636255892286
+            }
+          },
+          "circuit_km": 171519.80185534552,
+          "route_km": 141530.65319387833,
+          "multichain_route_share": {
+            "numerator": 900,
+            "denominator": 4300,
+            "fraction": 0.20930232558139536
+          },
+          "circuit_km_share_within_medium": {
+            "numerator": 171519.80185534552,
+            "denominator": 298338.88330371317,
+            "fraction": 0.5749160148217621
+          }
+        },
+        {
+          "kv": 500,
+          "medium": "overhead",
+          "counts": {
+            "circuits": 1500,
+            "routes": 1100,
+            "multichain_routes": 400
+          },
+          "distribution": {
+            "circuit_km": {
+              "n": 1500,
+              "min": 79.99999999999997,
+              "p10": 79.99999999999999,
+              "median": 80.0,
+              "p90": 96.89179556859243,
+              "max": 175.25487429210264
+            },
+            "route_km": {
+              "n": 1100,
+              "min": 79.99999999999997,
+              "p10": 79.99999999999999,
+              "median": 80.0,
+              "p90": 88.41818832976372,
+              "max": 175.25487429210264
+            },
+            "route_to_direct_ratio": {
+              "n": 1100,
+              "min": 1.0800057655090969,
+              "p10": 1.2021891304591676,
+              "median": 2.083459354842499,
+              "p90": 5.901563647004995,
+              "max": 75.321497759884
+            }
+          },
+          "circuit_km": 126819.08144836764,
+          "route_km": 91409.54072418383,
+          "multichain_route_share": {
+            "numerator": 400,
+            "denominator": 1100,
+            "fraction": 0.36363636363636365
+          },
+          "circuit_km_share_within_medium": {
+            "numerator": 126819.08144836764,
+            "denominator": 298338.88330371317,
+            "fraction": 0.4250839851782378
+          }
+        }
+      ],
+      "buses_by_voltage": [
+        {
+          "kv": 220,
+          "n": 100,
+          "min": 37,
+          "p10": 37.0,
+          "median": 37.0,
+          "p90": 37.0,
+          "max": 37
+        },
+        {
+          "kv": 500,
+          "n": 100,
+          "min": 11,
+          "p10": 11.0,
+          "median": 11.0,
+          "p90": 11.0,
+          "max": 11
+        }
+      ],
+      "circuit_km_share_by_medium": {
+        "overhead": {
+          "numerator": 298338.88330371317,
+          "denominator": 298338.88330371317,
+          "fraction": 1.0
+        }
+      },
+      "substations": [
+        {
+          "kv": 500,
+          "counts": {
+            "sites": 1100,
+            "apparatus": 2200,
+            "rated_apparatus": 2200
+          },
+          "distribution": {
+            "apparatus_per_site": {
+              "n": 1100,
+              "min": 2,
+              "p10": 2.0,
+              "median": 2.0,
+              "p90": 2.0,
+              "max": 2
+            },
+            "apparatus_mva": {
+              "n": 2200,
+              "min": 501,
+              "p10": 501.0,
+              "median": 501.0,
+              "p90": 501.0,
+              "max": 501
+            },
+            "installed_mva_per_site": {
+              "n": 1100,
+              "min": 1002.0,
+              "p10": 1002.0,
+              "median": 1002.0,
+              "p90": 1002.0,
+              "max": 1002.0
+            }
+          },
+          "known_installed_mva": 1102200.0,
+          "apparatus_by_voltage_combination": {
+            "500/220": 2200
+          }
+        }
+      ],
+      "fragments": [
+        {
+          "kv": 220,
+          "medium": "overhead",
+          "role": "branch",
+          "counts": {
+            "routes": 975,
+            "sites": 1578,
+            "degree_one_sites": 1274,
+            "multichain_routes": 166
+          },
+          "distribution": {
+            "route_km": {
+              "n": 975,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 30.000000000000004,
+              "p90": 37.40508735513252,
+              "max": 68.80718481960582
+            },
+            "route_to_direct_ratio": {
+              "n": 975,
+              "min": 1.081779416409816,
+              "p10": 1.1310931574478433,
+              "median": 1.2751020664328165,
+              "p90": 2.548835199223175,
+              "max": 30.90509554383785
+            },
+            "site_degree": {
+              "n": 1578,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 2.0,
+              "max": 5
+            },
+            "components": {
+              "n": 100,
+              "min": 2,
+              "p10": 4.0,
+              "median": 6.0,
+              "p90": 8.0,
+              "max": 9
+            },
+            "route_bridges": {
+              "n": 100,
+              "min": 3,
+              "p10": 6.0,
+              "median": 10.0,
+              "p90": 13.0,
+              "max": 16
+            },
+            "route_cycle_rank": {
+              "n": 100,
+              "min": 0,
+              "p10": 0.0,
+              "median": 0.0,
+              "p90": 0.0,
+              "max": 0
+            },
+            "fragment_km": {
+              "n": 100,
+              "min": 90.0,
+              "p10": 213.91099687268004,
+              "median": 305.78300990934883,
+              "p90": 432.9277070901242,
+              "max": 550.3394393692124
+            }
+          },
+          "multichain_route_share": {
+            "numerator": 166,
+            "denominator": 975,
+            "fraction": 0.17025641025641025
+          },
+          "degree_one_site_share": {
+            "numerator": 1274,
+            "denominator": 1578,
+            "fraction": 0.8073510773130546
+          }
+        },
+        {
+          "kv": 220,
+          "medium": "overhead",
+          "role": "local",
+          "counts": {
+            "routes": 3325,
+            "sites": 2729,
+            "degree_one_sites": 418,
+            "multichain_routes": 734
+          },
+          "distribution": {
+            "route_km": {
+              "n": 3325,
+              "min": 29.99999999999998,
+              "p10": 29.999999999999996,
+              "median": 30.000000000000007,
+              "p90": 39.82822207853506,
+              "max": 72.48034875376513
+            },
+            "route_to_direct_ratio": {
+              "n": 3325,
+              "min": 1.0802783144138826,
+              "p10": 1.1267055728541842,
+              "median": 1.2587241595529821,
+              "p90": 2.4021776561091652,
+              "max": 76.98636255892286
+            },
+            "site_degree": {
+              "n": 2729,
+              "min": 1,
+              "p10": 1.0,
+              "median": 2.0,
+              "p90": 4.0,
+              "max": 9
+            },
+            "components": {
+              "n": 100,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 1.0,
+              "max": 2
+            },
+            "route_bridges": {
+              "n": 100,
+              "min": 3,
+              "p10": 5.0,
+              "median": 9.0,
+              "p90": 13.0,
+              "max": 15
+            },
+            "route_cycle_rank": {
+              "n": 100,
+              "min": 7,
+              "p10": 7.0,
+              "median": 7.0,
+              "p90": 7.0,
+              "max": 7
+            },
+            "fragment_km": {
+              "n": 100,
+              "min": 842.3977485160655,
+              "p10": 979.0306838412712,
+              "median": 1099.9995945688215,
+              "p90": 1221.0132136271097,
+              "max": 1376.4692049309012
+            }
+          },
+          "multichain_route_share": {
+            "numerator": 734,
+            "denominator": 3325,
+            "fraction": 0.22075187969924812
+          },
+          "degree_one_site_share": {
+            "numerator": 418,
+            "denominator": 2729,
+            "fraction": 0.15316965921582998
+          }
+        },
+        {
+          "kv": 500,
+          "medium": "overhead",
+          "role": "backbone",
+          "counts": {
+            "routes": 1100,
+            "sites": 1100,
+            "degree_one_sites": 0,
+            "multichain_routes": 400
+          },
+          "distribution": {
+            "route_km": {
+              "n": 1100,
+              "min": 79.99999999999997,
+              "p10": 79.99999999999999,
+              "median": 80.0,
+              "p90": 88.41818832976372,
+              "max": 175.25487429210264
+            },
+            "route_to_direct_ratio": {
+              "n": 1100,
+              "min": 1.0800057655090969,
+              "p10": 1.2021891304591676,
+              "median": 2.083459354842499,
+              "p90": 5.901563647004995,
+              "max": 75.321497759884
+            },
+            "site_degree": {
+              "n": 1100,
+              "min": 2,
+              "p10": 2.0,
+              "median": 2.0,
+              "p90": 2.0,
+              "max": 2
+            },
+            "components": {
+              "n": 100,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 1.0,
+              "max": 1
+            },
+            "route_bridges": {
+              "n": 100,
+              "min": 0,
+              "p10": 0.0,
+              "median": 0.0,
+              "p90": 0.0,
+              "max": 0
+            },
+            "route_cycle_rank": {
+              "n": 100,
+              "min": 1,
+              "p10": 1.0,
+              "median": 1.0,
+              "p90": 1.0,
+              "max": 1
+            },
+            "fragment_km": {
+              "n": 100,
+              "min": 880.0,
+              "p10": 884.7735067379716,
+              "median": 912.8366272589726,
+              "p90": 944.0324312622548,
+              "max": 990.9247583562918
+            }
+          },
+          "multichain_route_share": {
+            "numerator": 400,
+            "denominator": 1100,
+            "fraction": 0.36363636363636365
+          },
+          "degree_one_site_share": {
+            "numerator": 0,
+            "denominator": 1100,
+            "fraction": 0.0
+          }
+        }
+      ],
+      "overhead_500_share": {
+        "numerator": 126819.08144836764,
+        "denominator": 298338.88330371317,
+        "fraction": 0.4250839851782378,
+        "circuit_km_220": 171519.80185534552,
+        "per_grid_fraction": {
+          "n": 100,
+          "min": 0.4037674836643863,
+          "p10": 0.41002143242829797,
+          "median": 0.4256146830536026,
+          "p90": 0.4387103653678867,
+          "max": 0.46194050959884764
+        },
+        "target_fraction": [
+          0.31,
+          0.38
+        ],
+        "kegoc_reference_fraction": 0.3444,
+        "kegoc_delta_pp": 8.068398517823782
+      },
+      "overhead_500_multichain_target": {
+        "fraction": 0.36363636363636365,
+        "target_fraction": [
+          0.3,
+          0.7
+        ],
+        "inside_target": true
+      },
+      "structural_violations_by_check": {
+        "connected": 0,
+        "physical_bus_count": 0,
+        "route_length_220_kv": 0,
+        "route_length_500_kv": 0,
+        "voltage_allocation": 0
+      }
+    }
+  ]
+}
