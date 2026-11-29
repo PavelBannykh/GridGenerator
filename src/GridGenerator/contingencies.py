@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from math import fsum, isfinite
 
@@ -10,7 +12,8 @@ import networkx as nx
 
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.power_flow import (
-    BranchPowerFlow, PowerFlowError, PowerFlowResult, PowerFlowSettings, solve_power_flow,
+    BranchPowerFlow, PowerFlowError, PowerFlowResult, PowerFlowSettings,
+    _prepare_power_flow, _solve_prepared_power_flow,
 )
 
 type ContingencyKey = tuple[str, int]
@@ -155,12 +158,26 @@ def catalog_contingencies(grid: Grid) -> tuple[ContingencyCase, ...]:
     return tuple(case for case, _ in _catalog(grid))
 
 
-def study_contingencies(grid: Grid, settings: PowerFlowSettings | None = None) -> ContingencyStudy:
-    """Start every physical outage at the same admissible nominal control state."""
+def study_contingencies(
+    grid: Grid, settings: PowerFlowSettings | None = None, *,
+    on_result: Callable[[ContingencyResult], None] | None = None, retain_results: bool = True,
+) -> ContingencyStudy:
+    """Start each outage from one nominal control state on an independent network.
+
+    An optional callback receives each result in catalog order. Set
+    ``retain_results=False`` to process a large study without retaining the
+    individual pandapower networks in the returned study.
+    """
     catalog = _catalog(grid)
     settings = replace(settings or PowerFlowSettings(), contingency=False, enforce_q_limits=True)
     try:
-        base = solve_power_flow(grid, settings)
+        template, template_map = _prepare_power_flow(grid, settings)
+        source_objects = {id(obj): obj for obj in (*template_map.bus_to_pp, *template_map.line_to_pp)}
+
+        def fresh_case():
+            return deepcopy(template), deepcopy(template_map, source_objects.copy())
+
+        base = _solve_prepared_power_flow(grid, settings, *fresh_case())
     except PowerFlowError as error:
         raise InadmissibleBaseCaseError(error=error) from error
     if not base.admissible:
@@ -173,36 +190,41 @@ def study_contingencies(grid: Grid, settings: PowerFlowSettings | None = None) -
     }
     requested = fsum(demand.values())
     results = []
+    controls = {
+        (table, name): base.net[table][name].copy()
+        for table, names in (
+            ("gen", ("p_mw", "vm_pu")), ("ext_grid", ("vm_pu",)),
+            ("shunt", ("step",)), ("trafo", ("tap_pos",)),
+        )
+        for name in names
+    }
     for case, branches in catalog:
         if not demand and case.expected_unserved_bus_ids:
             case = replace(case, expected_unserved_bus_ids=())
-        def configure(net, mapping):
-            for table, fields in (
-                ("gen", ("p_mw", "vm_pu")), ("ext_grid", ("vm_pu",)),
-                ("shunt", ("step",)), ("trafo", ("tap_pos",)),
-            ):
-                for field in fields:
-                    net[table].loc[:, field] = base.net[table][field]
-            if case.key[0] == "circuit":
-                mapping.set_line_in_service(net, branches[0], False)
-            else:
-                mapping.set_transformer_in_service(net, case.key[1], False)
+        net, mapping = fresh_case()
+        for (table, name), values in controls.items():
+            net[table].loc[:, name] = values
+        if case.key[0] == "circuit":
+            mapping.set_line_in_service(net, branches[0], False)
+        else:
+            mapping.set_transformer_in_service(net, case.key[1], False)
 
         try:
-            solved = solve_power_flow(grid, outage_settings, configure_net=configure)
+            solved = _solve_prepared_power_flow(grid, outage_settings, net, mapping)
         except PowerFlowError as error:
             isolated = case.expected_unserved_bus_ids
-            results.append(ContingencyResult(
+            result = ContingencyResult(
                 case, None, error, requested, None, fsum(demand[bus] for bus in isolated), isolated,
+            )
+        else:
+            isolated = tuple(sorted(
+                bus.id for bus, index in solved.mapping.bus_to_pp.items()
+                if bus.id in demand and not isfinite(solved.net.res_bus.at[index, "vm_pu"])
             ))
-            continue
-
-        isolated = tuple(sorted(
-            bus.id for bus, index in solved.mapping.bus_to_pp.items()
-            if bus.id in demand and not isfinite(solved.net.res_bus.at[index, "vm_pu"])
-        ))
-        served = solved.power_balance.served_load_mw
-        results.append(ContingencyResult(
-            case, solved, None, requested, served, max(0., requested - served), isolated,
-        ))
+            served = solved.power_balance.served_load_mw
+            result = ContingencyResult(case, solved, None, requested, served, max(0., requested - served), isolated)
+        if on_result is not None:
+            on_result(result)
+        if retain_results:
+            results.append(result)
     return ContingencyStudy(base, tuple(results))

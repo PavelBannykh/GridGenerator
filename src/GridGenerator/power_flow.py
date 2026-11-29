@@ -245,9 +245,15 @@ def solve_power_flow(
     configure_net: Callable[[pp.pandapowerNet, ConversionMap], None] | None = None,
 ) -> PowerFlowResult:
     """Convert a fresh network, apply explicit scaling and solve with Newton–Raphson."""
+    net, mapping = _prepare_power_flow(grid, settings)
+    if configure_net is not None:
+        configure_net(net, mapping)
+    return _solve_prepared_power_flow(grid, settings, net, mapping)
+
+
+def _prepare_power_flow(grid: Grid, settings: PowerFlowSettings) -> tuple[pp.pandapowerNet, ConversionMap]:
+    """Convert and scale a pristine network before any AC solver or controller runs."""
     try:
-        import pandapower as pp
-        from pandapower.topology import unsupplied_buses
         from GridGenerator.pandapower_converter import grid_to_pandapower
     except ImportError as error:
         raise PowerFlowError(
@@ -261,8 +267,14 @@ def solve_power_flow(
         (net.gen, ["p_mw", "min_q_mvar", "max_q_mvar"]),
     ):
         table.loc[:, columns] = table.loc[:, columns] * settings.generation_multiplier
-    if configure_net is not None:
-        configure_net(net, mapping)
+    return net, mapping
+
+
+def _solve_prepared_power_flow(
+    grid: Grid, settings: PowerFlowSettings, net: pp.pandapowerNet, mapping: ConversionMap,
+) -> PowerFlowResult:
+    import pandapower as pp
+    from pandapower.topology import unsupplied_buses
 
     def run_ac(candidate):
         try:

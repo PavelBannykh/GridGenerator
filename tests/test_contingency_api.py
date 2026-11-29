@@ -11,6 +11,7 @@ from GridGenerator.contingencies import (
 from GridGenerator.line_catalog import OVERHEAD_110_KV
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.power_flow import PowerFlowNonConvergenceError, PowerFlowSettings
+from GridGenerator.power_flow import solve_power_flow
 
 
 def _radial_case():
@@ -47,16 +48,16 @@ def test_contingency_catalog_rejects_unmarked_grid_and_predicts_distinct_islands
 def test_contingency_study_retains_structural_loss_on_typed_solver_error(monkeypatch):
     pytest.importorskip("pandapower")
     grid = _radial_case()
-    original = contingencies.solve_power_flow
+    original = contingencies._solve_prepared_power_flow
 
-    def simulated_numerical_failure(grid, settings, **kwargs):
+    def simulated_numerical_failure(grid, settings, *args):
         if settings.contingency and not failures:
             failures.append(True)
             raise PowerFlowNonConvergenceError(100)
-        return original(grid, settings, **kwargs)
+        return original(grid, settings, *args)
 
     failures = []
-    monkeypatch.setattr(contingencies, "solve_power_flow", simulated_numerical_failure)
+    monkeypatch.setattr(contingencies, "_solve_prepared_power_flow", simulated_numerical_failure)
     study = study_contingencies(grid)
     assert study.base.admissible
     first, second = study.results
@@ -83,3 +84,39 @@ def test_contingency_study_requires_admissible_nominal_solution():
     result = caught.value.result
     assert result is not None and not result.settings.contingency
     assert {violation.code for violation in result.violations} == {"external_p_limit"}
+
+
+def test_streaming_study_converts_once_and_matches_independent_public_solves(monkeypatch):
+    pytest.importorskip("pandapower")
+    from GridGenerator import pandapower_converter
+
+    grid = _radial_case()
+    calls = []
+    original = pandapower_converter.grid_to_pandapower
+
+    def count_conversion(value):
+        calls.append(value)
+        return original(value)
+
+    monkeypatch.setattr(pandapower_converter, "grid_to_pandapower", count_conversion)
+    events = []
+    settings = PowerFlowSettings(load_scale=.8, enforce_q_limits=True)
+    study = study_contingencies(grid, settings, on_result=events.append, retain_results=False)
+    assert calls == [grid]
+    assert study.results == ()
+    assert [event.case.key for event in events] == [("circuit", 1), ("circuit", 2)]
+
+    for branch, event in zip(grid.line_list, events, strict=True):
+        def configure(net, mapping):
+            mapping.set_line_in_service(net, branch, False)
+
+        reference = solve_power_flow(grid, replace(settings, contingency=True), configure_net=configure)
+        assert event.power_flow.mapping is not study.base.mapping
+        assert event.power_flow.mapping is not reference.mapping
+        assert event.power_flow.violations == reference.violations
+        assert event.power_flow.power_balance == reference.power_balance
+        assert dict(event.voltage_pu) == pytest.approx({
+            reference.mapping.pp_to_bus[index].id: value
+            for index, value in reference.physical_bus_voltages_pu.dropna().items()
+        })
+        assert [flow for _, flow in event.branch_flows] == [reference.branch(line) for line in grid.line_list]
