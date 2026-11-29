@@ -211,17 +211,23 @@ def test_gui_solves_current_grid_and_clears_stale_results(app):
     assert str(app.generate_button["state"]) == "disabled"
     finish_generation(app)
     assert not app.errors
-    assert app.power_flow_result.net.converged
+    assert app.power_flow_result.converged
     assert len(app.bus_result_table.get_children()) == len(grid.bus_list)
     assert len(app.branch_result_table.get_children()) == len(grid.line_list)
     assert app.source_result_table.get_children()
     assert "сошёлся" in app.power_flow_summary_var.get()
     assert "0.1" in app.power_flow_summary_var.get()
+    if app.power_flow_result.admissible:
+        assert "Режим допустим" in app.power_flow_summary_var.get()
+    else:
+        assert "Нарушений" in app.power_flow_summary_var.get()
+    assert len(app.violation_table.get_children()) == len(app.power_flow_result.violations)
     assert original == snapshot(grid)
 
     app.power_scale_var.set("0.2")
     assert app.power_flow_result is None
     assert not app.bus_result_table.get_children()
+    assert not app.violation_table.get_children()
     app.power_scale_var.set("0.1")
     app.calculate_power_flow()
     finish_generation(app)
@@ -234,7 +240,7 @@ def test_gui_solves_current_grid_and_clears_stale_results(app):
 
 
 def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatch):
-    from GridGenerator.power_flow import PowerFlowError
+    from GridGenerator.power_flow import PowerFlowNonConvergenceError
     app.profile_var.set("simple_110")
     app.layout_var.set("По окружностям")
     app.generate()
@@ -246,11 +252,12 @@ def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatc
     grid = app.grid_model
     with monkeypatch.context() as patch:
         def fail(*args, **kwargs):
-            raise PowerFlowError("Расчёт не сошёлся")
+            raise PowerFlowNonConvergenceError(100, 12)
         patch.setattr("GridVisualization.gui.solve_power_flow", fail)
         app.calculate_power_flow()
         finish_generation(app)
-    assert app.errors[-1][1] == "Расчёт не сошёлся"
+    assert "Расчёт режима не сошёлся" in app.errors[-1][1]
+    assert "12" in app.errors[-1][1]
     assert app.power_flow_result is None
     assert not app.bus_result_table.get_children()
     assert app.grid_model is grid

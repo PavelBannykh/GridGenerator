@@ -13,6 +13,7 @@ from GridGenerator.power_flow import (
     PowerFlowSettings,
     solve_power_flow,
 )
+from GridGenerator.transformer_catalog import THREE_WINDING_220_110_11
 
 
 def rated_line(start, end, circuit_id=1, *, limit_ka=1.0):
@@ -108,6 +109,28 @@ def test_unrated_branch_stays_solvable_and_reports_a_missing_passport():
         "unknown_passport", "circuit", 17, None, None,
     )
     assert result.branch(line).i_start > 0
+
+
+def test_three_winding_overload_identifies_the_physical_winding():
+    terminals = [
+        make_bus(1, 230, BusType.VD),
+        make_bus(2, 121, BusType.PQ),
+        make_bus(3, 11, BusType.PQ, p_load=62),
+    ]
+    for bus in terminals:
+        bus.site_id = 9
+    grid = Grid(terminals, [])
+    equipment = grid.add_three_winding_transformer(*terminals, THREE_WINDING_220_110_11, equipment_id=18)
+    result = solve_power_flow(grid, PowerFlowSettings())
+
+    assert result.converged and not result.admissible
+    item, = result.violations
+    assert (item.code, item.element_type, item.element_id, item.limit, item.unit) == (
+        "loading_limit", "winding", "18/LV", 100.0, "%",
+    )
+    low_side = result.branch(equipment.branches[-1])
+    assert item.value == pytest.approx(100 * math.sqrt(3) * 11 * low_side.i_start / 63)
+    assert item.value == pytest.approx(result.transformer_loading_percent(18))
 
 
 def test_active_balance_uses_solver_values_independently_of_its_convergence(monkeypatch):
