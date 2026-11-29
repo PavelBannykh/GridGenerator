@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from GridVisualization.grid_visualizer import LAYOUTS, compute_layout, draw_grid, show_grid
 
-__all__ = ["show_grid", "draw_grid", "compute_layout", "LAYOUTS"]
+__all__ = ["LAYOUTS", "compute_layout", "draw_grid", "show_grid"]
 
 
 def __getattr__(name):

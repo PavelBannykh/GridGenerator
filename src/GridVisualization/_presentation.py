@@ -1,9 +1,17 @@
-"""Format physical and solved data for the desktop tables without accessing Tk."""
+"""Подготовка значений и подписей для окна без вызовов Tk."""
+
+from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Iterator
+from typing import TYPE_CHECKING
 
-from GridGenerator.grid_tables import branch_identity
+from GridGenerator.grid_tables import TableValues, branch_identity
 
+if TYPE_CHECKING:
+    from GridGenerator.model import Grid, Line
+    from GridGenerator.power_flow import BranchPowerFlow, PowerFlowResult
+    from GridGenerator.power_flow_checks import OperatingViolation
 
 _OPERATING_LABELS = {
     "voltage_limit": "Предел напряжения",
@@ -29,7 +37,8 @@ _OPERATING_UNITS = {"pu": "о.е.", "MW": "МВт", "Mvar": "Мвар", "%": "%"
 _OPERATING_BOUNDS = {"lower": "≥ ", "upper": "≤ ", "absolute": "± "}
 
 
-def bus_result_rows(result):
+def bus_result_rows(result: PowerFlowResult) -> Iterator[TableValues]:
+    """Формирует строки напряжений и мощностей физических узлов."""
     for bus, index in result.mapping.bus_to_pp.items():
         row = result.net.res_bus.loc[index]
         voltage = (
@@ -40,7 +49,8 @@ def bus_result_rows(result):
         yield bus.id, f"{bus.u_nom:g}", *voltage, f"{row.p_mw:.5f}", f"{row.q_mvar:.5f}"
 
 
-def branch_result_row(number, line, branch):
+def branch_result_row(number: int, line: Line, branch: BranchPowerFlow) -> TableValues:
+    """Форматирует потоки, токи и потери в исходной ориентации ветви."""
     return (
         *branch_identity(number, line),
         *(
@@ -60,7 +70,8 @@ def branch_result_row(number, line, branch):
     )
 
 
-def source_result_rows(result):
+def source_result_rows(result: PowerFlowResult) -> Iterator[TableValues]:
+    """Группирует выдачу балансирующего источника и генераторов."""
     net = result.net
     for elements, values, label in (
         (net.ext_grid, net.res_ext_grid, "Балансирующий"),
@@ -72,7 +83,8 @@ def source_result_rows(result):
             yield result.mapping.pp_to_bus[int(element.bus)].id, label, f"{row.p_mw:.5f}", f"{row.q_mvar:.5f}"
 
 
-def violation_rows(violations):
+def violation_rows(violations: Iterable[OperatingViolation]) -> Iterator[TableValues]:
+    """Форматирует причины отклонения, измерения и допустимые пределы."""
     for violation in violations:
         element = _OPERATING_ELEMENTS[violation.element_type]
         if violation.element_id is not None:
@@ -81,14 +93,15 @@ def violation_rows(violations):
             _OPERATING_LABELS[violation.code],
             element,
             f"{violation.value:.5g}" if violation.value is not None else "—",
-            f"{_OPERATING_BOUNDS.get(violation.bound, '')}{violation.limit:.5g}"
+            f"{_OPERATING_BOUNDS.get(violation.bound or '', '')}{violation.limit:.5g}"
             if violation.limit is not None
             else "—",
             _OPERATING_UNITS[violation.unit],
         )
 
 
-def power_flow_summary(result, p_loss, q_loss):
+def power_flow_summary(result: PowerFlowResult, p_loss: float, q_loss: float) -> tuple[str, str]:
+    """Собирает статус и сводку режима для соответствующих полей окна."""
     acceptance = "Режим допустим" if result.admissible else f"Нарушений: {len(result.violations)}"
     voltages = result.physical_bus_voltages_pu
     external = result.net.res_ext_grid
@@ -103,7 +116,8 @@ def power_flow_summary(result, p_loss, q_loss):
     return acceptance, summary
 
 
-def grid_summary(grid):
+def grid_summary(grid: Grid) -> str:
+    """Сводит число элементов и заданные мощности исходной сети."""
     transformers = sum(line.is_transformer for line in grid.line_list)
     return (
         f"Узлов: {len(grid.bus_list)}   •   Ветвей: {len(grid.line_list)}   •   "

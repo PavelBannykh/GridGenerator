@@ -1,4 +1,4 @@
-"""Export generated grids in pandapower's native JSON format."""
+"""Экспорт электрической сети в собственный формат JSON библиотеки pandapower."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from GridGenerator.optional_dependencies import import_optional
 
 
 def export_grid_pandapower(grid: Grid, filename: str | Path) -> Path:
-    """Save the source grid for loading with ``pandapower.from_json``.
+    """Сохраняет исходную сеть для чтения через ``pandapower.from_json``.
 
-    Convert a fresh network so export is independent of power-flow settings
-    and results. Preserve an existing destination if conversion or writing fails.
+    Преобразуется новая копия сети, поэтому уставки расчёта и его результаты
+    не влияют на экспорт. При ошибке преобразования или записи прежний файл сохраняется.
     """
     destination = export_destination(
         filename,

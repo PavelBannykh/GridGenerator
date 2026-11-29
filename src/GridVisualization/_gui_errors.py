@@ -1,20 +1,30 @@
-"""User-facing GUI errors and bootstrap-safe traceback logging."""
+"""Ошибки окна и запись трассировок в журнал при запуске или работе GUI."""
 
 from __future__ import annotations
 
-from datetime import datetime
-from pathlib import Path
 import sys
 import tempfile
 import traceback
+from contextlib import suppress
+from datetime import datetime
+from pathlib import Path
+from types import TracebackType
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from GridGenerator.optional_dependencies import MissingDependencyError
 
 
-def write_error_log(error_type, error, trace, preferred_path=None) -> Path | None:
+def write_error_log(
+    error_type: type[BaseException],
+    error: BaseException,
+    trace: TracebackType | None,
+    preferred_path: Path | None = None,
+) -> Path | None:
+    """Дописывает трассировку рядом с лаунчером или во временном каталоге."""
     targets = [Path(preferred_path)] if preferred_path is not None else []
-    try:
+    with suppress(OSError):
         targets.append(Path(tempfile.gettempdir()) / "GridGenerator" / "run_gui.log")
-    except OSError:
-        pass
     details = "".join(traceback.format_exception(error_type, error, trace))
     entry = f"\n[{datetime.now().isoformat(timespec='seconds')}]\n{details}"
     for destination in targets:
@@ -28,14 +38,15 @@ def write_error_log(error_type, error, trace, preferred_path=None) -> Path | Non
     return None
 
 
-def _missing_dependency_message(error):
+def _missing_dependency_message(error: MissingDependencyError) -> str:
     return (
         f"Не установлен пакет {error.package}. Установите дополнение {error.extra} "
         f"для текущего Python следующей командой в PowerShell.\n\n{error.install_command}"
     )
 
 
-def show_startup_error(error, *, log_path=None, message=None):
+def show_startup_error(error: BaseException, *, log_path: Path | None = None, message: str | None = None) -> None:
+    """Сообщает об ошибке запуска через stderr или системный диалог Windows."""
     title = "GridGenerator — ошибка запуска"
     log = write_error_log(type(error), error, error.__traceback__, log_path)
     if message is None:
@@ -47,13 +58,13 @@ def show_startup_error(error, *, log_path=None, message=None):
     if sys.stderr is not None:
         print(f"{title}\n\n{message}", file=sys.stderr)
     else:
-        # Installed gui_scripts can run in pythonw with no console at all.
+        # Точка входа gui_scripts может запускаться через pythonw без консоли.
         from ctypes import windll
 
         windll.user32.MessageBoxW(None, message, title, 0x10)
 
 
-def _power_flow_message(error):
+def _power_flow_message(error: Exception) -> str:
     from GridGenerator.optional_dependencies import MissingDependencyError
     from GridGenerator.power_flow import (
         PowerFlowIncompleteResultError,
@@ -90,7 +101,9 @@ _EXPORT_TITLES = {
 }
 
 
-def format_operation_error(operation, error):
+def format_operation_error(operation: str, error: Exception) -> tuple[str, str, str]:
+    """Сопоставляет сбою заголовок окна, сообщение и строку состояния."""
+    from GridGenerator._export_file import ExportValidationError
     from GridGenerator.optional_dependencies import MissingDependencyError
 
     if operation == "power_flow":
@@ -106,6 +119,8 @@ def format_operation_error(operation, error):
         message = f"Нет доступа к файлу. Закройте его в {app} или выберите другую папку."
     elif isinstance(error, MissingDependencyError):
         message = _missing_dependency_message(error)
+    elif isinstance(error, ExportValidationError):
+        message = error.display_message
     else:
         message = str(error)
     status = (

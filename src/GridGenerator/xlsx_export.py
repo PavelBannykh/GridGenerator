@@ -1,23 +1,23 @@
-"""Export the original grid parameters as two numeric Excel tables."""
+"""Экспорт физических параметров сети в таблицы узлов и ветвей Excel."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from GridGenerator._export_file import atomic_export, export_destination
-from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, branch_values, bus_values
+from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, Column, TableValues, branch_values, bus_values
 from GridGenerator.model import Grid
 from GridGenerator.optional_dependencies import import_optional
 
 
 def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
-    """Save buses and branches, preserving order, parallel circuits and values.
+    """Сохраняет узлы и ветви, включая порядок и параметры параллельных цепей.
 
-    This exports the source model, independently of any power-flow calculation.
-    Display formats do not round the stored values. An existing destination is
-    replaced only after the complete workbook has been written successfully.
+    Форматы ячеек меняют только отображение чисел исходной модели.
+    Существующий файл заменяется после успешной записи всей книги.
     """
     destination = export_destination(filename, ".xlsx", "Выберите файл с расширением .xlsx.")
     openpyxl = import_optional("openpyxl", "gui")
@@ -32,7 +32,9 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
     workbook.properties.title = "Параметры электрической сети"
     workbook.properties.description = "Исходные параметры узлов и ветвей, до масштабирования и расчёта режима."
 
-    def add_sheet(name, table_name, columns, rows, freeze):
+    def add_sheet(
+        name: str, table_name: str, columns: tuple[Column, ...], rows: Iterable[TableValues], freeze: str
+    ) -> None:
         sheet = workbook.create_sheet(name)
         sheet.append([column.header for column in columns])
         for row in rows:
@@ -76,7 +78,7 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
 
     with atomic_export(destination) as temporary:
         try:
-            # Workbook.save manages the archive only on success. Own its handle on Windows.
+            # На Windows явно закрываем ZIP-архив даже при ошибке записи книги.
             workbook.properties.modified = datetime.now(UTC).replace(tzinfo=None)
             with ZipFile(temporary, "w", ZIP_DEFLATED) as archive:
                 ExcelWriter(workbook, archive).write_data()

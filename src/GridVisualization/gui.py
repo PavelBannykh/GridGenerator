@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import gc
+import secrets
+import tkinter as tk
+from dataclasses import dataclass
 from pathlib import Path
 from queue import Queue
-import secrets
 from threading import Thread
-import tkinter as tk
 from tkinter import filedialog, messagebox
+from types import TracebackType
 
 from GridGenerator import PROFILE_CATALOG, Topology, generate_grid, get_profile
 from GridGenerator._export_file import atomic_export
@@ -41,8 +42,8 @@ from GridVisualization._presentation import (
     violation_rows,
 )
 from GridVisualization._widgets import build_ui, replace_rows
-from GridVisualization.grid_visualizer import LAYOUTS as LAYOUT_REGISTRY, compute_layout, draw_grid, network_plot_style
-
+from GridVisualization.grid_visualizer import LAYOUTS as LAYOUT_REGISTRY
+from GridVisualization.grid_visualizer import compute_layout, draw_grid, network_plot_style
 
 LAYOUTS = {spec.label: name for name, spec in LAYOUT_REGISTRY.items()}
 
@@ -51,6 +52,8 @@ MAX_BUSES = 1000
 
 @dataclass(frozen=True)
 class GenerationSettings:
+    """Параметры подготовленной к генерации сети."""
+
     profile_name: str
     bus_count: int
     seed: int
@@ -59,6 +62,8 @@ class GenerationSettings:
 
 @dataclass(frozen=True, slots=True)
 class _FigureView:
+    """Снимок масштаба и положения осей для фонового сохранения схемы."""
+
     size: tuple[float, float]
     bounds: tuple[float, float, float, float]
     xlim: tuple[float, float]
@@ -66,7 +71,8 @@ class _FigureView:
     title: str
 
 
-def _save_figure_snapshot(grid, positions, view, filename):
+def _save_figure_snapshot(grid: Grid, positions: dict, view: _FigureView, filename: str | Path) -> Path:
+    """Перерисовывает схему на независимом холсте Agg и сохраняет внешний вид."""
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
 
@@ -89,7 +95,7 @@ def _save_figure_snapshot(grid, positions, view, filename):
 
 
 def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> GenerationSettings:
-    """Validate user input before starting any background work."""
+    """Проверяет поля формы и профиль до запуска фоновой генерации."""
     errors = []
     profile = get_profile(profile_name) if profile_name in PROFILE_CATALOG else None
     if profile is None:
@@ -135,7 +141,9 @@ def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> Gen
 
 
 class GridGeneratorApp:
-    def __init__(self, root: tk.Tk, *, log_path: Path | None = None):
+    """Связывает отображаемую сеть, результаты и фоновые задачи с окном Tk."""
+
+    def __init__(self, root: tk.Tk | tk.Toplevel, *, log_path: Path | None = None):
         import_optional("matplotlib", "gui")
         self.root = root
         self.log_path = log_path
@@ -166,11 +174,16 @@ class GridGeneratorApp:
         self._update_profile_info()
         for variable in (self.power_scale_var, self.q_limits_var):
             variable.trace_add("write", self._power_flow_settings_changed)
-        self._callback_root = root._root()
+        callback_root = root.nametowidget(".")
+        assert isinstance(callback_root, tk.Tk)
+        self._callback_root = callback_root
         self._previous_callback_handler = self._callback_root.report_callback_exception
         self._callback_root.report_callback_exception = self._report_callback_exception
 
-    def _report_callback_exception(self, error_type, error, trace):
+    def _report_callback_exception(
+        self, error_type: type[BaseException], error: BaseException, trace: TracebackType | None
+    ) -> None:
+        """Записывает необработанный сбой Tk и показывает путь к журналу."""
         path = write_error_log(error_type, error, trace, self.log_path)
         if not self._closed:
             hint = f"\n\nПодробности: {path}" if path is not None else ""
@@ -190,6 +203,7 @@ class GridGeneratorApp:
             self.status_var.set("Параметры расчёта изменены. Выполните расчёт заново.")
 
     def calculate_power_flow(self):
+        """Проверяет настройки режима и передаёт сеть фоновому потоку."""
         if self._closed or self.busy or self.grid_model is None:
             return
         try:
@@ -215,6 +229,7 @@ class GridGeneratorApp:
         )
 
     def _display_power_flow(self, result):
+        """Обновляет таблицы и статус после успешного расчёта режима."""
         replace_rows(self.bus_result_table, bus_result_rows(result))
         branch_rows = []
         p_loss = q_loss = 0.0
@@ -256,6 +271,7 @@ class GridGeneratorApp:
             self.progress.stop()
 
     def generate(self):
+        """Разбирает поля формы и запускает подготовку сети."""
         if self._closed or self.busy:
             return
         try:
@@ -273,12 +289,14 @@ class GridGeneratorApp:
         )
 
     @staticmethod
-    def _prepare_grid(settings):
+    def _prepare_grid(settings: GenerationSettings) -> tuple[GenerationSettings, Grid, dict]:
+        """Строит модель и позиции для отрисовки без обращения к Tk."""
         grid = generate_grid(settings.bus_count, get_profile(settings.profile_name), seed=settings.seed)
         positions = compute_layout(grid.graph, layout=settings.layout)
         return settings, grid, positions
 
     def _start_operation(self, operation, status, action, *args):
+        """Переводит окно в состояние занятости и запускает рабочий поток."""
         if self._closed or self.busy:
             return
         self._set_busy(True)
@@ -287,7 +305,7 @@ class GridGeneratorApp:
         if self._closed:
             return
         try:
-            # Dispose unreachable Tk and canvas objects on their owning thread.
+            # Удаляем недостижимые объекты Tk и холста в потоке, которому они принадлежат.
             gc.collect()
             results = Queue(maxsize=1)
             self.results = results
@@ -308,7 +326,8 @@ class GridGeneratorApp:
 
     @staticmethod
     def _run_operation(results, operation, action, args):
-        # Only data and Tk-independent functions cross the thread boundary.
+        """Выполняет задачу и передаёт результат или исключение через очередь."""
+        # Рабочий поток получает только данные и функции без доступа к Tk.
         try:
             result = action(*args)
         except BaseException as error:
@@ -317,6 +336,7 @@ class GridGeneratorApp:
             results.put((operation, result, None))
 
     def _poll_result(self):
+        """Ожидает результат задачи и обновляет окно в главном потоке."""
         self.poll_id = None
         if self._closed or self.results is None:
             return
@@ -352,10 +372,11 @@ class GridGeneratorApp:
         messagebox.showerror(title, message, parent=self.root)
 
     def _display_grid(self, settings, grid, positions):
+        """Заменяет схему и таблицы после успешной отрисовки новой сети."""
         from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
         from matplotlib.figure import Figure
 
-        # Draw a fresh figure first, preserving the previous result on failure.
+        # Пока новая схема не готова, сохраняем прежнюю.
         figure = Figure(figsize=self.figure.get_size_inches(), dpi=self.figure.dpi)
         draw_grid(
             grid,
@@ -364,8 +385,7 @@ class GridGeneratorApp:
             title=f"{settings.profile_name} · {len(grid.bus_list)} узлов · seed {settings.seed}",
             **network_plot_style(len(grid.bus_list)),
         )
-        # Each toolbar registers callbacks with its figure. Recreate the pair
-        # together so pan/zoom still work after subsequent generations.
+        # Панель связывает навигацию с конкретным рисунком, поэтому меняем их вместе.
         canvas = FigureCanvasTkAgg(figure, master=self.plot_frame)
         try:
             canvas.draw()
@@ -391,11 +411,13 @@ class GridGeneratorApp:
         )
         self.summary_var.set(grid_summary(grid))
         self.status_var.set(
-            f"Сеть {settings.profile_name} создана. Seed: {settings.seed}. Для расчёта откройте вкладку «Расчёт режима»."
+            f"Сеть {settings.profile_name} создана. Seed: {settings.seed}. "
+            "Для расчёта откройте вкладку «Расчёт режима»."
         )
         self.notebook.select(self.plot_frame)
 
     def save_figure(self):
+        """Выбирает файл и передаёт снимок вида для фонового сохранения."""
         if self._closed or self.grid_model is None or self.busy:
             return
         filename = filedialog.asksaveasfilename(
@@ -476,6 +498,7 @@ class GridGeneratorApp:
         )
 
     def close(self):
+        """Прекращает опрос очереди и освобождает объекты окна."""
         if self._closed:
             return
         self._closed = True
@@ -493,6 +516,7 @@ class GridGeneratorApp:
 
 
 def main(*, log_path: Path | None = None) -> int:
+    """Проверяет зависимости, запускает окно и возвращает код завершения."""
     try:
         for package in ("matplotlib", "scipy"):
             import_optional(package, "gui")

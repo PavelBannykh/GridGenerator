@@ -1,16 +1,15 @@
 """Запуск GUI двойным щелчком, в том числе без активации .venv."""
 
 import os
-from pathlib import Path
 import subprocess
 import sys
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 
 
-def _preferred_python():
-    """Prefer the project environment and keep a console when launched from one."""
+def _preferred_python() -> Path:
+    """Выбирает окружение проекта и сохраняет консоль при запуске из терминала."""
     environment = ROOT / ".venv"
     if Path(sys.prefix).resolve() != environment.resolve():
         scripts = environment / "Scripts"
@@ -27,14 +26,15 @@ def _preferred_python():
     return Path(sys.executable)
 
 
-def _show_startup_error(error):
+def _show_startup_error(error: Exception) -> None:
     from GridVisualization._gui_errors import show_startup_error
 
     show_startup_error(error, log_path=ROOT / "run_gui.log")
 
 
-def main():
-    # Launch the checkout even if it has not been installed with pip -e.
+def main() -> int:
+    """Запускает настольное приложение из рабочей копии."""
+    # Рабочая копия может запускаться без редактируемой установки пакета.
     sys.path.insert(0, str(ROOT / "src"))
     try:
         interpreter = _preferred_python()

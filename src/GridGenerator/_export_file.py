@@ -1,4 +1,4 @@
-"""Shared destination checks and atomic replacement for file exports."""
+"""Проверка назначения и атомарная запись экспортируемых файлов."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -6,17 +6,25 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
-def export_destination(filename: str | Path, suffix: str, error_message: str) -> Path:
-    """Build the destination path and check its suffix case-insensitively."""
+class ExportValidationError(ValueError):
+    """Ошибка проверки с локализованным сообщением для окна."""
+
+    def __init__(self, message: str, display_message: str) -> None:
+        super().__init__(message)
+        self.display_message = display_message
+
+
+def export_destination(filename: str | Path, suffix: str, display_message: str) -> Path:
+    """Проверяет расширение файла без учёта регистра."""
     destination = Path(filename)
     if destination.suffix.lower() != suffix:
-        raise ValueError(error_message)
+        raise ExportValidationError(f"Expected a filename with the {suffix} extension.", display_message)
     return destination
 
 
 @contextmanager
 def atomic_export(destination: Path) -> Iterator[Path]:
-    """Yield a closed temporary file beside the target, then publish it on success."""
+    """Выдаёт путь к закрытому временному файлу рядом с назначением и заменяет файл после записи."""
     temporary = None
     try:
         with NamedTemporaryFile(

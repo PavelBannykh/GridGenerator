@@ -1,11 +1,11 @@
-"""Tk widget construction. All builders are called on the UI thread."""
+"""Построение виджетов Tk в потоке окна."""
 
+from collections.abc import Iterable
 from tkinter import ttk
 
 from GridGenerator import PROFILE_CATALOG
-from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, gui_headers
+from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, TableValues, gui_headers
 from GridVisualization.grid_visualizer import TITLE_FONT_SIZE
-
 
 HEADING_FONT = ("Segoe UI", 17, "bold")
 SUMMARY_FONT = ("Segoe UI", 10, "bold")
@@ -13,6 +13,7 @@ TABLE_ROW_HEIGHT = 27
 
 
 def build_ui(app, layout_labels):
+    """Создаёт панель управления, вкладки и строку состояния приложения."""
     style = ttk.Style(app.root)
     if "clam" in style.theme_names():
         style.theme_use("clam")
@@ -122,7 +123,8 @@ def _build_content(app, body):
     _build_power_flow_tab(app)
 
 
-def replace_rows(table, rows):
+def replace_rows(table: ttk.Treeview, rows: Iterable[TableValues]) -> None:
+    """Заменяет строки таблицы в порядке исходной модели или результата."""
     children = table.get_children()
     if children:
         table.delete(*children)

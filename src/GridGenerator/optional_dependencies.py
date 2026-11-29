@@ -1,13 +1,13 @@
-"""Lazy imports and actionable errors for optional GridGenerator dependencies."""
+"""Ленивые импорты и сообщения об установке необязательных зависимостей."""
 
+import sys
 from importlib import import_module
 from pathlib import Path
-import sys
 from types import ModuleType
 
 
 class MissingDependencyError(ImportError):
-    """An optional package could not be imported in the current interpreter."""
+    """Необязательный пакет отсутствует у текущего интерпретатора."""
 
     def __init__(self, package: str, extra: str) -> None:
         self.package = package
@@ -26,7 +26,7 @@ class MissingDependencyError(ImportError):
 
 
 def import_optional(package: str, extra: str) -> ModuleType:
-    """Import an optional package only when the calling operation needs it."""
+    """Импортирует пакет по запросу и отличает его отсутствие от ошибок внутри пакета."""
     try:
         return import_module(package)
     except ModuleNotFoundError as error:

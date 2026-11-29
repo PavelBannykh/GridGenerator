@@ -1,4 +1,4 @@
-"""Export generated networks as native RastrWin RG2 files."""
+"""Экспорт расчётной электрической сети в формат RastrWin3 RG2."""
 
 from __future__ import annotations
 
@@ -7,34 +7,44 @@ from itertools import count
 from math import isfinite
 from pathlib import Path
 
-from GridGenerator._export_file import atomic_export, export_destination
+from GridGenerator._export_file import ExportValidationError, atomic_export, export_destination
 from GridGenerator._rg2_schema import write_rg2
 from GridGenerator.line_equivalents import line_sections_km
 from GridGenerator.model import BusType, Grid
 
 _NODE_TYPE = {BusType.VD: 0, BusType.PQ: 1, BusType.PV: 2}
 _MAX_NODE_ID = 2_147_483_647
+type _NodeRow = dict[str, int | float | str]
+type _BranchRow = dict[str, int | float]
 
 
-def _node_rows(grid: Grid) -> list[dict[str, int | float | str]]:
-    nodes = []
-    node_ids = set()
+def _node_rows(grid: Grid) -> list[_NodeRow]:
+    """Формирует таблицу физических узлов и проверяет идентификаторы и типы."""
+    nodes: list[_NodeRow] = []
+    node_ids: set[int] = set()
     for bus in grid.bus_list:
         if not isinstance(bus.id, int) or not 1 <= bus.id <= _MAX_NODE_ID:
-            raise ValueError(f"Недопустимый номер узла RastrWin3: {bus.id}.")
+            raise ExportValidationError(
+                f"Invalid RastrWin3 bus number: {bus.id}.",
+                f"Недопустимый номер узла RastrWin3: {bus.id}.",
+            )
         if bus.id in node_ids:
-            raise ValueError(f"Повторяющийся номер узла RastrWin3: {bus.id}.")
+            raise ExportValidationError(
+                f"Duplicate RastrWin3 bus number: {bus.id}.",
+                f"Повторяющийся номер узла RastrWin3: {bus.id}.",
+            )
         node_ids.add(bus.id)
 
         try:
             bus_type = _NODE_TYPE[bus.type]
         except KeyError:
             name = bus.type.name if isinstance(bus.type, BusType) else str(bus.type)
-            raise ValueError(
-                f"RastrWin3 RG2: узел {bus.id}, тип {name} не поддерживается как исходный тип узла."
+            raise ExportValidationError(
+                f"RastrWin3 RG2: bus {bus.id}, {name} is unsupported as an input bus type.",
+                f"RastrWin3 RG2: узел {bus.id}, тип {name} не поддерживается как исходный тип узла.",
             ) from None
 
-        # RastrWin reads the slack voltage from vras and a PV setpoint from vzd.
+        # RastrWin читает напряжение базисного узла из vras, уставку PV из vzd.
         slack = bus.type is BusType.VD
         vzd = bus.v_inst if slack or bus.type is BusType.PV else 0.0
         nodes.append(
@@ -62,18 +72,22 @@ def _node_rows(grid: Grid) -> list[dict[str, int | float | str]]:
 
 def _branch_rows(
     grid: Grid,
-    nodes: list[dict[str, int | float | str]],
-) -> list[dict[str, int | float]]:
-    branches = []
+    nodes: list[_NodeRow],
+) -> list[_BranchRow]:
+    """Формирует ветви и добавляет в таблицу узлов промежуточные точки П-секций."""
+    branches: list[_BranchRow] = []
     circuits: Counter[tuple[int, int]] = Counter()
-    physical_node_ids = {row["ny"] for row in nodes}
+    physical_node_ids = {bus.id for bus in grid.bus_list}
     free_ids = (number for number in count(1) if number not in physical_node_ids)
     routes = grid.routes
 
-    def add_section_node(voltage):
+    def add_section_node(voltage: float) -> int:
         node_id = next(free_ids)
         if node_id > _MAX_NODE_ID:
-            raise ValueError("Недостаточно номеров узлов RastrWin3 для П-секций.")
+            raise ExportValidationError(
+                "Not enough RastrWin3 bus numbers for line sections.",
+                "Недостаточно номеров узлов RastrWin3 для П-секций.",
+            )
         nodes.append(
             {
                 "ny": node_id,
@@ -99,10 +113,14 @@ def _branch_rows(
     for line in grid.line_list:
         start, end = line.start_bus.id, line.end_bus.id
         if start not in physical_node_ids or end not in physical_node_ids:
-            raise ValueError(f"Ветвь {start}–{end} ссылается на отсутствующий узел.")
+            raise ExportValidationError(
+                f"Branch {start}-{end} references a missing bus.",
+                f"Ветвь {start}–{end} ссылается на отсутствующий узел.",
+            )
         length = line.length_km
-        if length is None and line.route_id in routes:
-            length = routes[line.route_id].length_km
+        if length is None and line.route_id is not None and (route := routes.get(line.route_id)) is not None:
+            length = route.length_km
+        section_fractions: tuple[float, ...]
         if length is None or line.is_transformer:
             section_fractions = (1.0,)
         else:
@@ -110,7 +128,7 @@ def _branch_rows(
         points = [start]
         points.extend(add_section_node(line.start_bus.u_nom) for _ in section_fractions[1:])
         points.append(end)
-        for segment_start, segment_end, fraction in zip(points, points[1:], section_fractions):
+        for segment_start, segment_end, fraction in zip(points[:-1], points[1:], section_fractions, strict=True):
             pair = (min(segment_start, segment_end), max(segment_start, segment_end))
             circuits[pair] += 1
             branches.append(
@@ -132,7 +150,11 @@ def _branch_rows(
 
 
 def export_grid_to_rg2(grid: Grid, filename: str | Path) -> Path:
-    """Write the RG2 calculation network in kV, MW/Mvar, ohms and siemens."""
+    """Записывает схему RG2 в кВ, МВт, Мвар, омах и сименсах.
+
+    Для длинных линий в расчётный файл могут попасть промежуточные узлы
+    П-секций. Геометрия и электрические параметры исходной сети сохраняются.
+    """
     destination = export_destination(
         filename,
         ".rg2",
@@ -142,13 +164,16 @@ def export_grid_to_rg2(grid: Grid, filename: str | Path) -> Path:
     nodes = _node_rows(grid)
     branches = _branch_rows(grid, nodes)
     if any(
-        not isfinite(value)
+        isinstance(value, str) or not isfinite(value)
         for rows in (nodes, branches)
         for row in rows
         for field, value in row.items()
         if field != "name"
     ):
-        raise ValueError("Параметры сети для экспорта RG2 должны быть конечными.")
+        raise ExportValidationError(
+            "Network parameters for RG2 export must be finite.",
+            "Параметры сети для экспорта RG2 должны быть конечными.",
+        )
     data = write_rg2(nodes, branches)
 
     with atomic_export(destination) as temporary:

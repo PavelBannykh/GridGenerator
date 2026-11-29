@@ -8,9 +8,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 import networkx as nx
 
@@ -23,7 +24,7 @@ if TYPE_CHECKING:
 from GridGenerator.model import Bus, BusType, Grid, Line
 from GridGenerator.optional_dependencies import import_optional
 
-__all__ = ["show_grid", "draw_grid", "compute_layout", "LAYOUTS"]
+__all__ = ["LAYOUTS", "compute_layout", "draw_grid", "show_grid"]
 
 DEFAULT_LAYOUT = "kamada_kawai"
 DEFAULT_NODE_SIZE = 700
@@ -37,8 +38,16 @@ BALANCING_NODE_SIZE_OFFSET = 200
 TITLE_FONT_SIZE = 14
 NODE_MARKER = "o"
 BALANCING_NODE_MARKER = "s"
-TRANSFORMER_STYLE = {"color": "#000000", "linestyle": "--", "linewidth": 2.5}
-LINE_STYLE = {"color": "#616161", "linestyle": "-", "linewidth": 2.0}
+
+
+class _EdgeStyle(TypedDict):
+    color: str
+    linestyle: Literal["-", "--"]
+    linewidth: float
+
+
+TRANSFORMER_STYLE: _EdgeStyle = {"color": "#000000", "linestyle": "--", "linewidth": 2.5}
+LINE_STYLE: _EdgeStyle = {"color": "#616161", "linestyle": "-", "linewidth": 2.0}
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,8 +67,13 @@ LAYOUTS = MappingProxyType(
 )
 
 
-def network_plot_style(bus_count: int) -> dict[str, int]:
-    """Use the same marker and label sizes for the embedded plot and its image export."""
+class _PlotStyle(TypedDict):
+    node_size: int
+    font_size: int
+
+
+def network_plot_style(bus_count: int) -> _PlotStyle:
+    """Задаёт размеры маркеров и подписей для окна и экспорта рисунка."""
     if bus_count > GUI_COMPACT_BUS_THRESHOLD:
         return {"node_size": GUI_COMPACT_NODE_SIZE, "font_size": GUI_COMPACT_LABEL_FONT_SIZE}
     return {"node_size": GUI_NODE_SIZE, "font_size": GUI_LABEL_FONT_SIZE}
@@ -69,7 +83,7 @@ def network_plot_style(bus_count: int) -> dict[str, int]:
 # Палитра цветов по номинальному напряжению (кВ)
 # ------------------------------------------------------------------
 
-_VOLTAGE_COLORS: Dict[float, str] = {
+_VOLTAGE_COLORS: dict[float, str] = {
     0.4: "#8BC34A",  # зелёный
     6.0: "#FF9800",  # оранжевый
     10.0: "#F44336",  # красный
@@ -101,7 +115,7 @@ def _color_for_voltage(u_nom: float) -> str:
 # ------------------------------------------------------------------
 
 
-def _build_labels(grid: Grid) -> Dict[Bus, str]:
+def _build_labels(grid: Grid) -> dict[Bus, str]:
     """Формирует подписи узлов вида ``id (U_ном)``.
 
     Args:
@@ -110,7 +124,7 @@ def _build_labels(grid: Grid) -> Dict[Bus, str]:
     Returns:
         Словарь {Bus: label_string}.
     """
-    labels: Dict[Bus, str] = {}
+    labels: dict[Bus, str] = {}
     for bus in grid.bus_list:
         u_str = _format_voltage(bus.u_nom)
         labels[bus] = f"{bus.id} ({u_str} кВ)"
@@ -138,7 +152,7 @@ def _format_voltage(u_nom: float) -> str:
 
 def _group_buses_by_type(
     grid: Grid,
-) -> Tuple[List[Bus], List[Bus]]:
+) -> tuple[list[Bus], list[Bus]]:
     """Разделяет узлы на VD (балансирующий) и остальные.
 
     Args:
@@ -147,8 +161,8 @@ def _group_buses_by_type(
     Returns:
         Кортеж (vd_buses, other_buses).
     """
-    vd: List[Bus] = []
-    other: List[Bus] = []
+    vd: list[Bus] = []
+    other: list[Bus] = []
     for bus in grid.bus_list:
         if bus.type == BusType.VD:
             vd.append(bus)
@@ -174,7 +188,7 @@ def _build_legend_handles(grid: Grid) -> list[Patch | Line2D]:
     from matplotlib.lines import Line2D
     from matplotlib.patches import Patch
 
-    seen_voltages: Dict[float, str] = {}
+    seen_voltages: dict[float, str] = {}
     for bus in grid.bus_list:
         if bus.u_nom not in seen_voltages:
             seen_voltages[bus.u_nom] = _color_for_voltage(bus.u_nom)
@@ -197,13 +211,13 @@ def _build_legend_handles(grid: Grid) -> list[Patch | Line2D]:
 def draw_grid(
     grid: Grid,
     *,
-    ax: Optional[Axes] = None,
+    ax: Axes | None = None,
     layout: str = DEFAULT_LAYOUT,
-    pos: Optional[dict] = None,
+    pos: dict | None = None,
     node_size: int = DEFAULT_NODE_SIZE,
     font_size: int = DEFAULT_LABEL_FONT_SIZE,
-    title: Optional[str] = None,
-) -> Tuple[Figure, Axes]:
+    title: str | None = None,
+) -> tuple[Figure, Axes]:
     """Отрисовывает граф сети на заданных или новых осях matplotlib.
 
     Args:
@@ -232,7 +246,14 @@ def draw_grid(
 
         fig, ax = plt.subplots(figsize=(12, 8))
     else:
-        fig = ax.get_figure()
+        from matplotlib.figure import Figure, SubFigure
+
+        parent = ax.get_figure()
+        if isinstance(parent, SubFigure):
+            parent = parent.figure
+        if not isinstance(parent, Figure):
+            raise ValueError("Axes must belong to a Matplotlib figure.")
+        fig = parent
 
     # --- Рёбра (с поддержкой параллельных линий) ---
     _draw_edges_with_parallel(grid, pos, ax=ax)
@@ -292,7 +313,7 @@ def show_grid(
     layout: str = DEFAULT_LAYOUT,
     node_size: int = DEFAULT_NODE_SIZE,
     font_size: int = DEFAULT_LABEL_FONT_SIZE,
-    title: Optional[str] = None,
+    title: str | None = None,
 ) -> None:
     """Отрисовывает граф сети и открывает интерактивное окно просмотра.
 
@@ -323,7 +344,7 @@ def show_grid(
 
 def _group_lines_by_pair(
     grid: Grid,
-) -> Dict[Tuple[int, int], List[Line]]:
+) -> dict[tuple[int, int], list[Line]]:
     """Группирует линии по паре узлов.
 
     Ключ — нормализованная пара ``(min_id, max_id)``.
@@ -334,7 +355,7 @@ def _group_lines_by_pair(
     Returns:
         Словарь ``{(id_a, id_b): [Line, ...]}``.
     """
-    groups: Dict[Tuple[int, int], List[Line]] = {}
+    groups: dict[tuple[int, int], list[Line]] = {}
     for line in grid.line_list:
         key = (
             min(line.start_bus.id, line.end_bus.id),
@@ -344,7 +365,7 @@ def _group_lines_by_pair(
     return groups
 
 
-def _compute_curvatures(count: int) -> List[float]:
+def _compute_curvatures(count: int) -> list[float]:
     """Вычисляет кривизны для параллельных рёбер.
 
     Одиночное ребро — прямая (0.0).  Пара рёбер разводится
@@ -388,7 +409,7 @@ def _draw_edges_with_parallel(
         start_pos = pos[first.start_bus]
         end_pos = pos[first.end_bus]
         # Одинаковый порядок концов разводит дуги даже при обратной ориентации ветви.
-        for line, rad in zip(lines, curvatures):
+        for line, rad in zip(lines, curvatures, strict=True):
             arrow = FancyArrowPatch(
                 posA=start_pos,
                 posB=end_pos,
@@ -403,7 +424,7 @@ def _draw_edges_with_parallel(
 def _draw_bus_group(
     graph: nx.Graph,
     pos: dict,
-    buses: List[Bus],
+    buses: list[Bus],
     *,
     ax: Axes,
     node_shape: str = NODE_MARKER,

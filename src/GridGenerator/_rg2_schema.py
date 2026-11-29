@@ -1,10 +1,14 @@
-"""RastrWin table identifiers and metadata for GridGenerator models."""
+"""Столбцы, ключи и метаданные расчётных таблиц RastrWin3 RG2.
+
+Идентификаторы полей и их масштаб в интерфейсе отделены от бинарной
+записи MetaKit. Входные значения передаются в физических единицах.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
-from typing import Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from GridGenerator._rg2_metakit import View, serialize
 
@@ -14,6 +18,8 @@ _DEGREES_PER_RADIAN = math.degrees(1.0)
 
 @dataclass(frozen=True)
 class _Field:
+    """Описание поля и единиц его отображения в RastrWin3."""
+
     name: str
     number: int
     title: str
@@ -27,6 +33,7 @@ class _Field:
         return f"_a{self.number}"
 
     def metadata(self) -> tuple:
+        """Возвращает строку справочника столбцов в порядке полей RG2."""
         precision = 3 if self.type == 1 else 0
         return (
             self.name,
@@ -68,7 +75,7 @@ _NODE = (
     _Field("qmin", 297654, "Q_min", unit="Мвар"),
     _Field("vras", 297657, "V", unit="кВ"),
     _Field("delta", 297658, "Delta", unit="град", scale=_DEGREES_PER_RADIAN),
-    # Default-valued fields used by the load-flow engine.
+    # Служебные поля расчёта со значениями по умолчанию.
     _Field("na", 297639, "Район", 0),
     _Field("nsx", 297641, "Номер СХН", 0, reference="polin[nsx]"),
     _Field("sel", 297642, "Отметка", 3),
@@ -98,7 +105,7 @@ _BRANCH = (
     _Field("g", 297712, "G", unit="мкСм", scale=1e6),
     _Field("ktr", 297713, "Кт/r"),
     _Field("kti", 297727, "Кт/i"),
-    # Default-valued fields used by the load-flow engine.
+    # Служебные поля расчёта со значениями по умолчанию.
     _Field("sel", 297706, "Отметка", 3),
     _Field("kr_max", 297714, "Кт_max"),
     _Field("kr_min", 297715, "Кт_min"),
@@ -121,8 +128,8 @@ _BRANCH = (
     _Field("reg_kt", 297758, "Регулирование Кт", 3),
 )
 
-# RastrWin's load-flow engine needs the settings row and the definition of the
-# load-characteristic table, even though this model uses constant-power loads.
+# Для расчёта RastrWin нужны строка настроек и описание характеристик нагрузки.
+# Сама таблица характеристик пуста, так как нагрузки заданы постоянной мощностью.
 _SETTINGS = (
     _Field("nrge", 297859, "Номер", 0),
     _Field("neb_q", 297850, "dQ", unit="Мвар"),
@@ -207,7 +214,7 @@ def _view(name: str, fields: tuple[_Field, ...]) -> View:
 
 
 def write_rg2(nodes: Sequence[_Row], branches: Sequence[_Row]) -> bytes:
-    """Serialize network tables and their embedded RastrWin column definitions."""
+    """Собирает таблицы схемы и встраивает описания их полей в файл RastrWin3."""
     tables = []
     definitions = []
     schema = (
@@ -222,7 +229,7 @@ def write_rg2(nodes: Sequence[_Row], branches: Sequence[_Row]) -> bytes:
             (view, tuple(tuple(row.get(field.name, "" if field.type == 2 else 0) for field in fields) for row in rows))
         )
         definitions.append((name, key, title, "режим.rg2", table_type, tuple(field.metadata() for field in fields)))
-    # RastrWin uses this counter to name newly inserted fields.
+    # RastrWin использует счётчик при добавлении новых полей.
     next_id = max(field.number for _, _, _, _, fields, _ in schema for field in fields) + 1
     return serialize(
         (

@@ -1,12 +1,16 @@
-"""Shared physical-grid columns for display and workbook export."""
+"""Общие столбцы физических данных для интерфейса и книги Excel."""
 
 from dataclasses import dataclass
 
 from GridGenerator.model import Bus, Line
 
+type TableValues = tuple[int | float | str, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class Column:
+    """Заголовок и форматы одного поля для Excel и окна."""
+
     header: str
     excel_format: str
     gui_format: str | None = ""
@@ -41,7 +45,8 @@ BRANCH_COLUMNS = (
 )
 
 
-def bus_values(bus: Bus) -> tuple:
+def bus_values(bus: Bus) -> TableValues:
+    """Читает физические параметры узла в порядке столбцов."""
     return (
         bus.id,
         bus.type.name,
@@ -58,20 +63,24 @@ def bus_values(bus: Bus) -> tuple:
     )
 
 
-def branch_identity(number: int, line: Line) -> tuple:
+def branch_identity(number: int, line: Line) -> tuple[int, int, int, str]:
+    """Сохраняет исходное направление ветви и её явно заданный тип."""
     kind = "Трансформатор" if line.is_transformer else "Линия"
     return number, line.start_bus.id, line.end_bus.id, kind
 
 
-def branch_values(number: int, line: Line) -> tuple:
+def branch_values(number: int, line: Line) -> TableValues:
+    """Читает параметры ветви без округления и изменения знаков."""
     return *branch_identity(number, line), line.r, line.x, line.g, line.b, line.kt
 
 
 def gui_headers(columns: tuple[Column, ...]) -> tuple[str, ...]:
+    """Возвращает заголовки столбцов, видимых в окне."""
     return tuple(column.gui_header or column.header for column in columns if column.gui_format is not None)
 
 
-def gui_values(columns: tuple[Column, ...], values: tuple) -> tuple:
+def gui_values(columns: tuple[Column, ...], values: TableValues) -> TableValues:
+    """Форматирует значения для окна, сохраняя исходные числа для экспорта."""
     return tuple(
         format(value, column.gui_format) if column.gui_format else value
         for column, value in zip(columns, values, strict=True)
