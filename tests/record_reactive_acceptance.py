@@ -3,6 +3,7 @@
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+import json
 from math import isfinite
 from pathlib import Path
 import platform
@@ -113,6 +114,17 @@ def main():
                         )),
                     ))
     report["paired_diagnostics"] = cases[len(main_jobs):]
+    reference = Path(__file__).parent / "baselines" / report["reference"]
+    with reference.open(encoding="utf-8") as saved:
+        historical = json.load(saved)["series"]
+    before = {(s["profile"], s["bus_count"]): s for s in historical}
+    report["nominal_comparison"] = [
+        dict(profile=s["profile"], bus_count=s["bus_count"], transitions=[
+            dict(seed=new["seed"], before=old["status"], after=new["status"])
+            for old, new in zip(before[s["profile"], s["bus_count"]]["cases"], s["cases"], strict=True)
+        ])
+        for s in report["series"] if s["load_scale"] == 1
+    ]
     write_json(Path(__file__).parent / "baselines" / "reactive_acceptance_21.json", report)
 
 
