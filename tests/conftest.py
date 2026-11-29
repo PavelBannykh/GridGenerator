@@ -8,7 +8,7 @@ from types import MemberDescriptorType
 from GridGenerator.model import Bus
 
 
-SNAPSHOT_FORMAT = "grid-parameters-v5"
+SNAPSHOT_FORMAT = "grid-parameters-v6"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
@@ -41,6 +41,8 @@ def snapshot(grid):
         values["end_bus"] = line.end_bus.id
         if line.passport is not None:
             values["passport"] = asdict(line.passport)
+        if line.transformer_passport is not None:
+            values["transformer_passport"] = asdict(line.transformer_passport)
         lines.append(values)
     sites = [
         dict(_instance_parameters(site), roles=sorted(role.value for role in site.roles))
@@ -50,7 +52,16 @@ def snapshot(grid):
         dict(_instance_parameters(route), length_km=route.length_km)
         for _, route in sorted(grid.routes.items())
     ]
-    return {"buses": buses, "lines": lines, "sites": sites, "routes": routes}
+    groups = [
+        {
+            "equipment_id": group.equipment_id,
+            "site_id": group.site_id,
+            "star_bus": group.star_bus.id,
+            "terminals": [terminal.id for terminal in group.terminals],
+        }
+        for _, group in sorted(grid.transformer_groups.items())
+    ]
+    return {"buses": buses, "lines": lines, "sites": sites, "routes": routes, "transformer_groups": groups}
 
 
 def _canonical_snapshot(value):
