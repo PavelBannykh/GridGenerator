@@ -152,7 +152,7 @@ def profile_m2_220_110_regional() -> GridProfile:
                 voltage_kv=220,
                 bus_fraction=0.25,
                 topology=Topology.RING,
-                ring_density=0.0,
+                ring_density=0.09,
                 parallel_line_fraction=0.25,
                 **_OVERHEAD_220_KV,
                 line_length_km=(30, 180),

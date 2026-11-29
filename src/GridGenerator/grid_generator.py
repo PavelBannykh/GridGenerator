@@ -463,6 +463,8 @@ def generate_grid(
         cfg = level_cfg_map[kv]
         m4_backbone = profile.architecture == GridArchitecture.M4_EHV_INTERCONNECT and kv == 750
         ring_density = cfg.ring_density
+        if regional_backbone == 220 and kv == regional_backbone:
+            ring_density = min(ring_density, 1 / len(buses))
         if m4_backbone:
             base_routes = len(buses) - 1
             if cfg.topology == Topology.RING and len(buses) > 2:
