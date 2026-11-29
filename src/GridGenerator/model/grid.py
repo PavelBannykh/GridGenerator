@@ -287,12 +287,12 @@ class Grid:
 
     @property
     def bus_list(self) -> list[Bus]:
-        """Копия списка шин в порядке добавления."""
+        """Поверхностная копия списка шин. Для добавления используйте ``add_bus``."""
         return self._bus_list.copy()
 
     @property
     def line_list(self) -> list[Line]:
-        """Копия списка ветвей в порядке добавления."""
+        """Поверхностная копия ветвей. Для добавления используйте ``add_line``."""
         return self._line_list.copy()
 
     @property
