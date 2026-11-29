@@ -18,7 +18,7 @@ from GridGenerator.optional_dependencies import import_optional
 if TYPE_CHECKING:
     import pandapower as pp
 
-    from GridGenerator.reactive import TapChanger
+    from GridGenerator.reactive import CapacitorBank, ReactorBank, TapChanger
 
 __all__ = ["ConversionMap", "grid_to_pandapower"]
 
@@ -125,12 +125,20 @@ def grid_to_pandapower(
     mapping = ConversionMap()
     plan = grid.reactive_plan
     taps = {tap.equipment_id: tap for tap in plan.tap_changers} if plan else {}
-    for bus in grid.bus_list:
-        index = pp.create_bus(net, vn_kv=bus.u_nom, name=f"Bus {bus.id}")
-        mapping.bus_to_pp[bus] = index
-        mapping.pp_to_bus[index] = bus
+    buses = grid.bus_list
+    if buses:
+        indices = pp.create_buses(
+            net,
+            len(buses),
+            vn_kv=[bus.u_nom for bus in buses],
+            name=[f"Bus {bus.id}" for bus in buses],
+        )
+        for bus, index in zip(buses, indices, strict=True):
+            mapping.bus_to_pp[bus] = index
+            mapping.pp_to_bus[index] = bus
 
-    for bus in grid.bus_list:
+    loads = []
+    for bus in buses:
         index = mapping.bus_to_pp[bus]
         if bus.type is BusType.VD:
             pp.create_ext_grid(net, index, vm_pu=bus.v_inst / bus.u_nom, name=f"ExtGrid {bus.id}")
@@ -147,27 +155,49 @@ def grid_to_pandapower(
         elif bus.type is BusType.PQ and (bus.p_gen != 0 or bus.q_gen != 0):
             pp.create_sgen(net, index, p_mw=bus.p_gen, q_mvar=bus.q_gen, name=f"SGen {bus.id}")
         if bus.p_load != 0 or bus.q_load != 0:
-            pp.create_load(net, index, p_mw=bus.p_load, q_mvar=bus.q_load, name=f"Load {bus.id}")
+            loads.append((index, bus))
         _create_shunt(pp, net, index, bus.g_sh, bus.b_sh, f"Shunt {bus.id}")
+
+    if loads:
+        pp.create_loads(
+            net,
+            [index for index, _ in loads],
+            p_mw=[bus.p_load for _, bus in loads],
+            q_mvar=[bus.q_load for _, bus in loads],
+            name=[f"Load {bus.id}" for _, bus in loads],
+        )
 
     if plan is not None:
         bus_indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
-        for banks, indices, sign, label in (
+        banks_by_kind: tuple[tuple[tuple[ReactorBank | CapacitorBank, ...], dict[int, int], int, str], ...] = (
             (plan.reactors, mapping.reactor_to_pp, 1, "Reactor"),
             (plan.capacitors, mapping.capacitor_to_pp, -1, "Capacitor"),
-        ):
-            for bank in banks:
-                indices[bank.bus_id] = pp.create_shunt(
+        )
+        for banks, indices, sign, label in banks_by_kind:
+            if banks and hasattr(pp, "create_shunts"):
+                shunt_indices = pp.create_shunts(
                     net,
-                    bus_indices[bank.bus_id],
-                    p_mw=0.0,
-                    q_mvar=sign * bank.step_mvar,
-                    step=bank.initial_steps,
-                    max_step=bank.max_steps,
-                    name=f"{label} {bank.bus_id}",
+                    [bus_indices[bank.bus_id] for bank in banks],
+                    q_mvar=[sign * bank.step_mvar for bank in banks],
+                    step=[bank.initial_steps for bank in banks],
+                    max_step=[bank.max_steps for bank in banks],
+                    name=[f"{label} {bank.bus_id}" for bank in banks],
                 )
+                indices.update((bank.bus_id, index) for bank, index in zip(banks, shunt_indices, strict=True))
+            else:
+                for bank in banks:
+                    indices[bank.bus_id] = pp.create_shunt(
+                        net,
+                        bus_indices[bank.bus_id],
+                        p_mw=0.0,
+                        q_mvar=sign * bank.step_mvar,
+                        step=bank.initial_steps,
+                        max_step=bank.max_steps,
+                        name=f"{label} {bank.bus_id}",
+                    )
 
     routes = grid.routes
+    line_rows: list[_LineRow] = []
     for line in grid.line_list:
         start = mapping.bus_to_pp[line.start_bus]
         end = mapping.bus_to_pp[line.end_bus]
@@ -215,16 +245,20 @@ def grid_to_pandapower(
                 length_km = route.length_km if route is not None else 1.0
             if not math.isfinite(length_km) or length_km <= 0:
                 raise ValueError("Line length must be finite and positive")
-            index = _create_line_sections(pp, net, mapping, line, start, end, length_km, f_hz)
+            index = _plan_line_sections(pp, net, mapping, line, start, end, length_km, f_hz, line_rows)
         mapping.line_to_pp[line] = index
 
+    _write_lines(pp, net, line_rows)
     for equipment_id, group in grid.transformer_groups.items():
         mapping._transformers[equipment_id].star_bus = mapping.bus_to_pp[group.star_bus]
 
     return net, mapping
 
 
-def _create_line_sections(
+type _LineRow = dict[str, int | float | str]
+
+
+def _plan_line_sections(
     backend: ModuleType,
     net: pp.pandapowerNet,
     mapping: ConversionMap,
@@ -233,6 +267,7 @@ def _create_line_sections(
     end: int,
     length_km: float,
     f_hz: float,
+    rows: list[_LineRow],
 ) -> int:
     lengths = line_sections_km(line, length_km)
     base_name = f"Line {line.start_bus.id}-{line.end_bus.id}"
@@ -259,20 +294,40 @@ def _create_line_sections(
             if segment < len(lengths):
                 segment_end = backend.create_bus(net, vn_kv=line.start_bus.u_nom, name=f"{name} end")
                 mapping.section_bus_indices.add(segment_end)
-        index = backend.create_line_from_parameters(
-            net,
-            from_bus=segment_start,
-            to_bus=segment_end,
-            length_km=length,
-            name=name,
-            **per_km,
-            **metadata,
+        index = len(rows)
+        rows.append(
+            dict(
+                from_bus=segment_start,
+                to_bus=segment_end,
+                length_km=length,
+                name=name,
+                **per_km,
+                **metadata,
+            )
         )
         sections.append(index)
         mapping.pp_line_to_line[index] = line
         segment_start = segment_end
     mapping.line_to_pp_sections[line] = tuple(sections)
     return sections[0]
+
+
+def _write_lines(backend: ModuleType, net: pp.pandapowerNet, rows: list[_LineRow]) -> None:
+    if not rows:
+        return
+    first, *remaining = rows
+    # Первая строка сохраняет типы дополнительных столбцов одиночной записи.
+    backend.create_line_from_parameters(net, **first)
+    if remaining and all(row.keys() == first.keys() for row in remaining):
+        columns = {name: [row[name] for row in remaining] for name in first}
+        columns["from_buses"] = columns.pop("from_bus")
+        columns["to_buses"] = columns.pop("to_bus")
+        backend.create_lines_from_parameters(net, **columns)
+        # Пакетный API подставляет NaN вместо исходного None для этих текстовых полей.
+        net.line.loc[:, ["std_type", "type"]] = None
+    else:
+        for row in remaining:
+            backend.create_line_from_parameters(net, **row)
 
 
 def _create_shunt(
