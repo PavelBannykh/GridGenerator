@@ -300,6 +300,7 @@ def profile_m4_750_intersystem() -> GridProfile:
             ),
         ],
         slack_voltage_kv=750,
+        architecture=GridArchitecture.M4_EHV_INTERCONNECT,
     )
 
 

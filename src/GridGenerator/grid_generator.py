@@ -19,9 +19,11 @@ from GridGenerator.model import (
 )
 
 from GridGenerator.grid_profile import (
+    M4_MAX_BACKBONE_ROUTES,
     GridArchitecture,
     GridProfile,
     ProfileValidationError,
+    Topology,
     TransformerConfig,
     VoltageLevelConfig,
     _transformer_hv_count,
@@ -451,6 +453,14 @@ def generate_grid(
     level_edges = []
     for kv, buses in level_buses.items():
         cfg = level_cfg_map[kv]
+        m4_backbone = profile.architecture == GridArchitecture.M4_EHV_INTERCONNECT and kv == 750
+        ring_density = cfg.ring_density
+        if m4_backbone:
+            base_routes = len(buses) - 1
+            if cfg.topology == Topology.RING and len(buses) > 2:
+                base_routes += 1
+            chord_budget = M4_MAX_BACKBONE_ROUTES - base_routes
+            ring_density = min(ring_density, chord_budget / len(buses))
         edges = planned_edges.get(kv)
         if edges is None:
             edges = []
@@ -458,7 +468,7 @@ def generate_grid(
                 edges.extend(build_level_topology(
                     buses=group,
                     topology=cfg.topology,
-                    ring_density=cfg.ring_density,
+                    ring_density=ring_density,
                     rng=rng,
                     sites=sites,
                     preferred_root=root,
@@ -466,6 +476,8 @@ def generate_grid(
                 ))
         if is_m1 and kv == 220:
             route_specs.update((edge, (RouteRole.SUPPLY, None)) for edge in edges)
+        if m4_backbone:
+            route_specs.update((edge, (RouteRole.BACKBONE, None)) for edge in edges)
         level_edges.append((cfg, edges))
 
     routes: dict[int, Route] = {}

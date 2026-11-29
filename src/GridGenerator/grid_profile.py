@@ -24,6 +24,9 @@ if TYPE_CHECKING:
     from GridGenerator.transformer_catalog import TransformerPassport
 
 MIN_BUSES_PER_LEVEL = 2
+M4_ACCEPTANCE_BUS_COUNTS = (24, 48)
+M4_MAX_BACKBONE_BUSES = 6
+M4_MAX_BACKBONE_ROUTES = 6
 _UNSPECIFIED = object()
 
 
@@ -39,6 +42,7 @@ class GridArchitecture(StrEnum):
     """Специализированный способ построения электрического каркаса."""
 
     M1_URBAN_RING = "m1_urban_ring"
+    M4_EHV_INTERCONNECT = "m4_ehv_interconnect"
     M5_LONG_RADIAL = "m5_long_radial"
 
 
@@ -322,7 +326,7 @@ class GridProfile:
             балансирующий (VD) узел.
         slack_v_set_pu: Уставка напряжения балансирующего узла
             (в о.е. от номинала).
-        architecture: Специализированный план M1 или M5. При отсутствии
+        architecture: Специализированный план M1, M4 или M5. При отсутствии
             применяются общие правила топологии уровня.
         radial_overall: Если ``True``, все уровни имеют тип ``radial``,
             а пары уровней образуют дерево с одним питающим уровнем
@@ -346,6 +350,17 @@ class GridProfile:
             setattr(self, name, value)
 
     def _bus_counts(self, bus_count: int) -> dict[float, int]:
+        if self.architecture == GridArchitecture.M4_EHV_INTERCONNECT:
+            reference_count = min(bus_count, M4_ACCEPTANCE_BUS_COUNTS[0])
+            levels = {level.voltage_kv: level for level in self.voltage_levels}
+            upper_share = levels[750].bus_fraction / sum(level.bus_fraction for level in levels.values())
+            upper_extra = round(upper_share * (reference_count - self.min_bus_count))
+            upper_count = min(MIN_BUSES_PER_LEVEL + upper_extra, M4_MAX_BACKBONE_BUSES)
+            lower_levels = [level for kv, level in levels.items() if kv != 750]
+            counts = _distribute_bus_counts(bus_count - upper_count, lower_levels)
+            counts[750] = upper_count
+            return {kv: counts[kv] for kv in levels}
+
         counts = _distribute_bus_counts(bus_count, self.voltage_levels)
         if self.architecture == GridArchitecture.M5_LONG_RADIAL:
             max_high = min(12, bus_count - MIN_BUSES_PER_LEVEL)
@@ -353,6 +368,13 @@ class GridProfile:
             counts[220] = min(max_high, max(min_high, counts[220]))
             counts[110] = bus_count - counts[220]
         return counts
+
+    @property
+    def acceptance_bus_counts(self) -> tuple[int, ...] | None:
+        """Размеры явно объявленной серии структурной приёмки."""
+        if self.architecture == GridArchitecture.M4_EHV_INTERCONNECT:
+            return M4_ACCEPTANCE_BUS_COUNTS
+        return None
 
     def scaled_powers(self, factor: float) -> GridProfile:
         """Копирует профиль и умножает диапазоны активной мощности на factor.
@@ -495,24 +517,37 @@ class GridProfile:
         if not isinstance(self.radial_overall, bool):
             add("radial_overall", "Must be a Boolean.")
 
+        is_m4 = self.architecture == GridArchitecture.M4_EHV_INTERCONNECT
+        source_kv = 750 if is_m4 else 220
+        required_voltages = {750, 500, 330} if is_m4 else {220, 110}
+        m4_lower_share_valid = True
+        if is_m4 and levels_are_valid and voltages == required_voltages and fractions_are_valid:
+            m4_lower_share_valid = any(
+                level.bus_fraction > 0 for level in levels if level.voltage_kv != 750
+            )
+            if not m4_lower_share_valid:
+                add("voltage_levels", "M4 requires a positive bus_fraction at 500 or 330 kV.")
+
         bus_counts = {}
         if (
             levels_are_valid and fractions_are_valid and any(fractions)
             and isinstance(bus_count, int) and not isinstance(bus_count, bool)
             and bus_count >= self.min_bus_count
+            and m4_lower_share_valid
         ):
-            if self.architecture == GridArchitecture.M5_LONG_RADIAL and voltages != {220, 110}:
-                bus_counts = {}
-            else:
+            if self.architecture not in (
+                GridArchitecture.M4_EHV_INTERCONNECT, GridArchitecture.M5_LONG_RADIAL,
+            ) or voltages == required_voltages:
                 bus_counts = self._bus_counts(bus_count)
 
         if self.architecture is not None:
             if not isinstance(self.architecture, str) or self.architecture not in GridArchitecture:
                 add("architecture", "Unknown specialized architecture.")
-            elif self.radial_overall or (levels_are_valid and voltages != {220, 110}):
-                add("architecture", "The specialized architecture requires 220/110 kV and mixed topology.")
-            elif slack_error is None and self.slack_voltage_kv != 220:
-                add("slack_voltage_kv", "The specialized architecture requires the source at 220 kV.")
+            elif self.radial_overall or (levels_are_valid and voltages != required_voltages):
+                voltage_label = "/".join(str(kv) for kv in sorted(required_voltages, reverse=True))
+                add("architecture", f"The specialized architecture requires {voltage_label} kV and mixed topology.")
+            elif slack_error is None and self.slack_voltage_kv != source_kv:
+                add("slack_voltage_kv", f"The specialized architecture requires the source at {source_kv} kV.")
         transformers = self.transformers
         if not isinstance(transformers, (list, tuple)):
             add("transformers", "Must be a list or tuple of transformer configurations.")
