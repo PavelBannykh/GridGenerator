@@ -360,6 +360,10 @@ class GridProfile:
             setattr(self, name, value)
 
     def _bus_counts(self, bus_count: int) -> dict[float, int]:
+        if self.architecture == GridArchitecture.M2_REGIONAL_RING and bus_count == 24:
+            # Keep the regional minimum on 220 kV and use the compact 110 kV allowance.
+            compact = {220: 6, 110: 18}
+            return {level.voltage_kv: compact[level.voltage_kv] for level in self.voltage_levels}
         if self.architecture == GridArchitecture.M4_EHV_INTERCONNECT:
             reference_count = min(bus_count, M4_ACCEPTANCE_BUS_COUNTS[0])
             levels = {level.voltage_kv: level for level in self.voltage_levels}

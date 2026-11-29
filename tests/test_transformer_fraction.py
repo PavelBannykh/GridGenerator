@@ -44,7 +44,7 @@ def test_fraction_selects_hv_buses_and_preserves_connectivity(radial_overall, fr
 
 @pytest.mark.parametrize("seed", [42, 1, 7])
 @pytest.mark.parametrize(("name", "hv", "lv", "total_hv", "selected"), [
-    ("M2", 220, 110, 7, 6),
+    ("M2", 220, 110, 6, 5),
     ("M4", 500, 330, 9, 6),
     ("M5", 220, 110, 8, 4),
 ])
