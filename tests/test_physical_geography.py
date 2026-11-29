@@ -141,6 +141,20 @@ def test_parallel_circuits_share_a_route_with_a_bend():
         assert {line.route_id for line in data["lines"]} == {data["route"].route_id}
 
 
+def test_generated_alternative_routes_have_distinct_geometry_between_shared_sites():
+    grid = generate_grid(24, get_profile("M4"), seed=42)
+    paths_by_pair = defaultdict(list)
+    for route in grid.routes.values():
+        start, end = route.start_site_id, route.end_site_id
+        pair = min(start, end), max(start, end)
+        path = route.points_km if start <= end else route.points_km[::-1]
+        paths_by_pair[pair].append(path)
+
+    alternatives = [paths for paths in paths_by_pair.values() if len(paths) > 1]
+    assert alternatives
+    assert all(len(set(paths)) == len(paths) for paths in alternatives)
+
+
 def test_distinct_routes_between_the_same_sites_keep_distinct_polylines():
     start = make_bus(1, 110.0, BusType.VD)
     end = make_bus(2, 110.0, BusType.PQ)
