@@ -1,0 +1,210 @@
+{
+  "baseline": "6b50379",
+  "candidate": "654b802",
+  "environment": {
+    "python": "3.13.15",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "pandapower": "3.5.6",
+    "pandas": "2.3.3",
+    "numpy": "2.4.6"
+  },
+  "input_comparison": "exact",
+  "ac_tolerances": {
+    "absolute": 1e-10,
+    "relative": 1e-10
+  },
+  "cases": [
+    {
+      "name": "750kV/575km",
+      "physical_sha256": "758d705b1ddeca114e5a67e71ece61125e934ebe13e91711b02c16a52d567a19",
+      "input_tables_sha256": "78f260b667763af13fe3a1e050fe84de59327cf82574e59c88db46fabd1e4257",
+      "mapping_sha256": "61fc4671317dea9f853eb7440f76b8f47bbe344ef5e0bd28026f00f34b977286",
+      "input_table_count": 126,
+      "input_bus_rows": 7,
+      "input_line_rows": 6,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": false
+    },
+    {
+      "name": "750kV/600km",
+      "physical_sha256": "025d6c8f29251c11be3e0293da6a0a0fbf3cbfc84e79f06a1c7719ac0962d681",
+      "input_tables_sha256": "ad03413f1649b815855b8038b3a52c687a7d9b155aacf71f1213448f473cb04f",
+      "mapping_sha256": "61fc4671317dea9f853eb7440f76b8f47bbe344ef5e0bd28026f00f34b977286",
+      "input_table_count": 126,
+      "input_bus_rows": 7,
+      "input_line_rows": 6,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": false
+    },
+    {
+      "name": "A/24/42",
+      "physical_sha256": "34ee8f78b88176ebf219bc38cf5af971acf3376d1097c1ebc89a9b2844c8cc31",
+      "input_tables_sha256": "d6cf7611b6ed93c46fb1263383fe2491243f4697724024f1bcde4b255f1ea4b7",
+      "mapping_sha256": "2ce98e87c2dde4fd578e2dab4ab3d9120ba107c1959db611cffb4d0f242c3f64",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 16,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "B/24/42",
+      "physical_sha256": "021a05a406a40fa5ad7b8c63fd02005ebb10fd29ffc95e52446985096b1beaf8",
+      "input_tables_sha256": "90ba501289a5685b389c18cd40a007a9d12b64eda9e784169121573f26ddac6c",
+      "mapping_sha256": "3a969983292acbd0d92b608580ed3840abb86ce3b08a9796d08c814a30cd09ee",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 17,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "C/24/42",
+      "physical_sha256": "39863dadf55ffb5092c563f764c3152daf31704495e922bdc9d3f4ea3c42b439",
+      "input_tables_sha256": "750b7a810ee62a1b3a11130cf08635107e2e7ee8969e80a23f3b2e3dc1294acc",
+      "mapping_sha256": "2ce98e87c2dde4fd578e2dab4ab3d9120ba107c1959db611cffb4d0f242c3f64",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 16,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "M1/24/42",
+      "physical_sha256": "c53400cc25f7c1ac4a44e75bdc578ef5b8ab099ac21b351063d880935a36af62",
+      "input_tables_sha256": "cdd956d2a4794509350ae7f5eec52c59450ee7dbf01d24a37831951fc4f8db94",
+      "mapping_sha256": "bc6d152f1616e5ffe1a843fc48ae2c4a62db037c4960720be782e63fc5df480d",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 31,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "M2/24/42",
+      "physical_sha256": "9b4806ce9dec729d62bede45e545d09d8e38fd31f4fa5a11932d73ea8672e1f6",
+      "input_tables_sha256": "0521696deb2ad814605e70c202e4585513e27f6cb0ec2d06b73e8bcf84b81118",
+      "mapping_sha256": "150a8099b5d9e310269fd8e61eb302a47ec7366840ba134354ba9cf084909df6",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 31,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "M3/24/42",
+      "physical_sha256": "37c2d29985fe6bec1cd6764eb7840839e6bfb7c3012e639a8a8c4c2be0ebdc09",
+      "input_tables_sha256": "98ed3fd2e57608b9ea7797a07f36d45b90f1cf89c471f4061f958397d9cc08e6",
+      "mapping_sha256": "75cb57279ef4c8d5f5e54b284860a9cdc07dddf7f4b57b3a67e5aec7e8de4b84",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 33,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "M4/1000/42",
+      "physical_sha256": "8af67b9f082883e802012dd16a1550da660585eead1cbc5cb215025aec86e06f",
+      "input_tables_sha256": "a4cbc04ad72796c58b5e8a09046be7640c4d2904b09a47929e2de03e9ce9721e",
+      "mapping_sha256": "abbf9d5bf5eb17353644f7d3a9fbed0944208acf6382cd8c7f5b77aaed6801e8",
+      "input_table_count": 126,
+      "input_bus_rows": 1000,
+      "input_line_rows": 1492,
+      "ac_tables": 0,
+      "ac_max_absolute_difference": null,
+      "admissible": null
+    },
+    {
+      "name": "M4/24/42",
+      "physical_sha256": "ea29f841b97535a54f20b60d352b67eafadae4949a359d5f6a67927a29dc81f9",
+      "input_tables_sha256": "faf0461a8fcf44e70bc57091c6224611882e1f108f1b097e3a011de96a35bb0b",
+      "mapping_sha256": "4ee1eaa03c52888e3414080b2026526896bafff1f35d6e5793b15a0462837052",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 31,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "M5/24/42",
+      "physical_sha256": "58f5fa1dc88b3ea1223d930ba5a999a9b6150e284f38e791de376bc69892f0c5",
+      "input_tables_sha256": "d1334f309dd04c70f76e43baa0908fb002f3eef4ee2bea9d9e5a8d6b20d352c0",
+      "mapping_sha256": "d27a77d2a4ef500ecdf8400377672bd6f3e2b18d7bf57b175f2d82a6d71cb722",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 25,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "empty",
+      "physical_sha256": "7df0e9d79a166fdbc6633fabbf95fa8403ff225e1e5a7bfe1eefbaa95a9d7f48",
+      "input_tables_sha256": "2484f0f63d781223320763eb70e4ad0dd7d78cc1e41f5ad868a6c459d3f6cf53",
+      "mapping_sha256": "442527053d9ec40855434ae0e68ca9f196276533ece6b9b480ab0d683203b703",
+      "input_table_count": 126,
+      "input_bus_rows": 0,
+      "input_line_rows": 0,
+      "ac_tables": 0,
+      "ac_max_absolute_difference": null,
+      "admissible": null
+    },
+    {
+      "name": "manual-reversed-parallel-unrated",
+      "physical_sha256": "ef84b68f9ff6a954b8d18200902080bcaffc6a44c830f28c25b1c9b02a13b643",
+      "input_tables_sha256": "b54fe0d45ec99c672307e320a8211856172a9ff3c326fc476b80f3912b9b33db",
+      "mapping_sha256": "5e08f2de71edbea931a5bc999dc8963625e2ad5289547ea17e5936fbc78a5f12",
+      "input_table_count": 126,
+      "input_bus_rows": 2,
+      "input_line_rows": 2,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": false
+    },
+    {
+      "name": "simple_110/24/42",
+      "physical_sha256": "e39fa0983e87a7802e74af64fb5c59db9d4038717e09f01e534144b5f06dd7e3",
+      "input_tables_sha256": "581a924799d661c8d1b1769a8e968889aec9b38ace14a59c71b97afef713be05",
+      "mapping_sha256": "7f8f6aa8ad221fd5d0115010fc80f1ada0c2aa71efac477c77daa2dd44fa91f2",
+      "input_table_count": 126,
+      "input_bus_rows": 24,
+      "input_line_rows": 31,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "singleton",
+      "physical_sha256": "ac2162fdbc96cf9f6497f8e0503952ac342cb04aed06909886bbb3dbbaefe7b2",
+      "input_tables_sha256": "1f557ca58079677c8cff50c6f3069260071b3e8aae3e81256a1d0f2389eefb82",
+      "mapping_sha256": "27b73c1f0079a9ab92b60c1faab2c13dfd507c77cd1375230e9c2888da0c6621",
+      "input_table_count": 126,
+      "input_bus_rows": 1,
+      "input_line_rows": 0,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    },
+    {
+      "name": "three-winding-with-middle-tap",
+      "physical_sha256": "6641969ef8871f8e5c39755ec7cf48539c964416f36bdd80b5127c35a841315a",
+      "input_tables_sha256": "d5aea5eed66352ce8b1fc28ce6583e2028f63037b37c786990e3ff17d01a706e",
+      "mapping_sha256": "1e5e349e5e52498072cedb9bdd3886094eb0af2238bce1b5f2f2f6be4ae342d0",
+      "input_table_count": 126,
+      "input_bus_rows": 4,
+      "input_line_rows": 0,
+      "ac_tables": 126,
+      "ac_max_absolute_difference": 0.0,
+      "admissible": true
+    }
+  ]
+}
