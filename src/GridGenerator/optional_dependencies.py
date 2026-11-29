@@ -1,6 +1,7 @@
 ﻿"""Lazy imports and actionable errors for optional GridGenerator dependencies."""
 
 from importlib import import_module
+from pathlib import Path
 import sys
 from types import ModuleType
 
@@ -11,7 +12,12 @@ class MissingDependencyError(ImportError):
     def __init__(self, package: str, extra: str) -> None:
         self.package = package
         self.extra = extra
-        executable = sys.executable.replace("'", "''")
+        interpreter = Path(sys.executable)
+        if interpreter.name.lower() == "pythonw.exe":
+            console_python = interpreter.with_name("python.exe")
+            if console_python.is_file():
+                interpreter = console_python
+        executable = str(interpreter).replace("'", "''")
         self.install_command = f"& '{executable}' -m pip install 'GridGenerator[{extra}]'"
         super().__init__(
             f"Optional package {package!r} is required. Install it from PowerShell:\n{self.install_command}",

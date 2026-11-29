@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+import sys
 import tempfile
 import traceback
 
@@ -32,6 +33,24 @@ def _missing_dependency_message(error):
         f"Не установлен пакет {error.package}. Установите дополнение {error.extra} "
         f"для текущего Python следующей командой в PowerShell.\n\n{error.install_command}"
     )
+
+
+def show_startup_error(error, *, log_path=None, message=None):
+    title = "GridGenerator — ошибка запуска"
+    log = write_error_log(type(error), error, error.__traceback__, log_path)
+    if message is None:
+        message = f"Не удалось запустить GridGenerator.\n\n{error}"
+        if isinstance(error, ModuleNotFoundError) and error.name in ("tkinter", "_tkinter"):
+            message += "\n\nВ установщике Python для Windows включите надстройку Tcl/Tk."
+    if log is not None:
+        message += f"\n\nПодробности: {log}"
+    if sys.stderr is not None:
+        print(f"{title}\n\n{message}", file=sys.stderr)
+    else:
+        # Installed gui_scripts can run in pythonw with no console at all.
+        from ctypes import windll
+
+        windll.user32.MessageBoxW(None, message, title, 0x10)
 
 
 def _power_flow_message(error):

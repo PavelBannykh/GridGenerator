@@ -11,15 +11,12 @@ from threading import Thread
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
-from matplotlib.backends.backend_agg import FigureCanvasAgg
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
-from matplotlib.figure import Figure
-
 from GridGenerator import PROFILE_CATALOG, Topology, generate_grid, get_profile
 from GridGenerator._export_file import atomic_export
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, branch_values, bus_values, gui_values
 from GridGenerator.model import Grid
+from GridGenerator.optional_dependencies import MissingDependencyError, import_optional
 from GridGenerator.pandapower_export import export_grid_pandapower
 from GridGenerator.power_flow import (
     PowerFlowResult,
@@ -28,7 +25,9 @@ from GridGenerator.power_flow import (
 )
 from GridGenerator.rg2_export import export_grid_to_rg2
 from GridGenerator.xlsx_export import export_grid_xlsx
-from GridVisualization._gui_errors import EXPORT_FORMATS, format_operation_error, write_error_log
+from GridVisualization._gui_errors import (
+    EXPORT_FORMATS, _missing_dependency_message, format_operation_error, show_startup_error, write_error_log,
+)
 from GridVisualization._presentation import (
     branch_result_row, bus_result_rows, grid_summary, power_flow_summary, source_result_rows, violation_rows,
 )
@@ -59,6 +58,9 @@ class _FigureView:
 
 
 def _save_figure_snapshot(grid, positions, view, filename):
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
     figure = Figure(figsize=view.size, dpi=180)
     FigureCanvasAgg(figure)
     axes = figure.add_subplot(111)
@@ -123,6 +125,7 @@ def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> Gen
 
 class GridGeneratorApp:
     def __init__(self, root: tk.Tk, *, log_path: Path | None = None):
+        import_optional("matplotlib", "gui")
         self.root = root
         self.log_path = log_path
         self.grid_model: Grid | None = None
@@ -323,6 +326,9 @@ class GridGeneratorApp:
         messagebox.showerror(title, message, parent=self.root)
 
     def _display_grid(self, settings, grid, positions):
+        from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+        from matplotlib.figure import Figure
+
         # Draw a fresh figure first, preserving the previous result on failure.
         figure = Figure(figsize=self.figure.get_size_inches(), dpi=self.figure.dpi)
         draw_grid(grid, ax=figure.add_subplot(111), pos=positions,
@@ -435,11 +441,18 @@ class GridGeneratorApp:
         gc.collect()
 
 
-def main(*, log_path: Path | None = None):
+def main(*, log_path: Path | None = None) -> int:
+    try:
+        for package in ("matplotlib", "scipy"):
+            import_optional(package, "gui")
+    except MissingDependencyError as error:
+        show_startup_error(error, log_path=log_path, message=_missing_dependency_message(error))
+        return 1
     root = tk.Tk()
     GridGeneratorApp(root, log_path=log_path)
     root.mainloop()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

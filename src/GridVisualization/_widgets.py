@@ -2,9 +2,6 @@
 
 from tkinter import ttk
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
-from matplotlib.figure import Figure
-
 from GridGenerator import PROFILE_CATALOG
 from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, gui_headers
 from GridVisualization.grid_visualizer import TITLE_FONT_SIZE
@@ -83,6 +80,9 @@ def _build_controls(app, body, layout_labels):
 
 
 def _build_content(app, body):
+    from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg, NavigationToolbar2Tk
+    from matplotlib.figure import Figure
+
     content = ttk.Frame(body)
     content.pack(side="left", fill="both", expand=True)
     ttk.Label(content, textvariable=app.summary_var, style="Summary.TLabel", wraplength=820).pack(anchor="w", pady=(0, 10))

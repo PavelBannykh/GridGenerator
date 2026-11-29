@@ -10,14 +10,17 @@ ROOT = Path(__file__).resolve().parent
 
 
 def _preferred_python():
-    """Prefer the project environment and a console-free Windows interpreter."""
+    """Prefer the project environment and keep a console when launched from one."""
     environment = ROOT / ".venv"
     if Path(sys.prefix).resolve() != environment.resolve():
         scripts = environment / "Scripts"
-        for name in ("pythonw.exe", "python.exe"):
+        preferred_names = ("python.exe", "pythonw.exe") if sys.stderr is not None else ("pythonw.exe", "python.exe")
+        for name in preferred_names:
             candidate = scripts / name
             if candidate.is_file():
                 return candidate
+    if sys.stderr is not None:
+        return Path(sys.executable)
     windowed = Path(sys.executable).with_name("pythonw.exe")
     if windowed.is_file():
         return windowed
@@ -25,35 +28,9 @@ def _preferred_python():
 
 
 def _show_startup_error(error):
-    from GridVisualization._gui_errors import write_error_log
+    from GridVisualization._gui_errors import show_startup_error
 
-    log_path = write_error_log(type(error), error, error.__traceback__, ROOT / "run_gui.log")
-    log_hint = f"\n\nПодробности: {log_path}" if log_path is not None else ""
-    python = Path(sys.executable)
-    if python.name.lower() == "pythonw.exe":
-        python = python.with_name("python.exe")
-    message = f"Не удалось запустить GridGenerator.\n\n{error}{log_hint}"
-    if isinstance(error, ImportError):
-        message += (
-            "\n\nУстановите зависимости в PowerShell:\n"
-            f'& "{python}" -m pip install -e "{ROOT}[gui]"'
-            "\n\nТакже нужен Tkinter: в установщике Python для Windows "
-            "включите Tcl/Tk."
-        )
-    try:
-        import tkinter as tk
-        from tkinter import messagebox
-
-        root = tk.Tk()
-        root.withdraw()
-        try:
-            messagebox.showerror("GridGenerator — ошибка запуска", message, parent=root)
-        finally:
-            root.destroy()
-    except Exception:
-        import ctypes
-
-        ctypes.windll.user32.MessageBoxW(None, message, "GridGenerator", 0x10)
+    show_startup_error(error, log_path=ROOT / "run_gui.log")
 
 
 def main():
@@ -63,14 +40,15 @@ def main():
         interpreter = _preferred_python()
         if os.path.normcase(str(interpreter)) != os.path.normcase(sys.executable):
             command = [str(interpreter), str(ROOT / "run_gui.py")]
+            if sys.stderr is not None and interpreter.name.lower() != "pythonw.exe":
+                return subprocess.run(command, cwd=ROOT).returncode
             subprocess.Popen(command, cwd=ROOT, creationflags=subprocess.CREATE_NO_WINDOW)
             return 0
         if sys.version_info[:2] != (3, 13):
             raise RuntimeError("Требуется Python 3.13.")
         from GridVisualization.gui import main as launch_gui
 
-        launch_gui(log_path=ROOT / "run_gui.log")
-        return 0
+        return launch_gui(log_path=ROOT / "run_gui.log") or 0
     except Exception as error:
         _show_startup_error(error)
         return 1

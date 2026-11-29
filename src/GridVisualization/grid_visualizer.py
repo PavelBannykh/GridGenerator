@@ -12,16 +12,16 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
-import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
-from matplotlib.lines import Line2D
 import networkx as nx
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
     from matplotlib.figure import Figure
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
 
 from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.optional_dependencies import import_optional
 
 __all__ = ["show_grid", "draw_grid", "compute_layout", "LAYOUTS"]
 
@@ -156,7 +156,7 @@ def _group_buses_by_type(
 # Формирование легенды
 # ------------------------------------------------------------------
 
-def _build_legend_handles(grid: Grid) -> list[mpatches.Patch | Line2D]:
+def _build_legend_handles(grid: Grid) -> list[Patch | Line2D]:
     """Создаёт элементы легенды по классам напряжения, присутствующим в сети.
 
     Args:
@@ -165,15 +165,18 @@ def _build_legend_handles(grid: Grid) -> list[mpatches.Patch | Line2D]:
     Returns:
         Элементы классов напряжения и трансформаторных ветвей.
     """
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
     seen_voltages: Dict[float, str] = {}
     for bus in grid.bus_list:
         if bus.u_nom not in seen_voltages:
             seen_voltages[bus.u_nom] = _color_for_voltage(bus.u_nom)
 
-    handles: list[mpatches.Patch | Line2D] = []
+    handles: list[Patch | Line2D] = []
     for u_nom in sorted(seen_voltages):
         label = f"{_format_voltage(u_nom)} кВ"
-        handles.append(mpatches.Patch(color=seen_voltages[u_nom], label=label))
+        handles.append(Patch(color=seen_voltages[u_nom], label=label))
 
     if any(line.is_transformer for line in grid.line_list):
         handles.append(Line2D([], [], label="Трансформатор", **TRANSFORMER_STYLE))
@@ -209,6 +212,7 @@ def draw_grid(
     Returns:
         Кортеж (Figure, Axes).
     """
+    import_optional("matplotlib", "visualization")
     graph = grid.graph
 
     # --- Раскладка ---
@@ -217,6 +221,8 @@ def draw_grid(
 
     # --- Создание осей ---
     if ax is None:
+        from matplotlib import pyplot as plt
+
         fig, ax = plt.subplots(figsize=(12, 8))
     else:
         fig = ax.get_figure()
@@ -290,6 +296,8 @@ def show_grid(
         font_size=font_size,
         title=title,
     )
+    from matplotlib import pyplot as plt
+
     plt.show()
 
 
@@ -355,6 +363,8 @@ def _draw_edges_with_parallel(
         pos: Позиции узлов ``{Bus: (x, y)}``.
         ax: Оси matplotlib.
     """
+    from matplotlib.patches import FancyArrowPatch
+
     groups = _group_lines_by_pair(grid)
 
     for lines in groups.values():
@@ -364,7 +374,7 @@ def _draw_edges_with_parallel(
         end_pos = pos[first.end_bus]
         # Одинаковый порядок концов разводит дуги даже при обратной ориентации ветви.
         for line, rad in zip(lines, curvatures):
-            arrow = mpatches.FancyArrowPatch(
+            arrow = FancyArrowPatch(
                 posA=start_pos,
                 posB=end_pos,
                 connectionstyle=f"arc3,rad={rad}",
@@ -431,6 +441,9 @@ def compute_layout(graph: nx.Graph, *, layout: str = DEFAULT_LAYOUT) -> dict:
             f"Unknown layout '{layout}'. "
             f"Available: {', '.join(LAYOUTS)}"
         )
+    import_optional("numpy", "visualization")
+    if layout == DEFAULT_LAYOUT:
+        import_optional("scipy", "visualization")
     # Раскладка позиционирует шины. Параллельные цепи рисуются отдельно.
     return entry.compute(nx.Graph(graph) if graph.is_multigraph() else graph)
 
