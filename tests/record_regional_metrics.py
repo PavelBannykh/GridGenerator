@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
+import hashlib
 from math import dist, fsum
 from pathlib import Path
 import platform
@@ -282,7 +283,7 @@ def main():
     parser.add_argument("--profile", choices=PROFILE_CATALOG, action="append")
     parser.add_argument("--output", type=Path, default=ROOT / "tests" / "baselines" / "regional_metrics_23.json")
     args = parser.parse_args()
-    scope = ("src", "tests/record_regional_metrics.py")
+    scope = ("src",)
     report = {
         "format": "grid-regional-metrics-23-v1", "seed_range_inclusive": [0, 99],
         "source": {
@@ -290,6 +291,7 @@ def main():
             "dirty": bool(subprocess.check_output(("git", "status", "--porcelain", "--", *scope), cwd=ROOT)),
             "dirty_scope": scope,
         },
+        "measurement_script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "environment": dict(platform=platform.platform(), python=platform.python_version(), networkx=nx.__version__),
         "series": [],
     }
