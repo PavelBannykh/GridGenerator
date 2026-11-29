@@ -1,0 +1,6825 @@
+{
+  "format": "grid-profile-acceptance-24-v1",
+  "source": {
+    "commit": "c1b82e7b0db5c79cd5011799606d2de6ce0f07b1",
+    "source_tree": "8d19f5c886e949c4fb80c9237d4ff88f7de6ccd9",
+    "method": {
+      "record_acceptance.py": "1a30fc6e0a49dc74f08ab588c46e32bdeb0e1700cdd616ab7d13a0a495cd30b4",
+      "record_baseline.py": "7cd953c15adff5655a2daa3c3b87ec3d5c433633e7a9bb0f395696d8afa64d6f",
+      "record_regional_metrics.py": "2c8e59a007effd4a4f46f03a4fad0ba500ad68c369aea262567481e6290345ed",
+      "record_contingency_acceptance.py": "3e784071b7a923a78a4a060de47d0356db86e317fef9ad904de694d6846248aa"
+    },
+    "python": "3.13.15",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "pandapower": "3.5.6"
+  },
+  "complete": true,
+  "expected_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    42,
+    101,
+    123,
+    2024,
+    2026
+  ],
+  "settings": {
+    "nominal": {
+      "power_scale": 1.0,
+      "enforce_q_limits": true,
+      "max_iterations": 100,
+      "dispatch_enabled": true,
+      "contingency": false,
+      "load_scale": null,
+      "generation_scale": null,
+      "reactive_control": true
+    },
+    "diagnostic_10_percent": {
+      "power_scale": 0.1,
+      "enforce_q_limits": true,
+      "max_iterations": 100,
+      "dispatch_enabled": true,
+      "contingency": false,
+      "load_scale": null,
+      "generation_scale": null,
+      "reactive_control": true
+    },
+    "minimum_60_percent": {
+      "power_scale": 1.0,
+      "enforce_q_limits": true,
+      "max_iterations": 100,
+      "dispatch_enabled": true,
+      "contingency": false,
+      "load_scale": 0.6,
+      "generation_scale": null,
+      "reactive_control": true
+    },
+    "maximum_120_percent": {
+      "power_scale": 1.0,
+      "enforce_q_limits": true,
+      "max_iterations": 100,
+      "dispatch_enabled": true,
+      "contingency": false,
+      "load_scale": 1.2,
+      "generation_scale": null,
+      "reactive_control": true
+    }
+  },
+  "series": [
+    {
+      "profile": "M1",
+      "bus_count": 24,
+      "reused": {
+        "screen": {},
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 335,
+          "converged": 335,
+          "admissible": 335,
+          "reasons": {},
+          "accepted": 335,
+          "matches_expected": 335,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 75,
+          "converged": 75,
+          "admissible": 10,
+          "reasons": {
+            "unserved_load": 65
+          },
+          "accepted": 75,
+          "matches_expected": 75,
+          "with_load_loss": 65,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M1",
+      "bus_count": 48,
+      "reused": {
+        "screen": {},
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 8,
+          "reasons": {
+            "external_q_limit": 2
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.8,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            3,
+            42
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 619,
+          "converged": 619,
+          "admissible": 619,
+          "reasons": {},
+          "accepted": 619,
+          "matches_expected": 619,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 161,
+          "converged": 161,
+          "admissible": 22,
+          "reasons": {
+            "unserved_load": 139
+          },
+          "accepted": 161,
+          "matches_expected": 161,
+          "with_load_loss": 139,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M2",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 9,
+          "reasons": {
+            "external_q_limit": 1
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.9,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            0
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 190,
+          "converged": 190,
+          "admissible": 190,
+          "reasons": {},
+          "accepted": 190,
+          "matches_expected": 190,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 220,
+          "converged": 220,
+          "admissible": 187,
+          "reasons": {
+            "loading_limit": 2,
+            "unserved_load": 31
+          },
+          "accepted": 218,
+          "matches_expected": 220,
+          "with_load_loss": 31,
+          "failures": [
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                14
+              ],
+              "reasons": {
+                "loading_limit": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                26
+              ],
+              "reasons": {
+                "loading_limit": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "M2",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 380,
+          "converged": 380,
+          "admissible": 380,
+          "reasons": {},
+          "accepted": 380,
+          "matches_expected": 380,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 440,
+          "converged": 440,
+          "admissible": 380,
+          "reasons": {
+            "unserved_load": 60
+          },
+          "accepted": 440,
+          "matches_expected": 440,
+          "with_load_loss": 60,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M3",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "maximum_120_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "minimum_60_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 200,
+          "converged": 200,
+          "admissible": 200,
+          "reasons": {},
+          "accepted": 200,
+          "matches_expected": 200,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 250,
+          "converged": 250,
+          "admissible": 236,
+          "reasons": {
+            "unserved_load": 14
+          },
+          "accepted": 250,
+          "matches_expected": 250,
+          "with_load_loss": 14,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M3",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "maximum_120_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "minimum_60_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 370,
+          "converged": 370,
+          "admissible": 370,
+          "reasons": {},
+          "accepted": 370,
+          "matches_expected": 370,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 520,
+          "converged": 520,
+          "admissible": 501,
+          "reasons": {
+            "unserved_load": 19
+          },
+          "accepted": 520,
+          "matches_expected": 520,
+          "with_load_loss": 19,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M4",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "maximum_120_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "minimum_60_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 250,
+          "converged": 250,
+          "admissible": 250,
+          "reasons": {},
+          "accepted": 250,
+          "matches_expected": 250,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 260,
+          "converged": 260,
+          "admissible": 256,
+          "reasons": {
+            "unserved_load": 4
+          },
+          "accepted": 260,
+          "matches_expected": 260,
+          "with_load_loss": 4,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M4",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "maximum_120_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "minimum_60_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 410,
+          "converged": 410,
+          "admissible": 410,
+          "reasons": {},
+          "accepted": 410,
+          "matches_expected": 410,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 640,
+          "converged": 640,
+          "admissible": 623,
+          "reasons": {
+            "unserved_load": 17
+          },
+          "accepted": 640,
+          "matches_expected": 640,
+          "with_load_loss": 17,
+          "failures": []
+        }
+      }
+    },
+    {
+      "profile": "M5",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 3,
+          "reasons": {
+            "external_p_limit": 7,
+            "external_q_limit": 2,
+            "voltage_limit": 5
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.3,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            0,
+            1,
+            3,
+            4,
+            42,
+            101,
+            2024
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 330,
+          "converged": 330,
+          "admissible": 261,
+          "reasons": {
+            "external_p_limit": 40,
+            "unserved_load": 69
+          },
+          "accepted": 290,
+          "matches_expected": 330,
+          "with_load_loss": 69,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "M5",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 3
+        }
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 0,
+          "reasons": {
+            "external_p_limit": 10,
+            "external_q_limit": 5,
+            "voltage_limit": 4
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            42,
+            101,
+            123,
+            2024,
+            2026
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 640,
+          "converged": 640,
+          "admissible": 501,
+          "reasons": {
+            "external_p_limit": 60,
+            "unserved_load": 139
+          },
+          "accepted": 580,
+          "matches_expected": 640,
+          "with_load_loss": 139,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "A",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 3,
+          "reasons": {
+            "external_p_limit": 7
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.3,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            0,
+            1,
+            2,
+            4,
+            101,
+            2024,
+            2026
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 230,
+          "converged": 230,
+          "admissible": 42,
+          "reasons": {
+            "external_p_limit": 46,
+            "unserved_load": 188
+          },
+          "accepted": 184,
+          "matches_expected": 230,
+          "with_load_loss": 188,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "equipment",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "equipment",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "equipment",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "A",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 0,
+          "reasons": {
+            "external_p_limit": 10
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            42,
+            101,
+            123,
+            2024,
+            2026
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 470,
+          "converged": 470,
+          "admissible": 81,
+          "reasons": {
+            "external_p_limit": 55,
+            "unserved_load": 389
+          },
+          "accepted": 415,
+          "matches_expected": 470,
+          "with_load_loss": 389,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                11
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                13
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                11
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "B",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 230,
+          "converged": 230,
+          "admissible": 40,
+          "reasons": {
+            "external_p_limit": 61,
+            "unserved_load": 190
+          },
+          "accepted": 169,
+          "matches_expected": 230,
+          "with_load_loss": 190,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "equipment",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "equipment",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "equipment",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "equipment",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "equipment",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "equipment",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "equipment",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "equipment",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "B",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 470,
+          "converged": 470,
+          "admissible": 77,
+          "reasons": {
+            "external_p_limit": 65,
+            "unserved_load": 393
+          },
+          "accepted": 405,
+          "matches_expected": 470,
+          "with_load_loss": 393,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                11
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                13
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                11
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "C",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 230,
+          "converged": 230,
+          "admissible": 44,
+          "reasons": {
+            "external_p_limit": 34,
+            "unserved_load": 186
+          },
+          "accepted": 196,
+          "matches_expected": 230,
+          "with_load_loss": 186,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "equipment",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "C",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 470,
+          "converged": 470,
+          "admissible": 79,
+          "reasons": {
+            "external_p_limit": 64,
+            "unserved_load": 391
+          },
+          "accepted": 406,
+          "matches_expected": 470,
+          "with_load_loss": 391,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                14
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 42,
+              "key": [
+                "circuit",
+                11
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                13
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                13
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                14
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                13
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "simple_110",
+      "bus_count": 24,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 310,
+          "converged": 310,
+          "admissible": 231,
+          "reasons": {
+            "external_p_limit": 17,
+            "loading_limit": 3,
+            "unserved_load": 76
+          },
+          "accepted": 290,
+          "matches_expected": 310,
+          "with_load_loss": 76,
+          "failures": [
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                3
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                7
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                8
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                13
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 4,
+              "key": [
+                "circuit",
+                5
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "loading_limit": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 101,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "loading_limit": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                4
+              ],
+              "reasons": {
+                "loading_limit": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                9
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                11
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                17
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                12
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                14
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                15
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2026,
+              "key": [
+                "circuit",
+                16
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "profile": "simple_110",
+      "bus_count": 48,
+      "reused": {
+        "screen": {
+          "f2b828709c1d468bfdd5100c979218c212526ece": 10
+        },
+        "n1": {}
+      },
+      "structure": {
+        "0": [],
+        "1": [],
+        "2": [],
+        "3": [],
+        "4": [],
+        "42": [],
+        "101": [],
+        "123": [],
+        "2024": [],
+        "2026": []
+      },
+      "scenarios": {
+        "diagnostic_10_percent": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 7,
+          "reasons": {
+            "external_q_limit": 3
+          },
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 0.7,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": [
+            1,
+            42,
+            123
+          ]
+        },
+        "nominal": {
+          "total": 10,
+          "converged": 10,
+          "admissible": 10,
+          "reasons": {},
+          "expected_total": 10,
+          "pending": 0,
+          "converged_fraction_of_expected": 1.0,
+          "admissible_fraction_of_expected": 1.0,
+          "not_converged_seeds": [],
+          "not_admissible_seeds": []
+        }
+      },
+      "n1": {
+        "screened_seeds": 10,
+        "eligible_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          42,
+          101,
+          123,
+          2024,
+          2026
+        ],
+        "ineligible_seeds": [],
+        "eligibility_mismatch": [],
+        "protected": {
+          "total": 0,
+          "converged": 0,
+          "admissible": 0,
+          "reasons": {},
+          "accepted": 0,
+          "matches_expected": 0,
+          "with_load_loss": 0,
+          "failures": []
+        },
+        "diagnostic": {
+          "total": 630,
+          "converged": 630,
+          "admissible": 500,
+          "reasons": {
+            "external_p_limit": 6,
+            "loading_limit": 1,
+            "unserved_load": 129
+          },
+          "accepted": 623,
+          "matches_expected": 630,
+          "with_load_loss": 129,
+          "failures": [
+            {
+              "seed": 0,
+              "key": [
+                "circuit",
+                2
+              ],
+              "reasons": {
+                "loading_limit": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 1,
+              "key": [
+                "circuit",
+                10
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 3,
+              "key": [
+                "circuit",
+                22
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 123,
+              "key": [
+                "circuit",
+                6
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            },
+            {
+              "seed": 2024,
+              "key": [
+                "circuit",
+                1
+              ],
+              "reasons": {
+                "external_p_limit": 1,
+                "unserved_load": 1
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "profile_criteria_met": true
+}
