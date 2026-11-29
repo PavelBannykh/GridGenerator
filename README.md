@@ -9,10 +9,10 @@ GridGenerator создаёт воспроизводимые синтетичес
 Установите Python 3.13 с компонентом Tcl/Tk и выполните в PowerShell.
 
 ```powershell
-git clone https://github.com/PavelBannykh/GridGenerator.git
+git clone --branch roadmap/0.3.0 --single-branch https://github.com/PavelBannykh/GridGenerator.git
 cd GridGenerator
 py -3.13 -m venv .venv
-.venv/Scripts/python.exe -m pip install -e ".[gui,dev]"
+.venv/Scripts/python.exe -m pip install -e ".[gui]"
 .venv/Scripts/python.exe -m GridVisualization.gui
 ```
 
@@ -74,9 +74,15 @@ M4 сохраняет ограничение каркаса 750 кВ на диа
 
 ## Локальная проверка
 
+Для проверок установите дополнение `dev` в том же окружении.
+
 ```powershell
+.venv/Scripts/python.exe -m pip install -e ".[gui,dev]"
 .venv/Scripts/python.exe examples/generate_and_solve.py --profile M1 --buses 24 --seed 42
 .venv/Scripts/python.exe examples/generate_and_draw.py --output grid.png
+.venv/Scripts/python.exe -m ruff check .
+.venv/Scripts/python.exe -m ruff format --check .
+.venv/Scripts/python.exe -m mypy src run_gui.py
 .venv/Scripts/python.exe -m pytest -q
 .venv/Scripts/python.exe -m pip check
 .venv/Scripts/python.exe -m build

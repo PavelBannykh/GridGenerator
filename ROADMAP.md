@@ -247,8 +247,8 @@
 | --- | --- |
 | 01–05 | [Исходные эталоны](tests/baselines/README.md), [Windows CI](.github/workflows), [историческая сверка модели](docs/PyGridAnalysis.md), [критерии региональных выборок](docs/RegionalProfiles.md). |
 | 06–11 | Изолированная случайность, валидация, явные пары напряжений, доли и топологии проверяются в [тестах генерации](tests/test_generation.py). История изменений зафиксирована в [эталонах](tests/baselines/README.md). |
-| 12–17 | Публичная физическая модель, мультиграф, география, [каталог проводников и паспортные данные](README.md#спецификации-и-справочные-данные), [каталог трансформаторов](specs/TransformerCatalog.md). |
+| 12–17 | Публичная физическая модель, мультиграф, география, [каталог проводников и паспортные данные](specs/README.md), [каталог трансформаторов](specs/TransformerCatalog.md). |
 | 18–24 | [Архетипы и критерии](docs/RegionalProfiles.md), [настройки режимов](docs/OperatingScenarios.md), [компенсация](docs/ReactiveControls.md), [защищённые отключения](docs/ContingencyAcceptance.md), [калибровка](docs/RegionalCalibration.md), [массовая серия с диагностическими отклонениями](docs/AcceptanceSeries.md). |
-| 25–30 | Атомарная запись и ошибки зависимостей, [ограничения RG2](docs/RastrWin3Export.md), фоновые задачи GUI, [проверка чистой установки Windows](docs/WindowsPackageSmoke.md), [карта покрытых регрессий](docs/CoverageRegressionMap.md). |
+| 25–30 | Атомарная запись и ошибки зависимостей, [ограничения RG2](docs/RastrWin3Export.md), [руководство по GUI](docs/GUI.md), [проверка чистой установки Windows](docs/WindowsPackageSmoke.md), [карта покрытых регрессий](docs/CoverageRegressionMap.md). |
 | 31 | [Замеры времени и проверка эквивалентности конвертации](docs/PandapowerConversionBenchmark.md). |
 | 32 | [Заметки о переходе на 0.3.0](docs/Release-0.3.0.md) и [руководство GUI](docs/GUI.md). Метаданные выпуска проверяются в сборке; тег и публикация выполняются после финального CI. |
