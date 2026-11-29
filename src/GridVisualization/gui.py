@@ -250,7 +250,7 @@ class GridGeneratorApp:
         ), results)
         ttk.Label(self.power_flow_frame, wraplength=780, text=(
             "Узлы: P/Q > 0 — потребление, < 0 — выдача. Ветви: P/Q на обоих концах направлены внутрь ветви. "
-            "Источники: P/Q > 0 — выдача. Проценты загрузки не выводятся: номиналы оборудования не заданы."
+            "Источники: P/Q > 0 — выдача."
         )).pack(anchor="w", pady=(10, 0))
 
     def _clear_power_flow(self, message="Режим ещё не рассчитан."):

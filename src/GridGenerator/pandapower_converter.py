@@ -41,9 +41,10 @@ def grid_to_pandapower(
     ``b < 0`` is capacitive; ``kt = U_end / U_start``. Transformer shunts
     are separate elements at the original start bus, preserving the model's
     one-sided shunt placement and both signs of reactive power.
-    Ordinary lines use their physical route length when available. Dividing
-    branch totals by this length preserves their electrical parameters in
-    pandapower's per-kilometre line data.
+    Ordinary lines use their physical length when available. Dividing branch
+    totals by this length preserves their electrical parameters in
+    pandapower's per-kilometre line data. Geometry-free models use a 1 km
+    electrical equivalent. Each circuit has its own row and rated current.
 
     Args:
         grid: Source electrical grid, before any per-unit conversion.
@@ -60,9 +61,8 @@ def grid_to_pandapower(
             ordinary line connects different nominal voltage levels; or
             a transformer has a negative series reactance.
 
-    Line current limits and transformer ratings are placeholders because
-    the source model does not contain equipment thermal ratings. Loading
-    percentages must not be interpreted as actual equipment utilization.
+    A line with no passport has an undefined current limit and loading
+    percentage (NaN). Transformer ratings still use the reference base power.
     """
     for name, value in (("f_hz", f_hz), ("sn_mva", sn_mva)):
         if not math.isfinite(value) or value <= 0:
@@ -115,12 +115,18 @@ def grid_to_pandapower(
                           f"Trafo shunt {line.start_bus.id}-{line.end_bus.id}")
         else:
             route = routes.get(line.route_id) if line.route_id is not None else None
-            length_km = route.length_km if route is not None else 1.0
+            length_km = line.length_km
+            if length_km is None:
+                length_km = route.length_km if route is not None else 1.0
+            if not math.isfinite(length_km) or length_km <= 0:
+                raise ValueError("Line length must be finite and positive")
+            max_i_ka = line.ampacity_ka
             index = pp.create_line_from_parameters(
                 net, from_bus=start, to_bus=end, length_km=length_km,
                 r_ohm_per_km=line.r / length_km, x_ohm_per_km=line.x / length_km,
                 c_nf_per_km=-line.b * 1e9 / (2 * math.pi * f_hz * length_km),
-                g_us_per_km=line.g * 1e6 / length_km, max_i_ka=999.0,
+                g_us_per_km=line.g * 1e6 / length_km,
+                max_i_ka=max_i_ka if max_i_ka is not None else math.nan,
                 name=f"Line {line.start_bus.id}-{line.end_bus.id}",
             )
         mapping.line_to_pp[line] = index

@@ -8,7 +8,7 @@ pp = pytest.importorskip("pandapower")
 
 from conftest import make_bus, snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.model import BranchKind, BusType, Grid, Line, Route, Site
+from GridGenerator.model import BranchKind, BusType, Grid, Line, LinePassport, Route, Site
 from GridGenerator.pandapower_converter import grid_to_pandapower
 
 
@@ -127,6 +127,63 @@ def test_converter_uses_route_length_without_scaling_electrical_totals():
     assert row.x_ohm_per_km * row.length_km == pytest.approx(line.x)
     assert row.g_us_per_km * row.length_km == pytest.approx(line.g * 1e6)
     assert row.c_nf_per_km * row.length_km == pytest.approx(-line.b * 1e9 / (2 * math.pi * 60))
+
+
+@pytest.mark.parametrize("limits", [(0.15,), (0.15, 0.25)])
+def test_rated_circuits_report_analytical_current_and_loading_individually(limits):
+    voltage_kv, length_km = 110.0, 20.0
+    impedance = complex(0.2, 0.3) * length_km
+    expected_current = 0.2 * complex(0.96, -0.28)
+    receiving_phase_voltage = voltage_kv / math.sqrt(3) - impedance * expected_current
+    load = 3 * receiving_phase_voltage * (len(limits) * expected_current).conjugate()
+    start = make_bus(1, voltage_kv, BusType.VD)
+    end = make_bus(2, voltage_kv, BusType.PQ, p_load=load.real, q_load=load.imag)
+    start.site_id, end.site_id = 1, 2
+    sites = [Site(1, 0.0, 0.0), Site(2, length_km, 0.0)]
+    route = Route(10, 1, 2, ((0.0, 0.0), (length_km, 0.0)))
+    lines = [
+        Line(
+            start, end, impedance.real, impedance.imag, 0.0, 0.0, 1.0,
+            route_id=route.route_id, circuit_id=circuit, length_km=length_km,
+            passport=LinePassport("Test conductor", "single", 1, 0.2, 0.3, 0.0, limit),
+        )
+        for circuit, limit in enumerate(limits, start=1)
+    ]
+    net, mapping = grid_to_pandapower(Grid([start, end], lines, sites=sites, routes=[route]))
+    pp.runpp(net, tolerance_mva=1e-10, numba=False)
+
+    assert net.converged
+    assert len(net.line) == len(limits)
+    assert len({mapping.line_to_pp[line] for line in lines}) == len(limits)
+    for line, limit in zip(lines, limits, strict=True):
+        index = mapping.line_to_pp[line]
+        source = net.line.loc[index]
+        result = net.res_line.loc[index]
+        assert source.length_km == route.length_km
+        assert source.r_ohm_per_km * source.length_km == pytest.approx(line.r)
+        assert source.x_ohm_per_km * source.length_km == pytest.approx(line.x)
+        assert source.c_nf_per_km == 0
+        assert source.max_i_ka == limit
+        assert source.parallel == 1
+        assert result.i_from_ka == pytest.approx(abs(expected_current), rel=1e-9)
+        assert result.i_to_ka == pytest.approx(abs(expected_current), rel=1e-9)
+        assert result.loading_percent == pytest.approx(100 * abs(expected_current) / limit, rel=1e-9)
+        assert (result.loading_percent > 100) == (abs(expected_current) > limit)
+
+
+def test_legacy_line_without_rating_has_current_but_no_loading_percentage():
+    start = make_bus(1, 110.0, BusType.VD)
+    end = make_bus(2, 110.0, BusType.PQ, p_load=5.0, q_load=2.0)
+    line = Line(start, end, r=2.0, x=10.0, g=0.0, b=0.0, kt=1.0)
+    net, mapping = grid_to_pandapower(Grid([start, end], [line]))
+    pp.runpp(net, tolerance_mva=1e-10, numba=False)
+
+    assert net.converged
+    index = mapping.line_to_pp[line]
+    assert net.line.at[index, "length_km"] == 1.0
+    assert math.isnan(net.line.at[index, "max_i_ka"])
+    assert net.res_line.at[index, "i_ka"] > 0
+    assert math.isnan(net.res_line.at[index, "loading_percent"])
 
 
 def test_pq_reactive_only_generation_is_preserved():
