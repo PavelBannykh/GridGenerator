@@ -1,7 +1,7 @@
 {
   "format": "grid-stress-acceptance-24-v1",
   "source": {
-    "commit": "f2b828709c1d468bfdd5100c979218c212526ece",
+    "commit": "e45158c2b953ac1fbcd46d30a9e0c28604044cfe",
     "dirty": false,
     "dirty_scope": [
       "src",
@@ -35,21 +35,21 @@
           "generation_scale": null,
           "reactive_control": true
         },
-        "requested_load_mw": 147.00065361318698,
-        "local_generation_mw": 96.78991243479072,
-        "external_p_mw": 51.45022881431487,
-        "external_q_mvar": 23.221999956721007,
-        "served_load_mw": 147.00065361318698,
-        "active_losses_mw": 1.2394876359196867,
+        "requested_load_mw": 173.72804517922097,
+        "local_generation_mw": 114.31344549387416,
+        "external_p_mw": 60.804815877118656,
+        "external_q_mvar": 10.488311761670488,
+        "served_load_mw": 173.72804517922097,
+        "active_losses_mw": 1.3902161917728777,
         "voltage_pu_extent": [
-          0.9843885926960559,
-          1.000053552881033
+          0.982509750874178,
+          1.0000535528810335
         ],
         "controls": {
           "reactor_steps": [
             [
               1,
-              0
+              2
             ],
             [
               2,
@@ -165,6 +165,10 @@
             [
               24,
               0
+            ],
+            [
+              1,
+              5
             ]
           ],
           "boundary_voltage_pu": 1.0
@@ -174,10 +178,10 @@
       "expectation": {
         "code": "external_p_limit",
         "bound": "upper",
-        "limit_mw": 42.86070849773691,
-        "lossless_need_mw": 50.21074117839626,
+        "limit_mw": 50.72819742638576,
+        "lossless_need_mw": 59.414599685346815,
         "ceiling_reduction_fraction_of_demand": 0.05,
-        "fixed_local_generation_mw": 96.78991243479072
+        "fixed_local_generation_mw": 114.31344549387416
       },
       "passed": true,
       "actual": {
@@ -194,21 +198,21 @@
           "generation_scale": null,
           "reactive_control": false
         },
-        "requested_load_mw": 147.00065361318698,
-        "local_generation_mw": 96.78991243479072,
-        "external_p_mw": 51.45022881431487,
-        "external_q_mvar": 23.221999956721007,
-        "served_load_mw": 147.00065361318698,
-        "active_losses_mw": 1.2394876359196867,
+        "requested_load_mw": 173.72804517922097,
+        "local_generation_mw": 114.31344549387416,
+        "external_p_mw": 60.804815877118656,
+        "external_q_mvar": 10.488311761670488,
+        "served_load_mw": 173.72804517922097,
+        "active_losses_mw": 1.3902161917728777,
         "voltage_pu_extent": [
-          0.9843885926960559,
-          1.000053552881033
+          0.982509750874178,
+          1.0000535528810335
         ],
         "controls": {
           "reactor_steps": [
             [
               1,
-              0
+              2
             ],
             [
               2,
@@ -324,6 +328,10 @@
             [
               24,
               0
+            ],
+            [
+              1,
+              5
             ]
           ],
           "boundary_voltage_pu": 1.0
@@ -333,15 +341,15 @@
             "code": "external_p_limit",
             "element_type": "boundary",
             "element_id": 1,
-            "value": 51.45022881431487,
-            "limit": 42.86070849773691,
+            "value": 60.804815877118656,
+            "limit": 50.72819742638576,
             "unit": "MW",
             "bound": "upper"
           }
         ]
       },
-      "calculated_excess_mw": 8.589520316579037,
-      "observed_excess_mw": 8.58952031657796
+      "calculated_excess_mw": 10.076618450733926,
+      "observed_excess_mw": 10.076618450732894
     },
     {
       "profile": "M2",
