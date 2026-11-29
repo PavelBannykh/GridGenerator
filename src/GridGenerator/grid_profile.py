@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass, field
+from collections.abc import Callable
 from enum import StrEnum
 import math
 from numbers import Real
@@ -32,6 +33,13 @@ class Topology(StrEnum):
     RADIAL = "radial"
     RING = "ring"
     MESH = "mesh"
+
+
+class GridArchitecture(StrEnum):
+    """Специализированный способ построения электрического каркаса."""
+
+    M1_URBAN_RING = "m1_urban_ring"
+    M5_LONG_RADIAL = "m5_long_radial"
 
 
 class ProfileValidationError(ValueError):
@@ -314,6 +322,8 @@ class GridProfile:
             балансирующий (VD) узел.
         slack_v_set_pu: Уставка напряжения балансирующего узла
             (в о.е. от номинала).
+        architecture: Специализированный план M1 или M5. При отсутствии
+            применяются общие правила топологии уровня.
         radial_overall: Если ``True``, все уровни имеют тип ``radial``,
             а пары уровней образуют дерево с одним питающим уровнем
             для каждого уровня НН.
@@ -328,6 +338,21 @@ class GridProfile:
     slack_voltage_kv: float = 110.0
     slack_v_set_pu: float = 1.0
     radial_overall: bool = False
+    architecture: GridArchitecture | None = field(default=None, kw_only=True)
+
+    def __setstate__(self, state) -> None:
+        _, values = state
+        for name, value in {"architecture": None, **values}.items():
+            setattr(self, name, value)
+
+    def _bus_counts(self, bus_count: int) -> dict[float, int]:
+        counts = _distribute_bus_counts(bus_count, self.voltage_levels)
+        if self.architecture == GridArchitecture.M5_LONG_RADIAL:
+            max_high = min(12, bus_count - MIN_BUSES_PER_LEVEL)
+            min_high = min(3, max_high)
+            counts[220] = min(max_high, max(min_high, counts[220]))
+            counts[110] = bus_count - counts[220]
+        return counts
 
     def scaled_powers(self, factor: float) -> GridProfile:
         """Копирует профиль и умножает диапазоны активной мощности на factor.
@@ -355,6 +380,34 @@ class GridProfile:
     def min_bus_count(self) -> int:
         """Минимальное число шин для указанного набора уровней напряжения."""
         return MIN_BUSES_PER_LEVEL * len(self.voltage_levels)
+
+    @staticmethod
+    def _validate_m5_sites(
+        levels: Sequence[VoltageLevelConfig],
+        bus_counts: dict[float, int],
+        selected_hv: int,
+        transformer: TransformerConfig,
+        path: str,
+        add: Callable[[str, str | None], None],
+    ) -> None:
+        from GridGenerator.m5_topology import MAIN_TRUNK_MAX_KM, MAIN_TRUNK_MIN_KM, m5_receiving_count
+
+        if selected_hv > bus_counts[110]:
+            add(f"{path}.fraction", "M5 requires a separate 110 kV inlet for each receiving site.")
+            return
+        if transformer.site_count is not None and transformer.site_count != selected_hv:
+            add(f"{path}.site_count", f"M5 requires {selected_hv} distinct receiving sites.")
+
+        level_index, level = next((i, level) for i, level in enumerate(levels) if level.voltage_kv == 220)
+        if _range_error(level.line_length_km, minimum=0, strict_minimum=True) is None:
+            lower, upper = level.line_length_km
+            segments = bus_counts[220] - m5_receiving_count(bus_counts[220], transformer.fraction)
+            if segments * upper < MAIN_TRUNK_MIN_KM or segments * lower > MAIN_TRUNK_MAX_KM:
+                add(
+                    f"voltage_levels[{level_index}].line_length_km",
+                    f"M5 cannot build a {MAIN_TRUNK_MIN_KM:g}–{MAIN_TRUNK_MAX_KM:g} km main course "
+                    f"with {segments} segments in the declared length range.",
+                )
 
     def validate(self, *, bus_count: object = _UNSPECIFIED, seed: object = None) -> None:
         """Проверяет профиль и необязательные параметры запуска.
@@ -448,8 +501,18 @@ class GridProfile:
             and isinstance(bus_count, int) and not isinstance(bus_count, bool)
             and bus_count >= self.min_bus_count
         ):
-            bus_counts = _distribute_bus_counts(bus_count, levels)
+            if self.architecture == GridArchitecture.M5_LONG_RADIAL and voltages != {220, 110}:
+                bus_counts = {}
+            else:
+                bus_counts = self._bus_counts(bus_count)
 
+        if self.architecture is not None:
+            if not isinstance(self.architecture, str) or self.architecture not in GridArchitecture:
+                add("architecture", "Unknown specialized architecture.")
+            elif self.radial_overall or (levels_are_valid and voltages != {220, 110}):
+                add("architecture", "The specialized architecture requires 220/110 kV and mixed topology.")
+            elif slack_error is None and self.slack_voltage_kv != 220:
+                add("slack_voltage_kv", "The specialized architecture requires the source at 220 kV.")
         transformers = self.transformers
         if not isinstance(transformers, (list, tuple)):
             add("transformers", "Must be a list or tuple of transformer configurations.")
@@ -540,6 +603,14 @@ class GridProfile:
                     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                         add(f"{path}.{field_name}", "Must be a positive integer.")
                         counts_are_valid = False
+                if self.architecture in (GridArchitecture.M1_URBAN_RING, GridArchitecture.M5_LONG_RADIAL):
+                    if transformer.count_per_node != 1:
+                        add(f"{path}.count_per_node", "The architecture requires one 110 kV inlet per link.")
+                if self.architecture == GridArchitecture.M5_LONG_RADIAL:
+                    if endpoints_are_valid and not fraction_error and 220 in bus_counts and 110 in bus_counts:
+                        selected_hv = _transformer_hv_count(bus_counts[220], transformer.fraction)
+                        self._validate_m5_sites(levels, bus_counts, selected_hv, transformer, path, add)
+
                 if transformer._uses_physical_sites and counts_are_valid:
                     for field_name in ("count_per_node", "parallel_count"):
                         if getattr(transformer, field_name) != 1:

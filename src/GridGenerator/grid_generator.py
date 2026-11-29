@@ -15,16 +15,19 @@ from networkx.utils import UnionFind
 
 from GridGenerator.geography import place_sites, plan_route
 from GridGenerator.model import (
-    Bus, BusType, Grid, Line, Route, Site, SiteRole, create_three_winding_transformer,
+    Bus, BusType, Grid, Line, Route, RouteRole, Site, SiteRole, create_three_winding_transformer,
 )
 
 from GridGenerator.grid_profile import (
+    GridArchitecture,
     GridProfile,
     ProfileValidationError,
     TransformerConfig,
     VoltageLevelConfig,
-    _distribute_bus_counts,
+    _transformer_hv_count,
 )
+from GridGenerator.m1_topology import plan_m1
+from GridGenerator.m5_topology import m5_receiving_count, plan_m5, select_m5_connections
 from GridGenerator.parameters import (
     assign_generation,
     assign_loads,
@@ -114,14 +117,16 @@ def _plan_level_routes(
     sites: dict[int, Site],
     routes: dict[int, Route],
     alternatives: Counter[tuple[int, int]],
+    route_specs: dict[tuple[Bus, Bus], tuple[RouteRole, float | None]],
 ) -> list[tuple[Bus, Bus, Route]]:
     """Прокладывает трассы уровня и намечает параллельные цепи резерва."""
     planned = []
     for start, end in edges:
         pair = min(start.site_id, end.site_id), max(start.site_id, end.site_id)
+        role, target = route_specs.get((start, end), (None, None))
         route = plan_route(
             len(routes) + 1, sites[start.site_id], sites[end.site_id], cfg.line_length_km,
-            rng, alternative=alternatives[pair],
+            rng, alternative=alternatives[pair], role=role, target_length_km=target,
         )
         routes[route.route_id] = route
         alternatives[pair] += 1
@@ -336,7 +341,7 @@ def generate_grid(
     rng = random.Random(seed)
 
     # 1. Распределение узлов по уровням
-    level_counts = _distribute_bus_counts(bus_count, profile.voltage_levels)
+    level_counts = profile._bus_counts(bus_count)
 
     # 2. Создание узлов
     level_buses: Dict[float, List[Bus]] = {}
@@ -359,6 +364,14 @@ def generate_grid(
         current_id += level_count
 
     # Назначаем источники и потребителей до выбора географических связей.
+    is_m1 = profile.architecture == GridArchitecture.M1_URBAN_RING
+    is_m5 = profile.architecture == GridArchitecture.M5_LONG_RADIAL
+    separate_inlets = False
+    if is_m5:
+        hv_count = level_counts[220]
+        fraction = profile.transformers[0].fraction
+        separate_inlets = _transformer_hv_count(hv_count, fraction) > m5_receiving_count(hv_count, fraction)
+
     slack = _pick_slack_bus(
         level_buses,
         slack_kv=profile.slack_voltage_kv,
@@ -366,6 +379,8 @@ def generate_grid(
         rng=rng,
     )
     for kv, buses in level_buses.items():
+        if separate_inlets and kv == 110:
+            continue
         cfg = level_cfg_map[kv]
         assign_loads(buses, cfg, rng=rng)
         assign_generation(buses, cfg, exclude_ids={slack.id}, rng=rng)
@@ -373,14 +388,24 @@ def generate_grid(
     # Планируем вводы фидеров и взаимное расположение уровней.
     feeder_groups = {}
     planned_connections = {}
+    receiving = []
+    auxiliary_inlets = set()
     transformer_plans = []
-    if not profile.radial_overall and any(
+    if not profile.radial_overall and not is_m5 and any(
         cfg._uses_physical_sites or cfg.third_kv is not None for cfg in profile.transformers
     ):
         planned_connections = _plan_physical_sites(level_buses, profile.transformers, rng)
     for cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
         hv, lv = cfg.from_kv, cfg.to_kv
-        if profile.radial_overall:
+        if is_m5:
+            connections = select_m5_connections(
+                level_buses[hv], level_buses[lv], slack, fraction=cfg.fraction,
+                units_per_pair=cfg.units_per_site or cfg.parallel_count, rng=rng,
+            )
+            district_count = m5_receiving_count(len(level_buses[hv]), cfg.fraction)
+            receiving = [start for start, _, _, _ in connections[:district_count]]
+            auxiliary_inlets = {end for _, end, _, _ in connections[district_count:]}
+        elif profile.radial_overall:
             feeders = plan_radial_feeders(level_buses[hv], level_buses[lv], cfg.fraction, rng=rng)
             feeder_groups[lv] = [(root, group) for _, root, group in feeders]
             connections = [(start, root, None, cfg.units_per_site or 1) for start, root, _ in feeders]
@@ -397,32 +422,56 @@ def generate_grid(
             connections = [(start, end, None, cfg.parallel_count) for start, end in pairs]
         transformer_plans.append((cfg, connections))
 
+    district_lv = [bus for bus in level_buses[110] if bus not in auxiliary_inlets] if is_m5 else []
+    if auxiliary_inlets:
+        # ?????? ????? ?????????? ?? ???????? ?????. ?????????????
+        # ?????????? 110 ?? ?????? ?????? ????? ??? ????????? ??????.
+        cfg = level_cfg_map[110]
+        assign_loads(district_lv, cfg, rng=rng)
+        assign_generation(district_lv, cfg, exclude_ids={slack.id}, rng=rng)
+
     transformer_sites = _assign_transformer_sites(all_buses, transformer_plans, profile)
     sites = place_sites(
         level_buses, level_cfg_map, feeder_groups, transformer_sites, profile.radial_overall, rng,
     )
 
     # Пары шин выбираются на основе расположения площадок.
+    planned_edges = {}
+    route_specs = {}
+    if is_m5:
+        sites, hv_edges, lv_edges, route_specs = plan_m5(
+            level_buses[220], district_lv, sites, origin=slack, receiving=receiving,
+            hv_cfg=level_cfg_map[220], lv_cfg=level_cfg_map[110], rng=rng,
+        )
+        planned_edges = {220: hv_edges, 110: lv_edges}
+    elif is_m1:
+        feeds = {end for _, connections in transformer_plans for _, end, _, _ in connections}
+        planned_edges[110], route_specs = plan_m1(level_buses[110], sites, feeds, level_cfg_map[110], rng)
+
     level_edges = []
     for kv, buses in level_buses.items():
         cfg = level_cfg_map[kv]
-        edges = []
-        for root, group in feeder_groups.get(kv, [(None, buses)]):
-            edges.extend(build_level_topology(
-                buses=group,
-                topology=cfg.topology,
-                ring_density=cfg.ring_density,
-                rng=rng,
-                sites=sites,
-                preferred_root=root,
-                length_km=cfg.line_length_km,
-            ))
+        edges = planned_edges.get(kv)
+        if edges is None:
+            edges = []
+            for root, group in feeder_groups.get(kv, [(None, buses)]):
+                edges.extend(build_level_topology(
+                    buses=group,
+                    topology=cfg.topology,
+                    ring_density=cfg.ring_density,
+                    rng=rng,
+                    sites=sites,
+                    preferred_root=root,
+                    length_km=cfg.line_length_km,
+                ))
+        if is_m1 and kv == 220:
+            route_specs.update((edge, (RouteRole.SUPPLY, None)) for edge in edges)
         level_edges.append((cfg, edges))
 
     routes: dict[int, Route] = {}
     alternatives: Counter[tuple[int, int]] = Counter()
     route_plans = [
-        (cfg, _plan_level_routes(edges, cfg, rng, sites, routes, alternatives))
+        (cfg, _plan_level_routes(edges, cfg, rng, sites, routes, alternatives, route_specs))
         for cfg, edges in level_edges
     ]
 

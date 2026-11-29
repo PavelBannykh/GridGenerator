@@ -5,7 +5,7 @@ import sys
 from GridGenerator.model import bus, enum_set, grid, interface_set, line
 from GridGenerator.model.bus import Bus
 from GridGenerator.model.enum_set import BusType
-from GridGenerator.model.geography import Route, Site, SiteRole
+from GridGenerator.model.geography import Route, RouteRole, Site, SiteRole
 from GridGenerator.model.grid import BusConnections, Cycle, Grid
 from GridGenerator.model.line import BranchKind, Line, LinePassport
 from GridGenerator.model.transformer import ThreeWindingTransformer, create_three_winding_transformer
@@ -18,4 +18,4 @@ sys.modules[f"{__name__}.Grid"] = grid
 sys.modules[f"{__name__}.InterfaceSet"] = interface_set
 sys.modules[f"{__name__}.Line"] = line
 
-__all__ = ["BranchKind", "Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line", "LinePassport", "Route", "Site", "SiteRole", "ThreeWindingTransformer", "create_three_winding_transformer"]
+__all__ = ["BranchKind", "Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line", "LinePassport", "Route", "RouteRole", "Site", "SiteRole", "ThreeWindingTransformer", "create_three_winding_transformer"]

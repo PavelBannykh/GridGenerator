@@ -14,6 +14,7 @@ from __future__ import annotations
 from typing import Callable, TypedDict
 
 from GridGenerator.grid_profile import (
+    GridArchitecture,
     GridProfile,
     Topology,
     TransformerConfig,
@@ -89,6 +90,7 @@ def profile_m1_110kv_urban_ring() -> GridProfile:
     """
     return GridProfile(
         name="M1_110kv_urban_ring",
+        architecture=GridArchitecture.M1_URBAN_RING,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=220,
@@ -309,19 +311,20 @@ def profile_m5_220_long_radial() -> GridProfile:
     """
     return GridProfile(
         name="M5_220kv_long_radial",
+        architecture=GridArchitecture.M5_LONG_RADIAL,
         voltage_levels=[
             VoltageLevelConfig(
                 voltage_kv=220,
                 bus_fraction=0.3,
                 topology=Topology.RADIAL,
                 ring_density=0.0,
-                parallel_line_fraction=0.15,
+                parallel_line_fraction=0.0,
                 **_OVERHEAD_220_KV,
                 line_length_km=(40, 200),
                 load_p_mw=(20, 200),
                 load_cos_phi=_TRANSMISSION_LOAD_COS_PHI,
-                load_fraction=0.3,
-                gen_fraction=0.2,
+                load_fraction=0.0,
+                gen_fraction=0.0,
                 gen_p_mw=(100, 500),
                 gen_q_limits_pu=_TRANSMISSION_GEN_Q_LIMITS_PU,
             ),

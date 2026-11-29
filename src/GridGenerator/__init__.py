@@ -30,13 +30,14 @@
 
 from GridGenerator.grid_generator import generate_grid
 from GridGenerator.grid_profile import (
+    GridArchitecture,
     GridProfile,
     Topology,
     TransformerConfig,
     VoltageLevelConfig,
 )
 from GridGenerator.model import (
-    BranchKind, LinePassport, Route, Site, SiteRole, ThreeWindingTransformer,
+    BranchKind, LinePassport, Route, RouteRole, Site, SiteRole, ThreeWindingTransformer,
     create_three_winding_transformer,
 )
 from GridGenerator.transformer_catalog import (
@@ -60,6 +61,7 @@ __all__ = [
     # Главная функция
     "generate_grid",
     # Конфигурация
+    "GridArchitecture",
     "GridProfile",
     "Topology",
     "VoltageLevelConfig",
@@ -72,6 +74,7 @@ __all__ = [
     "create_three_winding_transformer",
     "transformer_passport_for",
     "Route",
+    "RouteRole",
     "Site",
     "SiteRole",
     # Каталог профилей

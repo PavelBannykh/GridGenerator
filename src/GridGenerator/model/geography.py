@@ -14,6 +14,17 @@ class SiteRole(StrEnum):
     LOAD = "load"
     SUBSTATION = "substation"
     TRANSIT = "transit"
+    SUPPORT = "support"
+    TERMINAL = "terminal"
+
+
+class RouteRole(StrEnum):
+    """Физическая роль трассы в архетипе сети."""
+
+    BACKBONE = "backbone"
+    BRANCH = "branch"
+    LOCAL = "local"
+    SUPPLY = "supply"
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,15 +54,27 @@ class Route:
     start_site_id: int
     end_site_id: int
     points_km: tuple[PointKM, ...]
+    role: RouteRole | None = None
 
     def __post_init__(self) -> None:
         points = tuple((x, y) for x, y in self.points_km)
         if len(points) < 2 or any(not math.isfinite(v) for point in points for v in point):
             raise ValueError("A route needs at least two finite points")
         object.__setattr__(self, "points_km", points)
+        if self.role is not None:
+            object.__setattr__(self, "role", RouteRole(self.role))
         length = self.length_km
         if not math.isfinite(length) or length <= 0:
             raise ValueError("Route length must be finite and positive")
+
+    def __setstate__(self, state):
+        # В старых pickle роль трассы отсутствовала.
+        route_id, start_site_id, end_site_id, points, *metadata = state
+        object.__setattr__(self, "route_id", route_id)
+        object.__setattr__(self, "start_site_id", start_site_id)
+        object.__setattr__(self, "end_site_id", end_site_id)
+        object.__setattr__(self, "points_km", points)
+        object.__setattr__(self, "role", metadata[0] if metadata else None)
 
     @property
     def length_km(self) -> float:

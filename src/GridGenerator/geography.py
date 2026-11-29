@@ -7,7 +7,7 @@ import math
 import random
 from typing import TYPE_CHECKING
 
-from GridGenerator.model import Bus, BusType, Route, Site, SiteRole
+from GridGenerator.model import Bus, BusType, Route, RouteRole, Site, SiteRole
 
 if TYPE_CHECKING:
     from GridGenerator.grid_profile import VoltageLevelConfig
@@ -65,6 +65,7 @@ def place_sites(
 def plan_route(
     route_id: int, start: Site, end: Site, bounds: tuple[float, float],
     rng: random.Random, *, alternative: int = 0,
+    role: RouteRole | None = None, target_length_km: float | None = None,
 ) -> Route:
     """Прокладывает трассу от одной площадки к другой через точку поворота."""
     first, last = start.point_km, end.point_km
@@ -72,7 +73,13 @@ def plan_route(
     minimum, maximum = bounds
     # Длина полилинии не может быть меньше прямого расстояния. Планировщик
     # штатных профилей оставляет запас для изгиба в пределах диапазона.
-    length = max(direct, minimum, min(maximum, direct * rng.uniform(1.08, 1.28)))
+    if target_length_km is None:
+        length = max(direct, minimum, min(maximum, direct * rng.uniform(1.08, 1.28)))
+    else:
+        tolerance = 1e-9
+        if direct > target_length_km + tolerance:
+            raise ValueError(f"Route {route_id} budget is shorter than the distance between sites")
+        length = max(direct, target_length_km)
     x0, y0 = first
     x1, y1 = last
     if direct == 0:
@@ -98,4 +105,4 @@ def plan_route(
             x0 / 2 + x1 / 2 + ux * along - uy * across,
             y0 / 2 + y1 / 2 + uy * along + ux * across,
         )
-    return Route(route_id, start.site_id, end.site_id, (first, bend, last))
+    return Route(route_id, start.site_id, end.site_id, (first, bend, last), role=role)
