@@ -78,3 +78,32 @@ def test_a_24_seed42_nominal_solves_inside_active_balance_floor():
                               PowerFlowSettings(enforce_q_limits=True))
     assert abs(result.power_balance.residual_mw) <= 1e-6
     assert result.admissible
+
+def test_stress_requires_the_planned_code_bound_and_numeric_limit(monkeypatch):
+    from dataclasses import replace
+
+    import record_stress_acceptance as stress
+
+    results = []
+    solve = stress.solve_power_flow
+
+    def capture(*args, **kwargs):
+        result = solve(*args, **kwargs)
+        results.append(result)
+        return result
+
+    monkeypatch.setattr(stress, "solve_power_flow", capture)
+    assert stress.external_p_control("M5")["passed"]
+    base, outaged = results
+    expected = next(v for v in outaged.violations if v.code == "external_p_limit" and v.bound == "upper")
+    for other_violation in (
+        replace(expected, code="external_q_limit"),
+        replace(expected, bound="lower"),
+        replace(expected, limit=expected.limit - 1),
+    ):
+        alternative = replace(outaged, violations=(other_violation,))
+        replay = iter((base, alternative))
+        monkeypatch.setattr(stress, "solve_power_flow", lambda *args, **kwargs: next(replay))
+        report = stress.external_p_control("M5")
+        assert report["actual"]["converged"]
+        assert not report["passed"]
