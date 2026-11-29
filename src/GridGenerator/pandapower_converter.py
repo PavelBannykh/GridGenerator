@@ -17,6 +17,13 @@ __all__ = ["ConversionMap", "grid_to_pandapower"]
 
 
 @dataclass(slots=True)
+class _TransformerElements:
+    branches: list[Line] = field(default_factory=list)
+    shunts: list[int] = field(default_factory=list)
+    star_bus: int | None = None
+
+
+@dataclass(slots=True)
 class ConversionMap:
     """Indices linking the original objects to pandapower tables.
 
@@ -30,6 +37,23 @@ class ConversionMap:
     bus_to_pp: dict[Bus, int] = field(default_factory=dict)
     pp_to_bus: dict[int, Bus] = field(default_factory=dict)
     line_to_pp: dict[Line, int] = field(default_factory=dict)
+    line_shunt_to_pp: dict[Line, int] = field(default_factory=dict)
+    _transformers: dict[int, _TransformerElements] = field(default_factory=dict, repr=False)
+
+    def transformer_branches(self, equipment_id: int) -> tuple[Line, ...]:
+        """Return all source branches of one apparatus."""
+        return tuple(self._transformers[equipment_id].branches)
+
+    def set_transformer_in_service(
+        self, net: pp.pandapowerNet, equipment_id: int, in_service: bool,
+    ) -> None:
+        """Switch an apparatus and all its equivalent branches and shunts."""
+        elements = self._transformers[equipment_id]
+        net.trafo.loc[[self.line_to_pp[line] for line in elements.branches], "in_service"] = in_service
+        if elements.shunts:
+            net.shunt.loc[elements.shunts, "in_service"] = in_service
+        if elements.star_bus is not None:
+            net.bus.at[elements.star_bus, "in_service"] = in_service
 
 
 def grid_to_pandapower(
@@ -49,7 +73,7 @@ def grid_to_pandapower(
     Args:
         grid: Source electrical grid, before any per-unit conversion.
         f_hz: Frequency used to convert line susceptance to capacitance.
-        sn_mva: Network base power and reference transformer rating.
+        sn_mva: Network base power. Transformer nameplate ratings are independent.
 
     Returns:
         ``(net, mapping)``. Run ``pandapower.runpp(net)`` to calculate the
@@ -61,8 +85,9 @@ def grid_to_pandapower(
             ordinary line connects different nominal voltage levels; or
             a transformer has a negative series reactance.
 
-    A line with no passport has an undefined current limit and loading
-    percentage (NaN). Transformer ratings still use the reference base power.
+    Unrated lines and legacy transformers have undefined loading (NaN).
+    A three-winding transformer is converted to three winding equivalents
+    using their individual nameplate ratings.
     """
     for name, value in (("f_hz", f_hz), ("sn_mva", sn_mva)):
         if not math.isfinite(value) or value <= 0:
@@ -75,7 +100,7 @@ def grid_to_pandapower(
             raise ValueError("Transformer ratio kt must be finite and positive")
         if not line.is_transformer and line.start_bus.u_nom != line.end_bus.u_nom:
             raise ValueError("An ordinary line must connect equal nominal voltages")
-        if line.is_transformer and line.x < 0:
+        if line.is_transformer and line.winding_group_id is None and line.x < 0:
             raise ValueError("Transformer series reactance must be nonnegative")
 
     net = pp.create_empty_network(name="GridGenerator", f_hz=f_hz, sn_mva=sn_mva)
@@ -111,8 +136,17 @@ def grid_to_pandapower(
             # Keep the Gamma-equivalent shunt at the original start bus.
             # An internal pandapower magnetizing branch would change its
             # location and cannot preserve a capacitive shunt in pp 3.x.
-            _create_shunt(net, start, line.g, line.b,
-                          f"Trafo shunt {line.start_bus.id}-{line.end_bus.id}")
+            shunt = _create_shunt(
+                net, start, line.g, line.b, f"Trafo shunt {line.start_bus.id}-{line.end_bus.id}",
+                equipment_id=line.equipment_id,
+            )
+            if shunt is not None:
+                mapping.line_shunt_to_pp[line] = shunt
+            if line.equipment_id is not None:
+                elements = mapping._transformers.setdefault(line.equipment_id, _TransformerElements())
+                elements.branches.append(line)
+                if shunt is not None:
+                    elements.shunts.append(shunt)
         else:
             route = routes.get(line.route_id) if line.route_id is not None else None
             length_km = line.length_km
@@ -131,15 +165,22 @@ def grid_to_pandapower(
             )
         mapping.line_to_pp[line] = index
 
+    for equipment_id, group in grid.transformer_groups.items():
+        mapping._transformers[equipment_id].star_bus = mapping.bus_to_pp[group.star_bus]
+
     return net, mapping
 
 
-def _create_shunt(net: pp.pandapowerNet, bus: int, g: float, b: float, name: str) -> None:
+def _create_shunt(
+    net: pp.pandapowerNet, bus: int, g: float, b: float, name: str, *, equipment_id: int | None = None,
+) -> int | None:
     if g == 0 and b == 0:
-        return
+        return None
     voltage = float(net.bus.at[bus, "vn_kv"])
-    pp.create_shunt(net, bus, p_mw=g * voltage**2, q_mvar=b * voltage**2,
-                    vn_kv=voltage, name=name)
+    return pp.create_shunt(
+        net, bus, p_mw=g * voltage**2, q_mvar=b * voltage**2, vn_kv=voltage, name=name,
+        **({"equipment_id": equipment_id} if equipment_id is not None else {}),
+    )
 
 
 def _create_transformer(net: pp.pandapowerNet, line: Line, start: int, end: int) -> int:
@@ -156,7 +197,15 @@ def _create_transformer(net: pp.pandapowerNet, line: Line, start: int, end: int)
         r_hv, x_hv = line.r * line.kt**2, line.x * line.kt**2
         ratio_lv_hv = 1.0 / line.kt
 
-    z_base = vn_hv**2 / net.sn_mva
+    passport = line.transformer_passport
+    rated_mva = line.rated_mva
+    if passport is not None:
+        vn_hv = passport.nominal_kv[0]
+        vn_lv = passport.nominal_kv[line.winding_index if line.winding_index is not None else 1]
+    # Legacy rows use a valid reference base solely to represent impedance.
+    # A missing derating factor prevents a fictitious loading percentage.
+    transformer_base_mva = rated_mva if rated_mva is not None else net.sn_mva
+    z_base = vn_hv**2 / transformer_base_mva
     tap_factor = ratio_lv_hv / (vn_lv / vn_hv)
     tap_kwargs = {}
     if not math.isclose(tap_factor, 1.0, rel_tol=0, abs_tol=1e-12):
@@ -167,10 +216,13 @@ def _create_transformer(net: pp.pandapowerNet, line: Line, start: int, end: int)
             tap_step_percent=abs(tap_factor - 1) * 100, tap_changer_type="Ratio",
         )
     return pp.create_transformer_from_parameters(
-        net, hv_bus=hv, lv_bus=lv, sn_mva=net.sn_mva,
+        net, hv_bus=hv, lv_bus=lv, sn_mva=transformer_base_mva,
         vn_hv_kv=vn_hv, vn_lv_kv=vn_lv,
         vkr_percent=r_hv / z_base * 100,
-        vk_percent=math.hypot(r_hv, x_hv) / z_base * 100,
+        vk_percent=math.copysign(math.hypot(r_hv, x_hv), x_hv) / z_base * 100,
+        df=1.0 if rated_mva is not None else math.nan,
         pfe_kw=0.0, i0_percent=0.0,
-        name=f"Trafo {line.start_bus.id}-{line.end_bus.id}", **tap_kwargs,
+        name=f"Trafo {line.start_bus.id}-{line.end_bus.id}",
+        **({"equipment_id": line.equipment_id} if line.equipment_id is not None else {}),
+        **tap_kwargs,
     )

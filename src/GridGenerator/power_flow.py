@@ -36,6 +36,7 @@ class BranchPowerFlow:
     q_end: float
     i_start: float
     i_end: float
+    loading_percent: float | None = None
 
     @property
     def p_loss(self):
@@ -52,10 +53,19 @@ class PowerFlowResult:
     mapping: ConversionMap
     settings: PowerFlowSettings
 
+    def transformer_loading_percent(self, equipment_id: int) -> float | None:
+        """Return the maximum loading of the apparatus's physical windings."""
+        loadings = [self.branch(line).loading_percent for line in self.mapping.transformer_branches(equipment_id)]
+        known = [loading for loading in loadings if loading is not None]
+        return max(known) if len(known) == len(loadings) else None
+
     def branch(self, line: Line) -> BranchPowerFlow:
         """Return terminals in the original branch orientation, including shunts."""
         index = self.mapping.line_to_pp[line]
         if line.is_transformer:
+            if not self.net.trafo.at[index, "in_service"]:
+                loading = 0.0 if line.rated_mva is not None else None
+                return BranchPowerFlow(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, loading)
             row = self.net.res_trafo.loc[index]
             start, end = ("hv", "lv") if line.start_bus.u_nom >= line.end_bus.u_nom else ("lv", "hv")
         else:
@@ -65,16 +75,29 @@ class PowerFlowResult:
         p_end, q_end = float(row[f"p_{end}_mw"]), float(row[f"q_{end}_mvar"])
         u_start = float(self.net.res_bus.at[self.mapping.bus_to_pp[line.start_bus], "vm_pu"]) * line.start_bus.u_nom
         u_end = float(self.net.res_bus.at[self.mapping.bus_to_pp[line.end_bus], "vm_pu"]) * line.end_bus.u_nom
-        if line.is_transformer:
-            # The converter models this shunt as a separate element. Include
-            # it in the original branch's start terminal and branch losses.
-            p_start += line.g * u_start**2
-            q_start += line.b * u_start**2
-        return BranchPowerFlow(
-            p_start, q_start, p_end, q_end,
-            math.hypot(p_start, q_start) / (math.sqrt(3) * u_start),
-            math.hypot(p_end, q_end) / (math.sqrt(3) * u_end),
-        )
+        if (shunt := self.mapping.line_shunt_to_pp.get(line)) is not None:
+            # Include the solved shunt at the original start terminal.
+            p_start += float(self.net.res_shunt.at[shunt, "p_mw"])
+            q_start += float(self.net.res_shunt.at[shunt, "q_mvar"])
+        i_start = math.hypot(p_start, q_start) / (math.sqrt(3) * u_start)
+        i_end = math.hypot(p_end, q_end) / (math.sqrt(3) * u_end)
+        loading = self._branch_loading(line, index, start, end, i_start, i_end)
+        return BranchPowerFlow(p_start, q_start, p_end, q_end, i_start, i_end, loading)
+
+    def _branch_loading(
+        self, line: Line, index: int, start: str, end: str, i_start: float, i_end: float,
+    ) -> float | None:
+        if not line.is_transformer:
+            return 100 * max(i_start, i_end) / line.ampacity_ka if line.ampacity_ka is not None else None
+        if (rating := line.rated_mva) is None:
+            return None
+
+        rated_start = self.net.trafo.at[index, f"vn_{start}_kv"]
+        terminal_current_voltage = i_start * rated_start
+        if line.winding_index is None:
+            rated_end = self.net.trafo.at[index, f"vn_{end}_kv"]
+            terminal_current_voltage = max(terminal_current_voltage, i_end * rated_end)
+        return 100 * math.sqrt(3) * terminal_current_voltage / rating
 
 
 def solve_power_flow(grid: Grid, settings: PowerFlowSettings) -> PowerFlowResult:
