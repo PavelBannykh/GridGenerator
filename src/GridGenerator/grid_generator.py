@@ -7,14 +7,14 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Iterator
 from itertools import count
 import random
 from typing import Dict, Iterable, List, Optional
 
 from networkx.utils import UnionFind
 
-from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.geography import place_sites, plan_route
+from GridGenerator.model import Bus, BusType, Grid, Line, Route, Site, SiteRole
 
 from GridGenerator.grid_profile import (
     GridProfile,
@@ -32,7 +32,7 @@ from GridGenerator.parameters import (
 from GridGenerator.topology import (
     build_level_topology,
     connect_voltage_levels,
-    partition_and_connect_radial,
+    plan_radial_feeders,
 )
 
 
@@ -101,28 +101,38 @@ def _pick_slack_bus(
     return slack
 
 
-def _build_level_lines(
+def _plan_level_routes(
     edges: Iterable[tuple[Bus, Bus]],
     cfg: VoltageLevelConfig,
     rng: random.Random,
-    route_ids: Iterator[int],
-) -> List[Line]:
-    """Создаёт трассы и добавляет независимо рассчитанные параллельные цепи."""
-    lines = [
-        create_line_from_edge(start, end, cfg, rng=rng, route_id=next(route_ids))
-        for start, end in edges
-    ]
-    fraction = cfg.parallel_line_fraction
-    if fraction > 0 and lines:
-        n_parallel = max(1, round(fraction * len(lines)))
-        selected = rng.sample(lines, min(n_parallel, len(lines)))
-        lines.extend(
-            create_line_from_edge(
-                original.start_bus, original.end_bus, cfg, rng=rng, route_id=original.route_id
-            )
-            for original in selected
+    sites: dict[int, Site],
+    routes: dict[int, Route],
+    alternatives: Counter[tuple[int, int]],
+) -> list[tuple[Bus, Bus, Route]]:
+    """Прокладывает трассы уровня и намечает параллельные цепи резерва."""
+    planned = []
+    for start, end in edges:
+        pair = min(start.site_id, end.site_id), max(start.site_id, end.site_id)
+        route = plan_route(
+            len(routes) + 1, sites[start.site_id], sites[end.site_id], cfg.line_length_km,
+            rng, alternative=alternatives[pair],
         )
-    return lines
+        routes[route.route_id] = route
+        alternatives[pair] += 1
+        planned.append((start, end, route))
+
+    fraction = cfg.parallel_line_fraction
+    if fraction > 0 and planned:
+        n_parallel = max(1, round(fraction * len(planned)))
+        supply = {SiteRole.SOURCE, SiteRole.SUBSTATION}
+
+        def reserve_priority(connection: tuple[Bus, Bus, Route]) -> tuple[bool, float, float]:
+            start, end, route = connection
+            roles = sites[start.site_id].roles | sites[end.site_id].roles
+            return bool(roles & supply), start.p_load + end.p_load, route.length_km
+
+        planned.extend(sorted(planned, key=reserve_priority, reverse=True)[:n_parallel])
+    return planned
 
 
 def _plan_physical_sites(
@@ -217,28 +227,27 @@ def _plan_physical_sites(
     return connections
 
 
-def _assign_physical_ids(buses: List[Bus], lines: List[Line], profile: GridProfile) -> None:
-    """Объединяет концы трансформаторов в площадки и нумерует цепи и аппараты."""
+def _assign_transformer_sites(
+    buses: List[Bus],
+    transformer_plans: list[tuple[TransformerConfig, list[tuple[Bus, Bus, int]]]],
+    profile: GridProfile,
+) -> set[int]:
+    """Связывает концы будущих аппаратов до размещения площадок."""
     sites = UnionFind(buses)
-    for line in lines:
-        if line.is_transformer:
-            sites.union(line.start_bus, line.end_bus)
+    for _, connections in transformer_plans:
+        for high, low, _ in connections:
+            sites.union(high, low)
     for group in sites.to_sets():
         site_id = min(bus.id for bus in group)
         for bus in group:
             bus.site_id = site_id
 
-    circuits = count(1)
-    equipment = count(1)
+    transformer_sites = set()
     equipment_by_pair = defaultdict(Counter)
-    for line in lines:
-        if line.is_transformer:
-            line.equipment_id = next(equipment)
-            line.site_id = line.start_bus.site_id
-            pair = (line.start_bus.u_nom, line.end_bus.u_nom)
-            equipment_by_pair[pair][line.site_id] += 1
-        else:
-            line.circuit_id = next(circuits)
+    for cfg, connections in transformer_plans:
+        for high, _, units in connections:
+            transformer_sites.add(high.site_id)
+            equipment_by_pair[cfg.from_kv, cfg.to_kv][high.site_id] += units
 
     counts_by_voltage = Counter(bus.u_nom for bus in buses)
     errors = []
@@ -264,6 +273,7 @@ def _assign_physical_ids(buses: List[Bus], lines: List[Line], profile: GridProfi
             ))
     if errors:
         raise ProfileValidationError(errors)
+    return transformer_sites
 
 
 def generate_grid(
@@ -276,15 +286,9 @@ def generate_grid(
 
     Каждый вызов использует собственный генератор случайных чисел.
 
-    Алгоритм:
-        1. Распределяет узлы по уровням напряжения.
-        2. Создаёт узлы (Bus) для каждого уровня.
-        3. Строит внутреннюю топологию каждого уровня.
-        4. Соединяет уровни по заданным парам трансформаторов
-           в порядке убывания напряжений ВН, затем НН.
-        5. Назначает балансирующий (VD) узел.
-        6. Назначает нагрузки и генерацию.
-        7. Собирает :class:`Grid`.
+    Сначала назначает источники и нагрузки, выбирает узлы ввода
+    и размещает площадки. Затем строит топологию с учётом расстояний,
+    прокладывает физические трассы и рассчитывает параметры цепей.
 
     Args:
         bus_count: Общее число узлов сети (>= 2 на уровень).
@@ -332,89 +336,88 @@ def generate_grid(
         all_buses.extend(buses)
         current_id += level_count
 
-    # Уровни НН, топология которых строится при межуровневом соединении
-    # (используется только в режиме radial_overall)
-    radial_lv_kv = {tr_cfg.to_kv for tr_cfg in profile.transformers} if profile.radial_overall else set()
-
-    # 3. Построение внутренней топологии каждого уровня
-    all_lines: List[Line] = []
-    route_ids = count(1)
-
-    for kv, buses in level_buses.items():
-        if kv in radial_lv_kv:
-            # Топология НН-уровня будет построена в шаге 4
-            # вместе с разбиением на группы по подстанциям
-            continue
-        cfg = level_cfg_map[kv]
-        edges = build_level_topology(
-            buses=buses,
-            topology=cfg.topology,
-            ring_density=cfg.ring_density,
-            rng=rng,
-        )
-        all_lines.extend(_build_level_lines(edges, cfg, rng, route_ids))
-
-    # 4. Межуровневые трансформаторы
-    planned_connections = {}
-    if not profile.radial_overall and any(cfg._uses_physical_sites for cfg in profile.transformers):
-        planned_connections = _plan_physical_sites(level_buses, profile.transformers, rng)
-    for tr_cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
-        hv_kv, lv_kv = tr_cfg.from_kv, tr_cfg.to_kv
-
-        if profile.radial_overall:
-            # Радиальный режим: НН-узлы разбиваются на независимые
-            # поддеревья (по одному на трансформаторную подстанцию).
-            # Один трансформатор соединяет корень каждого поддерева
-            # с соответствующим ВН-узлом.  Циклы через трансформаторы
-            # не образуются.
-            lv_internal, tr_edges = partition_and_connect_radial(
-                hv_buses=level_buses[hv_kv],
-                lv_buses=level_buses[lv_kv],
-                fraction=tr_cfg.fraction,
-                rng=rng,
-            )
-            lv_cfg = level_cfg_map[lv_kv]
-            all_lines.extend(_build_level_lines(lv_internal, lv_cfg, rng, route_ids))
-            units = tr_cfg.units_per_site or 1
-            connections = ((hv_bus, lv_bus, units) for hv_bus, lv_bus in tr_edges)
-        elif planned_connections:
-            connections = planned_connections[hv_kv, lv_kv]
-        else:
-            tr_edges_std = connect_voltage_levels(
-                hv_buses=level_buses[hv_kv],
-                lv_buses=level_buses[lv_kv],
-                fraction=tr_cfg.fraction,
-                count_per_node=tr_cfg.count_per_node,
-                rng=rng,
-            )
-            connections = (
-                (hv_bus, lv_bus, tr_cfg.parallel_count) for hv_bus, lv_bus in tr_edges_std
-            )
-
-        for hv_bus, lv_bus, unit_count in connections:
-            for _ in range(unit_count):
-                all_lines.append(create_transformer_line(hv_bus, lv_bus, tr_cfg, rng=rng))
-
-    _assign_physical_ids(all_buses, all_lines, profile)
-
-    # 5. Балансирующий узел
+    # Назначаем источники и потребителей до выбора географических связей.
     slack = _pick_slack_bus(
         level_buses,
         slack_kv=profile.slack_voltage_kv,
         slack_v_pu=profile.slack_v_set_pu,
         rng=rng,
     )
-
-    # 6. Нагрузка и генерация
     for kv, buses in level_buses.items():
         cfg = level_cfg_map[kv]
         assign_loads(buses, cfg, rng=rng)
-        assign_generation(
-            buses, cfg,
-            exclude_ids={slack.id},
-            rng=rng,
-        )
+        assign_generation(buses, cfg, exclude_ids={slack.id}, rng=rng)
 
-    # 7. Сборка Grid
-    grid = Grid(all_buses, all_lines)
-    return grid
+    # Планируем вводы фидеров и взаимное расположение уровней.
+    feeder_groups = {}
+    planned_connections = {}
+    transformer_plans = []
+    if not profile.radial_overall and any(cfg._uses_physical_sites for cfg in profile.transformers):
+        planned_connections = _plan_physical_sites(level_buses, profile.transformers, rng)
+    for cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
+        hv, lv = cfg.from_kv, cfg.to_kv
+        if profile.radial_overall:
+            feeders = plan_radial_feeders(level_buses[hv], level_buses[lv], cfg.fraction, rng=rng)
+            feeder_groups[lv] = [(root, group) for _, root, group in feeders]
+            connections = [(start, root, cfg.units_per_site or 1) for start, root, _ in feeders]
+        elif planned_connections:
+            connections = planned_connections[hv, lv]
+        else:
+            pairs = connect_voltage_levels(
+                hv_buses=level_buses[hv],
+                lv_buses=level_buses[lv],
+                fraction=cfg.fraction,
+                count_per_node=cfg.count_per_node,
+                rng=rng,
+            )
+            connections = [(start, end, cfg.parallel_count) for start, end in pairs]
+        transformer_plans.append((cfg, connections))
+
+    transformer_sites = _assign_transformer_sites(all_buses, transformer_plans, profile)
+    sites = place_sites(
+        level_buses, level_cfg_map, feeder_groups, transformer_sites, profile.radial_overall, rng,
+    )
+
+    # Пары шин выбираются на основе расположения площадок.
+    level_edges = []
+    for kv, buses in level_buses.items():
+        cfg = level_cfg_map[kv]
+        edges = []
+        for root, group in feeder_groups.get(kv, [(None, buses)]):
+            edges.extend(build_level_topology(
+                buses=group,
+                topology=cfg.topology,
+                ring_density=cfg.ring_density,
+                rng=rng,
+                sites=sites,
+                preferred_root=root,
+                length_km=cfg.line_length_km,
+            ))
+        level_edges.append((cfg, edges))
+
+    routes: dict[int, Route] = {}
+    alternatives: Counter[tuple[int, int]] = Counter()
+    route_plans = [
+        (cfg, _plan_level_routes(edges, cfg, rng, sites, routes, alternatives))
+        for cfg, edges in level_edges
+    ]
+
+    # Параметры цепей рассчитываются после выбора всех трасс.
+    all_lines = [
+        create_line_from_edge(start, end, cfg, rng=rng, route=route)
+        for cfg, connections in route_plans
+        for start, end, route in connections
+    ]
+    for index, line in enumerate(all_lines, start=1):
+        line.circuit_id = index
+
+    equipment_ids = count(1)
+    for cfg, connections in transformer_plans:
+        for start, end, unit_count in connections:
+            for _ in range(unit_count):
+                line = create_transformer_line(start, end, cfg, rng=rng)
+                line.equipment_id = next(equipment_ids)
+                line.site_id = start.site_id
+                all_lines.append(line)
+
+    return Grid(all_buses, all_lines, sites=sites.values(), routes=routes.values())

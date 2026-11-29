@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
 import warnings
 
 import networkx as nx
 from networkx.utils import UnionFind
 
 from GridGenerator.model.bus import Bus
+from GridGenerator.model.geography import Route, Site
 from GridGenerator.model.line import Line
 
 
@@ -38,8 +40,38 @@ class Grid:
         "_graph_cache", "_route_graph_cache",
     )
 
-    def __init__(self, bus_list: Iterable[Bus], line_list: Iterable[Line]):
+    def __init__(
+        self, bus_list: Iterable[Bus], line_list: Iterable[Line], *,
+        sites: Iterable[Site] = (), routes: Iterable[Route] = (),
+    ):
+        self._sites: dict[int, Site] = {}
+        for site in sites:
+            if site.site_id in self._sites:
+                raise ValueError(f"Duplicate site ID {site.site_id}")
+            self._sites[site.site_id] = site
+
+        self._routes: dict[int, Route] = {}
+        for route in routes:
+            if route.route_id in self._routes:
+                raise ValueError(f"Duplicate route ID {route.route_id}")
+            start = self._sites.get(route.start_site_id)
+            end = self._sites.get(route.end_site_id)
+            if start is None or end is None:
+                raise ValueError(f"Route {route.route_id} endpoints must reference known sites")
+            if (route.points_km[0], route.points_km[-1]) != (start.point_km, end.point_km):
+                raise ValueError(f"Route {route.route_id} geometry must end at its sites")
+            self._routes[route.route_id] = route
         self._install_structure(bus_list, line_list)
+
+    @property
+    def sites(self) -> Mapping[int, Site]:
+        """Физические площадки по идентификатору."""
+        return MappingProxyType(self._sites)
+
+    @property
+    def routes(self) -> Mapping[int, Route]:
+        """Физические трассы по идентификатору."""
+        return MappingProxyType(self._routes)
 
     def _install_structure(self, buses: Iterable[Bus], lines: Iterable[Line]) -> None:
         self._bus_list: list[Bus] = []
@@ -72,6 +104,8 @@ class Grid:
         state.pop("cycle_list", None)
         for field_name in self._DERIVED_FIELDS:
             state.pop(field_name, None)
+        state.setdefault("_sites", {})
+        state.setdefault("_routes", {})
         self.__dict__.update(state)
         self._install_structure(buses, lines)
         self._cycle_cache = cached_cycles
@@ -179,6 +213,9 @@ class Grid:
         route_id = None if line.is_transformer else line.route_id
         if route_id is not None:
             route_ends = frozenset((self._route_node(start), self._route_node(end)))
+            route = self._routes.get(route_id)
+            if route is not None and route_ends != frozenset((route.start_site_id, route.end_site_id)):
+                raise ValueError(f"Route {route_id} does not join the sites of buses {start.id} and {end.id}")
             existing_ends = self._route_ends.get(route_id)
             if existing_ends is not None and existing_ends != route_ends:
                 raise ValueError(f"Route {route_id} has inconsistent endpoints at buses {start.id} and {end.id}")
@@ -213,7 +250,10 @@ class Grid:
 
     def _install_route_graph(self) -> nx.MultiGraph:
         graph = nx.MultiGraph()
-        graph.add_nodes_from(self._route_node(bus) for bus in self._bus_list)
+        graph.add_nodes_from(
+            (node, {"site": self._sites.get(node)})
+            for node in dict.fromkeys(self._route_node(bus) for bus in self._bus_list)
+        )
         circuits = {}
         for ordinal, line in enumerate(self._line_list, start=1):
             if line.is_transformer:
@@ -224,7 +264,11 @@ class Grid:
                 circuits[key] = (start, end, [])
             circuits[key][2].append(line)
         for key, (start, end, lines) in circuits.items():
-            graph.add_edge(start, end, key=key, route_id=lines[0].route_id, lines=tuple(lines))
+            route_id = lines[0].route_id
+            graph.add_edge(
+                start, end, key=key, route_id=route_id,
+                route=self._routes.get(route_id), lines=tuple(lines),
+            )
         return nx.freeze(graph)
 
     def create_cycle_list(self) -> list[Cycle]:

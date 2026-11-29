@@ -11,7 +11,7 @@ import math
 import random
 from typing import List, Optional, Set, Tuple
 
-from GridGenerator.model import BranchKind, Bus, BusType, Line
+from GridGenerator.model import BranchKind, Bus, BusType, Line, Route
 
 from GridGenerator.grid_profile import (
     TransformerConfig,
@@ -35,12 +35,12 @@ def create_line_from_edge(
     level_cfg: VoltageLevelConfig,
     *,
     rng: random.Random,
-    route_id: int | None = None,
+    route: Route,
 ) -> Line:
     """Создаёт линию с параметрами уровня напряжения.
 
     Параметры ``R``, ``X``, ``B`` вычисляются как произведение
-    удельных величин (Ом/км, См/км) на случайную длину сегмента.
+    удельных величин (Ом/км, См/км) на длину физической трассы.
     Знак ``B`` сохраняется из профиля: отрицательный — ёмкостная
     проводимость, положительный — индуктивная. Это полная проводимость
     шунта линии; на каждом конце П-схемы учитывается её половина.
@@ -49,13 +49,13 @@ def create_line_from_edge(
         start_bus: Начальный узел.
         end_bus: Конечный узел.
         level_cfg: Конфигурация уровня напряжения.
-        route_id: Идентификатор трассы линии.
+        route: Общая физическая трасса цепей.
         rng: Генератор случайных чисел текущей сети.
 
     Returns:
         Объект :class:`Line` с заполненными параметрами.
     """
-    length_km = _uniform(level_cfg.line_length_km, rng=rng)
+    length_km = route.length_km
     r0 = _uniform(level_cfg.line_r0, rng=rng)
     x0 = _uniform(level_cfg.line_x0, rng=rng)
     b0 = _uniform(level_cfg.line_b0, rng=rng)
@@ -74,7 +74,7 @@ def create_line_from_edge(
         b=b,
         kt=1,
         kind=BranchKind.LINE,
-        route_id=route_id,
+        route_id=route.route_id,
     )
 
 

@@ -35,7 +35,7 @@ from GridGenerator.grid_profile import (
     TransformerConfig,
     VoltageLevelConfig,
 )
-from GridGenerator.model import BranchKind
+from GridGenerator.model import BranchKind, Route, Site, SiteRole
 from GridGenerator.profiles import (
     PROFILE_CATALOG,
     get_profile,
@@ -59,6 +59,9 @@ __all__ = [
     "VoltageLevelConfig",
     "TransformerConfig",
     "BranchKind",
+    "Route",
+    "Site",
+    "SiteRole",
     # Каталог профилей
     "get_profile",
     "PROFILE_CATALOG",

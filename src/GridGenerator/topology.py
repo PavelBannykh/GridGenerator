@@ -7,11 +7,13 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from collections.abc import Callable, Mapping
+import math
 import random
 from typing import List, Set, Tuple
 
 from GridGenerator.grid_profile import Topology, _transformer_hv_count, _topology_density_error
-from GridGenerator.model import Bus
+from GridGenerator.model import Bus, BusType, Site, SiteRole
 
 
 def _build_random_tree(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]]:
@@ -81,6 +83,7 @@ def _add_chords(
     density: float,
     *,
     rng: random.Random,
+    priority: Callable[[Bus, Bus], tuple[float, float]] | None = None,
 ) -> List[Tuple[Bus, Bus]]:
     """Добавляет перемычки (хорды) к существующей топологии.
 
@@ -116,13 +119,56 @@ def _add_chords(
     # Получаем число свободных пар, предшествующих каждой занятой.
     free_before_occupied = [rank - index for index, rank in enumerate(sorted(occupied))]
     new_edges: List[Tuple[Bus, Bus]] = []
-    for free_rank in rng.sample(range(free_pairs), n_chords):
+    pool_size = min(free_pairs, 8 * n_chords) if priority else n_chords
+    for free_rank in rng.sample(range(free_pairs), pool_size):
         rank = free_rank + bisect_right(free_before_occupied, free_rank)
         i = bisect_right(row_starts, rank) - 1
         j = i + 1 + rank - row_starts[i]
         new_edges.append((buses[i], buses[j]))
 
-    return new_edges
+    if priority is not None:
+        new_edges.sort(key=lambda edge: priority(*edge))
+    return new_edges[:n_chords]
+
+
+def _geographic_tree(
+    buses: List[Bus], root: Bus, point: Callable[[Bus], tuple[float, float]],
+    priority: Callable[[Bus, Bus], tuple[float, float]], rng: random.Random,
+) -> List[Tuple[Bus, Bus]]:
+    connected = [root]
+    edges = []
+    origin = point(root)
+    for bus in sorted((bus for bus in buses if bus is not root), key=lambda bus: math.dist(origin, point(bus))):
+        # Для крупного уровня выбираем из локального предыдущего участка
+        # и выборки остального дерева. Не храним матрицу расстояний.
+        candidates = connected
+        if len(connected) > 64:
+            earlier = rng.sample(range(len(connected) - 32), 32)
+            candidates = connected[-32:] + [connected[index] for index in earlier]
+        parent = min(candidates, key=lambda other: priority(other, bus))
+        edges.append((parent, bus))
+        connected.append(bus)
+    return edges
+
+
+def _geographic_ring(
+    buses: List[Bus], root: Bus, point: Callable[[Bus], tuple[float, float]],
+) -> List[Tuple[Bus, Bus]]:
+    positions = {bus: point(bus) for bus in buses}
+    cx = math.fsum(x for x, _ in positions.values()) / len(buses)
+    cy = math.fsum(y for _, y in positions.values()) / len(buses)
+
+    def bearing(bus: Bus) -> tuple[float, float]:
+        x, y = positions[bus]
+        return math.atan2(y - cy, x - cx), math.hypot(x - cx, y - cy)
+
+    ring = sorted(buses, key=bearing)
+    pivot = ring.index(root)
+    ring = ring[pivot:] + ring[:pivot]
+    edges = list(zip(ring, ring[1:]))
+    if len(ring) > 2:
+        edges.append((ring[-1], ring[0]))
+    return edges
 
 
 def build_level_topology(
@@ -131,6 +177,9 @@ def build_level_topology(
     ring_density: float,
     *,
     rng: random.Random,
+    sites: Mapping[int, Site] | None = None,
+    preferred_root: Bus | None = None,
+    length_km: tuple[float, float] = (0.0, math.inf),
 ) -> List[Tuple[Bus, Bus]]:
     """Строит топологию для одного уровня напряжения.
 
@@ -139,6 +188,9 @@ def build_level_topology(
         topology: Тип топологии или соответствующая строка.
         ring_density: Плотность дополнительных перемычек.
         rng: Генератор случайных чисел текущей сети.
+        sites: Физические площадки, если геометрия уже запланирована.
+        preferred_root: Точка питания уровня или корень фидера.
+        length_km: Целевой диапазон физических длин ветвей.
 
     Returns:
         Список рёбер ``(bus_a, bus_b)`` уровня.
@@ -152,13 +204,51 @@ def build_level_topology(
     if len(buses) < 2:
         return []
 
-    if topology == Topology.RING:
-        base_edges = _build_ring(buses, rng=rng)
-    else:
-        base_edges = _build_random_tree(buses, rng=rng)
+    if sites is None:
+        base = _build_ring(buses, rng=rng) if topology == Topology.RING else _build_random_tree(buses, rng=rng)
+        return base + _add_chords(buses, base, density=ring_density, rng=rng)
 
-    chords = _add_chords(buses, base_edges, density=ring_density, rng=rng)
-    return base_edges + chords
+    positions = {bus: sites[bus.site_id].point_km for bus in buses}
+    point = positions.__getitem__
+    supply_roles = {SiteRole.SOURCE, SiteRole.SUBSTATION}
+    supplying = {bus for bus in buses if sites[bus.site_id].roles & supply_roles}
+    lower, upper = length_km
+
+    def priority(start: Bus, end: Bus) -> tuple[float, float]:
+        distance = math.dist(point(start), point(end))
+        # Локальные связи предпочтительны; при близких длинах узлы
+        # с источником или трансформацией дают более полезные пути питания.
+        benefit = 0.85 if start in supplying or end in supplying else 1.0
+        return max(0.0, distance - upper), max(distance, lower) * benefit
+
+    root = preferred_root if preferred_root is not None else max(
+        buses, key=lambda bus: (bus.type == BusType.VD, bus.type == BusType.PV,
+                                SiteRole.SUBSTATION in sites[bus.site_id].roles, bus.p_load),
+    )
+    if topology == Topology.RING:
+        base = _geographic_ring(buses, root, point)
+    else:
+        base = _geographic_tree(buses, root, point, priority, rng)
+
+    degree = {bus: 0 for bus in buses}
+    for start, end in base:
+        degree[start] += 1
+        degree[end] += 1
+
+    def reserve_priority(start: Bus, end: Bus) -> tuple[float, float]:
+        overflow, cost = priority(start, end)
+        # Резерв в первую очередь получают слабо связанные узлы.
+        return overflow, cost * (1.0 + 0.1 * min(degree[start], degree[end]))
+
+    return base + _add_chords(buses, base, density=ring_density, rng=rng, priority=reserve_priority)
+
+
+def _select_supply_buses(buses: List[Bus], size: int, rng: random.Random) -> List[Bus]:
+    sources = [bus for bus in buses if bus.type in (BusType.VD, BusType.PV)]
+    if len(sources) >= size:
+        return rng.sample(sources, size)
+    other_buses = [bus for bus in buses if bus.type not in (BusType.VD, BusType.PV)]
+    return rng.sample(sources, len(sources)) + rng.sample(other_buses, size - len(sources))
 
 
 def connect_voltage_levels(
@@ -193,7 +283,7 @@ def connect_voltage_levels(
         return []
 
     n_hv_connected = _transformer_hv_count(len(hv_buses), fraction)
-    selected_hv = rng.sample(hv_buses, min(n_hv_connected, len(hv_buses)))
+    selected_hv = _select_supply_buses(hv_buses, min(n_hv_connected, len(hv_buses)), rng)
 
     edges: List[Tuple[Bus, Bus]] = []
     used_lv: Set[int] = set()
@@ -213,66 +303,30 @@ def connect_voltage_levels(
     return edges
 
 
-def partition_and_connect_radial(
+def plan_radial_feeders(
     hv_buses: List[Bus],
     lv_buses: List[Bus],
     fraction: float,
     *,
     rng: random.Random,
-) -> Tuple[List[Tuple[Bus, Bus]], List[Tuple[Bus, Bus]]]:
-    """Разбивает НН-узлы на группы и строит радиальную топологию.
+) -> list[tuple[Bus, Bus, list[Bus]]]:
+    """Распределяет шины НН по фидерам и выбирает трансформаторные вводы.
 
-    Каждая группа образует независимое радиальное дерево (фидер
-    0,4 кВ), корень которого соединяется с одним ВН-узлом через
-    трансформаторную связь.  При условии, что ВН-уровень тоже
-    является деревом, итоговая межуровневая топология радиальна:
-    циклы через трансформаторы не образуются.
-
-    Число групп и подключённых шин ВН равно
-    ``min(n_lv, max(1, round(fraction * n_hv)))``. При нулевой доле
-    сохраняется одна группа, половины округляются к ближайшему чётному.
-    Каждую группу подключает один аппарат.
-
-    Args:
-        hv_buses: Узлы высшего напряжения.
-        lv_buses: Узлы низшего напряжения.
-        fraction: Доля ВН-узлов, от которых идут трансформаторы.
-        rng: Генератор случайных чисел текущей сети.
-
-    Returns:
-        Кортеж ``(lv_edges, trafo_edges)``:
-        - ``lv_edges`` — рёбра внутри НН-уровня (лес деревьев);
-        - ``trafo_edges`` — трансформаторные рёбра
-          ``(hv_bus, lv_root)``, по одному на группу.
+    Число вводов ограничено числом шин НН. В каждом фидере шина с
+    источником или наибольшим спросом соседствует с питающей шиной ВН.
+    Геометрия и внутригрупповые линии будут построены после этого.
     """
     if not hv_buses or not lv_buses:
-        return [], []
+        return []
 
-    n_substations = min(len(lv_buses), _transformer_hv_count(len(hv_buses), fraction))
-
-    # Перемешиваем НН-узлы и равномерно распределяем по группам
-    shuffled_lv = list(lv_buses)
-    rng.shuffle(shuffled_lv)
-
-    groups: List[List[Bus]] = [[] for _ in range(n_substations)]
-    for idx, bus in enumerate(shuffled_lv):
-        groups[idx % n_substations].append(bus)
-
-    # Строим радиальное дерево внутри каждой группы
-    lv_edges: List[Tuple[Bus, Bus]] = []
-    group_roots: List[Bus] = []
-    for group in groups:
-        if not group:
-            continue
-        tree_edges = _build_random_tree(group, rng=rng)
-        lv_edges.extend(tree_edges)
-        group_roots.append(group[0])
-
-    # Каждой группе назначаем уникальный ВН-узел
-    n_pick = min(len(group_roots), len(hv_buses))
-    selected_hv = rng.sample(hv_buses, n_pick)
-    trafo_edges: List[Tuple[Bus, Bus]] = [
-        (hv, root) for hv, root in zip(selected_hv, group_roots)
-    ]
-
-    return lv_edges, trafo_edges
+    n_feeders = min(len(lv_buses), _transformer_hv_count(len(hv_buses), fraction))
+    shuffled_lv = rng.sample(lv_buses, len(lv_buses))
+    selected_hv = _select_supply_buses(hv_buses, n_feeders, rng)
+    feeders = []
+    for index, hv_bus in enumerate(selected_hv):
+        members = shuffled_lv[index::n_feeders]
+        root = max(members, key=lambda bus: (
+            bus.type in (BusType.VD, BusType.PV), bus.p_load,
+        ))
+        feeders.append((hv_bus, root, members))
+    return feeders
