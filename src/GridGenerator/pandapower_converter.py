@@ -8,14 +8,16 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from types import ModuleType
 from typing import TYPE_CHECKING
-
-import pandapower as pp
 
 from GridGenerator.line_equivalents import line_sections_km
 from GridGenerator.model import Bus, BusType, Grid, Line
+from GridGenerator.optional_dependencies import import_optional
 
 if TYPE_CHECKING:
+    import pandapower as pp
+
     from GridGenerator.reactive import TapChanger
 
 __all__ = ["ConversionMap", "grid_to_pandapower"]
@@ -105,6 +107,7 @@ def grid_to_pandapower(
         compliance with voltage, current or reactive-power limits.
 
     Raises:
+        MissingDependencyError: pandapower is absent from the current interpreter.
         ValueError: Invalid frequency/base power, voltage or ratio; an
             ordinary line connects different nominal voltage levels; or
             a transformer has a negative series reactance.
@@ -113,6 +116,7 @@ def grid_to_pandapower(
     A three-winding transformer is converted to three winding equivalents
     using their individual nameplate ratings.
     """
+    pp = import_optional("pandapower", "pandapower")
     for name, value in (("f_hz", f_hz), ("sn_mva", sn_mva)):
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and positive")
@@ -151,7 +155,7 @@ def grid_to_pandapower(
         if bus.p_load != 0 or bus.q_load != 0:
             pp.create_load(net, index, p_mw=bus.p_load, q_mvar=bus.q_load,
                            name=f"Load {bus.id}")
-        _create_shunt(net, index, bus.g_sh, bus.b_sh, f"Shunt {bus.id}")
+        _create_shunt(pp, net, index, bus.g_sh, bus.b_sh, f"Shunt {bus.id}")
 
     if plan is not None:
         bus_indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
@@ -181,7 +185,7 @@ def grid_to_pandapower(
                     tap = None
                 else:
                     tap_side = "hv" if line.start_bus.u_nom >= line.end_bus.u_nom else "lv"
-            index = _create_transformer(net, line, start, end, tap=tap, tap_side=tap_side)
+            index = _create_transformer(pp, net, line, start, end, tap=tap, tap_side=tap_side)
             if tap is not None:
                 mapping.tap_changer_to_pp[tap.equipment_id] = (
                     *mapping.tap_changer_to_pp.get(tap.equipment_id, ()), index,
@@ -190,7 +194,7 @@ def grid_to_pandapower(
             # An internal pandapower magnetizing branch would change its
             # location and cannot preserve a capacitive shunt in pp 3.x.
             shunt = _create_shunt(
-                net, start, line.g, line.b, f"Trafo shunt {line.start_bus.id}-{line.end_bus.id}",
+                pp, net, start, line.g, line.b, f"Trafo shunt {line.start_bus.id}-{line.end_bus.id}",
                 equipment_id=line.equipment_id,
             )
             if shunt is not None:
@@ -207,7 +211,7 @@ def grid_to_pandapower(
                 length_km = route.length_km if route is not None else 1.0
             if not math.isfinite(length_km) or length_km <= 0:
                 raise ValueError("Line length must be finite and positive")
-            index = _create_line_sections(net, mapping, line, start, end, length_km, f_hz)
+            index = _create_line_sections(pp, net, mapping, line, start, end, length_km, f_hz)
         mapping.line_to_pp[line] = index
 
     for equipment_id, group in grid.transformer_groups.items():
@@ -217,7 +221,7 @@ def grid_to_pandapower(
 
 
 def _create_line_sections(
-    net: pp.pandapowerNet, mapping: ConversionMap, line: Line, start: int, end: int,
+    backend: ModuleType, net: pp.pandapowerNet, mapping: ConversionMap, line: Line, start: int, end: int,
     length_km: float, f_hz: float,
 ) -> int:
     lengths = line_sections_km(line, length_km)
@@ -242,9 +246,9 @@ def _create_line_sections(
             name = f"{base_name} section {segment}/{len(lengths)}"
             metadata = dict(identifiers, section_index=segment, section_count=len(lengths))
             if segment < len(lengths):
-                segment_end = pp.create_bus(net, vn_kv=line.start_bus.u_nom, name=f"{name} end")
+                segment_end = backend.create_bus(net, vn_kv=line.start_bus.u_nom, name=f"{name} end")
                 mapping.section_bus_indices.add(segment_end)
-        index = pp.create_line_from_parameters(
+        index = backend.create_line_from_parameters(
             net, from_bus=segment_start, to_bus=segment_end, length_km=length,
             name=name, **per_km, **metadata,
         )
@@ -256,19 +260,20 @@ def _create_line_sections(
 
 
 def _create_shunt(
-    net: pp.pandapowerNet, bus: int, g: float, b: float, name: str, *, equipment_id: int | None = None,
+    backend: ModuleType, net: pp.pandapowerNet, bus: int, g: float, b: float, name: str, *,
+    equipment_id: int | None = None,
 ) -> int | None:
     if g == 0 and b == 0:
         return None
     voltage = float(net.bus.at[bus, "vn_kv"])
-    return pp.create_shunt(
+    return backend.create_shunt(
         net, bus, p_mw=g * voltage**2, q_mvar=b * voltage**2, vn_kv=voltage, name=name,
         **({"equipment_id": equipment_id} if equipment_id is not None else {}),
     )
 
 
 def _create_transformer(
-    net: pp.pandapowerNet, line: Line, start: int, end: int, *,
+    backend: ModuleType, net: pp.pandapowerNet, line: Line, start: int, end: int, *,
     tap: TapChanger | None = None, tap_side: str | None = None,
 ) -> int:
     """Preserve start-referred impedance and the actual voltage ratio."""
@@ -310,7 +315,7 @@ def _create_transformer(
             tap_min=tap.min_position, tap_max=tap.max_position,
             tap_step_percent=tap.step_percent, tap_changer_type="Ratio",
         )
-    return pp.create_transformer_from_parameters(
+    return backend.create_transformer_from_parameters(
         net, hv_bus=hv, lv_bus=lv, sn_mva=transformer_base_mva,
         vn_hv_kv=vn_hv, vn_lv_kv=vn_lv,
         vkr_percent=r_hv / z_base * 100,

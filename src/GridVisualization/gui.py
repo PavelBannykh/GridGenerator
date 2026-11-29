@@ -17,6 +17,7 @@ from matplotlib.figure import Figure
 from GridGenerator import PROFILE_CATALOG, Topology, generate_grid, get_profile
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import Grid
+from GridGenerator.optional_dependencies import MissingDependencyError
 from GridGenerator.pandapower_export import export_grid_pandapower
 from GridGenerator.power_flow import (
     PowerFlowIncompleteResultError,
@@ -60,7 +61,16 @@ _OPERATING_UNITS = {"pu": "о.е.", "MW": "МВт", "Mvar": "Мвар", "%": "%"
 _OPERATING_BOUNDS = {"lower": "≥ ", "upper": "≤ ", "absolute": "± "}
 
 
+def _missing_dependency_message(error):
+    return (
+        f"Не установлен пакет {error.package}. Установите дополнение {error.extra} "
+        f"для текущего Python следующей командой в PowerShell.\n\n{error.install_command}"
+    )
+
+
 def _power_flow_message(error):
+    if isinstance(error, MissingDependencyError):
+        return _missing_dependency_message(error)
     if isinstance(error, PowerFlowNonConvergenceError):
         iterations = error.iterations if error.iterations is not None else error.max_iterations
         return f"Расчёт режима не сошёлся (число итераций {iterations}). Измените масштаб нагрузки или seed."
@@ -71,8 +81,6 @@ def _power_flow_message(error):
         if error.section_voltages_pu:
             return "В расчёте получено неположительное напряжение. Проверьте параметры длинных линий и шин."
         return f"В расчёте получено неположительное напряжение. Проверьте шины {buses}."
-    if isinstance(error.__cause__, ImportError):
-        return 'Для расчёта установите зависимости GUI командой python -m pip install ".[gui]".'
     return f"Не удалось рассчитать режим.\n{error}"
 
 
@@ -472,7 +480,12 @@ class GridGeneratorApp:
             else:
                 self.status_var.set("Не удалось создать схему. Проверьте параметры и повторите попытку.")
                 title = "Ошибка генерации"
-            message = _power_flow_message(error) if operation == "power_flow" else str(error)
+            if operation == "power_flow":
+                message = _power_flow_message(error)
+            elif isinstance(error, MissingDependencyError):
+                message = _missing_dependency_message(error)
+            else:
+                message = str(error)
             messagebox.showerror(title, message, parent=self.root)
         finally:
             self._set_busy(False)
@@ -566,6 +579,9 @@ class GridGeneratorApp:
                 "Ошибка экспорта", "Нет доступа к файлу. Закройте его в Excel или выберите другую папку.",
                 parent=self.root,
             )
+        except MissingDependencyError as error:
+            self.status_var.set("Не удалось сохранить XLSX.")
+            messagebox.showerror("Ошибка экспорта", _missing_dependency_message(error), parent=self.root)
         except Exception as error:
             self.status_var.set("Не удалось сохранить XLSX.")
             messagebox.showerror("Ошибка экспорта", str(error), parent=self.root)

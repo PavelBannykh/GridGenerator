@@ -8,6 +8,7 @@ import math
 from typing import TYPE_CHECKING
 
 from GridGenerator.model import Grid, Line
+from GridGenerator.optional_dependencies import import_optional
 from GridGenerator.power_flow_checks import OperatingViolation, PowerBalance, check_operating_point
 
 if TYPE_CHECKING:
@@ -244,7 +245,10 @@ def solve_power_flow(
     *,
     configure_net: Callable[[pp.pandapowerNet, ConversionMap], None] | None = None,
 ) -> PowerFlowResult:
-    """Convert a fresh network, apply explicit scaling and solve with Newton–Raphson."""
+    """Convert and solve a fresh network with explicit operating-point scaling.
+
+    Raises MissingDependencyError when pandapower is absent.
+    """
     net, mapping = _prepare_power_flow(grid, settings)
     if configure_net is not None:
         configure_net(net, mapping)
@@ -253,12 +257,7 @@ def solve_power_flow(
 
 def _prepare_power_flow(grid: Grid, settings: PowerFlowSettings) -> tuple[pp.pandapowerNet, ConversionMap]:
     """Convert and scale a pristine network before any AC solver or controller runs."""
-    try:
-        from GridGenerator.pandapower_converter import grid_to_pandapower
-    except ImportError as error:
-        raise PowerFlowError(
-            "Pandapower is required for AC power flow. Install GridGenerator's pandapower extra."
-        ) from error
+    from GridGenerator.pandapower_converter import grid_to_pandapower
 
     net, mapping = grid_to_pandapower(grid)
     net.load.loc[:, ["p_mw", "q_mvar"]] *= settings.load_multiplier
@@ -273,7 +272,7 @@ def _prepare_power_flow(grid: Grid, settings: PowerFlowSettings) -> tuple[pp.pan
 def _solve_prepared_power_flow(
     grid: Grid, settings: PowerFlowSettings, net: pp.pandapowerNet, mapping: ConversionMap,
 ) -> PowerFlowResult:
-    import pandapower as pp
+    pp = import_optional("pandapower", "pandapower")
     from pandapower.topology import unsupplied_buses
 
     # A compound residual across all buses can otherwise exceed the
