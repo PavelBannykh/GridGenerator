@@ -9,13 +9,18 @@ import random
 
 from GridGenerator.grid_profile import VoltageLevelConfig
 from GridGenerator.model import Bus, RouteRole, Site, SiteRole
-from GridGenerator.topology import build_level_topology
+from GridGenerator.topology import _transformer_hv_count, build_level_topology
 
 
 MAIN_TRUNK_MIN_KM = 150.0
 MAIN_TRUNK_MAX_KM = 500.0
 
 type RouteSpec = tuple[RouteRole, float | None]
+
+
+def m5_receiving_count(hv_count: int, fraction: float) -> int:
+    """Ограничивает число вводов района половиной шин ВН с округлением."""
+    return min(_transformer_hv_count(hv_count, fraction), _transformer_hv_count(hv_count, 0.5))
 
 
 def select_m5_connections(
@@ -27,20 +32,28 @@ def select_m5_connections(
     units_per_pair: int,
     rng: random.Random,
 ) -> list[tuple[Bus, Bus, None, int]]:
-    """Выбирает отдельные вводы 110 кВ только в приёмном районе.
+    """Выбирает вводы приёмного района, затем отдельные ранние вводы.
 
     Первый ввод принадлежит конечной площадке главного хода.
     Каждой выбранной шине 220 кВ соответствует своя площадка
     со своим вводом 110 кВ и заданным числом аппаратов.
+    Вводы сверх ёмкости приёмного района обслуживают отдельные
+    шины НН на площадках главного хода.
     """
-    count = max(1, round(fraction * len(hv_buses)))
-    receiving_candidates = [bus for bus in hv_buses if bus is not origin]
-    if count > len(receiving_candidates):
-        raise ValueError("M5 needs an independent 220 kV source bus outside the receiving district.")
+    count = _transformer_hv_count(len(hv_buses), fraction)
     if count > len(lv_buses):
-        raise ValueError("M5 needs one 110 kV inlet bus for each receiving site.")
-    receiving = rng.sample(receiving_candidates, count)
-    inlets = rng.sample(lv_buses, count)
+        raise ValueError("M5 needs one 110 kV inlet bus per selected 220 kV bus.")
+    district_count = m5_receiving_count(len(hv_buses), fraction)
+    receiving = rng.sample([bus for bus in hv_buses if bus is not origin], district_count)
+    inlets = rng.sample(lv_buses, district_count)
+    auxiliary_count = count - district_count
+    if auxiliary_count:
+        receiving_set = set(receiving)
+        inlet_set = set(inlets)
+        receiving.extend(rng.sample([bus for bus in hv_buses if bus not in receiving_set], auxiliary_count))
+        unused = [bus for bus in lv_buses if bus not in inlet_set]
+        unused.sort(key=lambda bus: (bus.p_load, bus.q_load, bus.id))
+        inlets.extend(unused[:auxiliary_count])
     return [(high, low, None, units_per_pair) for high, low in zip(receiving, inlets, strict=True)]
 
 
