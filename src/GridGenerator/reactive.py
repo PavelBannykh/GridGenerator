@@ -1,4 +1,4 @@
-"""Physical reactor banks and on-load regulating windings for regional grids."""
+"""Шунтирующие устройства и регулирование под нагрузкой."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class ReactorBank:
-    """Switchable three-phase inductive steps, rated at the bus nominal voltage."""
+    """Ступени трёхфазного реактора при номинальном напряжении шины."""
 
     bus_id: int
     step_mvar: float
@@ -36,7 +36,7 @@ class ReactorBank:
 
 @dataclass(frozen=True, slots=True)
 class CapacitorBank:
-    """Switchable three-phase capacitive steps, rated at nominal voltage."""
+    """Ступени трёхфазного конденсатора при номинальном напряжении."""
 
     bus_id: int
     step_mvar: float
@@ -57,7 +57,7 @@ class CapacitorBank:
 
 @dataclass(frozen=True, slots=True)
 class TapChanger:
-    """Physical ratio positions measured relative to the transformer model ratio."""
+    """Положения регулятора относительно коэффициента трансформации модели."""
 
     equipment_id: int
     side: str
@@ -80,7 +80,7 @@ class TapChanger:
             self.min_position <= self.neutral <= self.max_position
             and self.min_position <= self.initial_position <= self.max_position
             and isfinite(self.step_percent)
-            and 0 < self.step_percent
+            and self.step_percent > 0
             and (self.neutral - self.min_position) * self.step_percent < 100
         ):
             raise ValueError("Invalid tap changer range or initial position")
@@ -104,7 +104,7 @@ class ReactivePlan:
             object.__setattr__(self, name, devices)
 
 
-_BANK_STEPS_MVAR = {110: 2.5, 220: 5.0, 330: 10.0, 500: 15.0, 750: 22.0}
+_BANK_STEPS_MVAR: dict[float, float] = {110: 2.5, 220: 5.0, 330: 10.0, 500: 15.0, 750: 22.0}
 
 
 def plan_reactive_devices(
@@ -115,10 +115,10 @@ def plan_reactive_devices(
     radial_transfer: bool = False,
     urban_supply: bool = False,
 ) -> ReactivePlan:
-    """Size sectionalized shunts from each circuit's local charging contribution."""
+    """Подбирает ступени шунтов по местной зарядной мощности цепей."""
     from GridGenerator.line_equivalents import line_pi_parameters
 
-    charging = defaultdict(float)
+    charging: defaultdict[Bus, float] = defaultdict(float)
     taps = {}
     incoming = set()
     for line in lines:
@@ -153,24 +153,24 @@ def plan_reactive_devices(
     capacitors = []
     for bus in buses:
         charge = charging[bus]
-        step = _BANK_STEPS_MVAR.get(bus.u_nom)
+        bank_step = _BANK_STEPS_MVAR.get(bus.u_nom)
         if bus.u_nom == 110 and bus.q_load >= 1.25:
             capacitors.append(CapacitorBank(bus.id, 2.5, ceil(bus.q_load * 1.6 / 2.5), 0))
         elif radial_transfer and bus in incoming:
             capacitors.append(CapacitorBank(bus.id, 2.5, 3, 0))
-        if step is None or (charge < step / 2 and bus is not boundary):
+        if bank_step is None or (charge < bank_step / 2 and bus is not boundary):
             continue
-        # Spare steps allow correction of local voltage and cumulative Q errors.
-        reserve = max(3 * step, charge * 0.28)
+        # Запас ступеней позволяет корректировать напряжение и суммарный обмен Q.
+        reserve = max(3 * bank_step, charge * 0.28)
         if bus is boundary:
             reserve += total_charging * 0.06
-        maximum = ceil((charge + reserve) / step)
+        maximum = ceil((charge + reserve) / bank_step)
         participation = 0.96 if not radial_transfer or bus is boundary else 0.67
         nominal = max(0.0, participation * charge - bus.q_load)
-        reactors.append(ReactorBank(bus.id, step, maximum, min(maximum, round(nominal / step))))
+        reactors.append(ReactorBank(bus.id, bank_step, maximum, min(maximum, round(nominal / bank_step))))
     if urban_supply:
-        # The 220 kV inlet provides sectionalized capacitive reserve when the
-        # urban ring transfers power through a longer path after an outage.
+        # Ступени конденсатора на вводе 220 кВ поддерживают напряжение,
+        # когда отключение удлиняет путь передачи в городском кольце.
         available_q = max(15.0, 0.12 * sum(bus.p_load for bus in buses))
         steps = ceil(available_q / 5.0)
         capacitors.append(CapacitorBank(boundary.id, 5.0, steps, steps))

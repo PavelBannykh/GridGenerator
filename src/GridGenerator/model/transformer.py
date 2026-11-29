@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from GridGenerator.model.bus import Bus
@@ -75,4 +75,6 @@ def create_three_winding_transformer(
             winding_index=index,
         )
         branches.append(branch)
-    return ThreeWindingTransformer(equipment_id, high.site_id, passport, star, terminals, tuple(branches))
+    return ThreeWindingTransformer(
+        equipment_id, high.site_id, passport, star, terminals, (branches[0], branches[1], branches[2])
+    )

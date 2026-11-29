@@ -1,11 +1,11 @@
-"""Schedule local active power against boundary exchange and solved AC losses."""
+"""Назначение местной активной генерации с учётом обмена и потерь AC."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import math
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
-import math
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -36,14 +36,14 @@ class _Station:
     maximum: float
 
 
-def _schedule(net: pandapowerNet, stations: tuple[_Station, ...], total_mw: float) -> None:
-    """Move available stations from their preferred setpoints in proportion to headroom."""
+def _schedule(net: pandapowerNet, stations: Sequence[_Station], total_mw: float) -> None:
+    """Распределяет изменение генерации пропорционально доступному резерву."""
     preferred = math.fsum(station.preferred for station in stations)
     delta = total_mw - preferred
     bounds = [station.maximum if delta >= 0 else station.minimum for station in stations]
-    headroom = math.fsum(bound - station.preferred for station, bound in zip(stations, bounds))
+    headroom = math.fsum(bound - station.preferred for station, bound in zip(stations, bounds, strict=False))
     fraction = min(1.0, max(0.0, delta / headroom)) if headroom else 0.0
-    for station, bound in zip(stations, bounds):
+    for station, bound in zip(stations, bounds, strict=False):
         value = station.preferred + fraction * (bound - station.preferred)
         net.gen.at[station.index, "p_mw"] = min(station.maximum, max(station.minimum, value))
 
@@ -58,7 +58,7 @@ def solve_dispatch(
     dispatch_enabled: bool = True,
     nonconvergence_error: type[Exception] | tuple[type[Exception], ...] = (),
 ) -> tuple[pandapowerNet, DispatchResult]:
-    """Solve a fresh converted network; further attempts use copies of the last solution."""
+    """Рассчитывает сеть, повторные попытки используют копии последнего решения."""
     from pandapower.topology import unsupplied_buses
 
     bus_indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
@@ -77,7 +77,6 @@ def solve_dispatch(
         if row.in_service and row.bus in supplied:
             preferred = min(maximum, max(minimum, float(row.p_mw)))
             stations.append(_Station(index, preferred, minimum, maximum))
-    stations = tuple(stations)
 
     boundary = bus_indices[scenario.boundary_bus_id]
     boundary_rows = net.ext_grid.index[

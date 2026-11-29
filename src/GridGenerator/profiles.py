@@ -11,17 +11,9 @@
 
 from __future__ import annotations
 
-from typing import Callable, TypedDict
+from collections.abc import Callable
+from typing import TypedDict
 
-from GridGenerator.operating_scenarios import (
-    DISTRIBUTION_SCENARIO,
-    M1_SCENARIO,
-    M2_SCENARIO,
-    M3_SCENARIO,
-    M4_SCENARIO,
-    M5_SCENARIO,
-    SIMPLE_SCENARIO,
-)
 from GridGenerator.grid_profile import (
     GridArchitecture,
     GridProfile,
@@ -41,6 +33,15 @@ from GridGenerator.line_catalog import (
     OVERHEAD_750_KV,
 )
 from GridGenerator.model import LinePassport
+from GridGenerator.operating_scenarios import (
+    DISTRIBUTION_SCENARIO,
+    M1_SCENARIO,
+    M2_SCENARIO,
+    M3_SCENARIO,
+    M4_SCENARIO,
+    M5_SCENARIO,
+    SIMPLE_SCENARIO,
+)
 from GridGenerator.transformer_catalog import transformer_passport_for
 
 

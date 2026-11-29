@@ -1,4 +1,4 @@
-"""Independent single-element contingency studies for synthetic grids."""
+"""Исследование одиночных отключений в синтетических сетях."""
 
 from __future__ import annotations
 
@@ -24,15 +24,15 @@ type ContingencyKey = tuple[str, int]
 
 
 class ContingencyStudyError(RuntimeError):
-    """An input could not be used for a synthetic N−1 study."""
+    """Исходные данные непригодны для синтетического исследования N−1."""
 
 
 class UnsupportedContingencyGridError(ContingencyStudyError):
-    """The grid has no explicit scenario or unambiguous physical outage catalog."""
+    """Для сети не задан сценарий или однозначный каталог физических отключений."""
 
 
 class InadmissibleBaseCaseError(ContingencyStudyError):
-    """A study requires a solved and admissible nominal operating point."""
+    """Для исследования требуется допустимое решение штатного режима."""
 
     def __init__(self, *, result: PowerFlowResult | None = None, error: PowerFlowError | None = None):
         self.result = result
@@ -43,7 +43,7 @@ class InadmissibleBaseCaseError(ContingencyStudyError):
 
 @dataclass(frozen=True, slots=True)
 class ContingencyCase:
-    """Physical outage and its connectivity-based prediction before solving."""
+    """Отключение физического элемента и прогноз обесточивания по связности."""
 
     key: ContingencyKey
     protected: bool
@@ -54,7 +54,7 @@ class ContingencyCase:
 
 @dataclass(frozen=True, slots=True)
 class ContingencyResult:
-    """Solved outaged state, or a typed numerical error with structural load loss."""
+    """Результат после отключения либо ошибка расчёта с потерей нагрузки по связности."""
 
     case: ContingencyCase
     power_flow: PowerFlowResult | None
@@ -79,7 +79,7 @@ class ContingencyResult:
             return False
         if self.case.protected:
             return not self.unserved_bus_ids and result.admissible
-        # Diagnostic radial loss is expected. All other limits still apply.
+        # Для радиального отключения допустима прогнозируемая потеря нагрузки.
         return all(v.code == "unserved_load" and v.element_id in self.unserved_bus_ids for v in result.violations)
 
     @property
@@ -107,7 +107,7 @@ class ContingencyResult:
 
 @dataclass(frozen=True, slots=True)
 class ContingencyStudy:
-    """One nominal AC solution and independent single-outage results."""
+    """Штатный AC-режим и результаты независимых отключений."""
 
     base: PowerFlowResult
     results: tuple[ContingencyResult, ...]
@@ -146,7 +146,11 @@ def _catalog(grid: Grid) -> tuple[tuple[ContingencyCase, tuple[Line, ...]], ...]
     result = []
     for key, branches in sorted(groups.items()):
         removed = set(branches)
-        surviving = nx.subgraph_view(graph, filter_edge=lambda u, v, k: graph[u][v][k]["line"] not in removed)
+
+        def keep_edge(start, end, key, excluded=removed):
+            return graph.get_edge_data(start, end, key, {})["line"] not in excluded
+
+        surviving = nx.subgraph_view(graph, filter_edge=keep_edge)
         isolated = base_supplied - nx.node_connected_component(surviving, boundary)
         affected = (isolated | {bus for line in branches for bus in (line.start_bus, line.end_bus)}) - star_buses
         case = ContingencyCase(
@@ -161,7 +165,7 @@ def _catalog(grid: Grid) -> tuple[tuple[ContingencyCase, tuple[Line, ...]], ...]
 
 
 def catalog_contingencies(grid: Grid) -> tuple[ContingencyCase, ...]:
-    """List physical outages and predict their isolated loads without an AC solve."""
+    """Перечисляет отключения и определяет непитаемые нагрузки до расчёта AC."""
     return tuple(case for case, _ in _catalog(grid))
 
 
@@ -172,11 +176,11 @@ def study_contingencies(
     on_result: Callable[[ContingencyResult], None] | None = None,
     retain_results: bool = True,
 ) -> ContingencyStudy:
-    """Start each outage from one nominal control state on an independent network.
+    """Проверяет отключения на независимых копиях с общими штатными уставками.
 
-    An optional callback receives each result in catalog order. Set
-    ``retain_results=False`` to process a large study without retaining the
-    individual pandapower networks in the returned study.
+    Обработчик получает результаты в порядке каталога.
+    ``retain_results=False`` позволяет обработать серию без хранения
+    всех расчётных сетей pandapower в результате.
     """
     catalog = _catalog(grid)
     settings = replace(settings or PowerFlowSettings(), contingency=False, enforce_q_limits=True)
@@ -243,6 +247,7 @@ def study_contingencies(
                     if bus.id in demand and not isfinite(solved.net.res_bus.at[index, "vm_pu"])
                 )
             )
+            assert solved.power_balance is not None
             served = solved.power_balance.served_load_mw
             result = ContingencyResult(case, solved, None, requested, served, max(0.0, requested - served), isolated)
         if on_result is not None:

@@ -1,10 +1,10 @@
-"""Terminal-frequency equivalents of balanced overhead AC circuits."""
+"""П-схемы симметричных цепей переменного тока на заданной частоте."""
 
 from __future__ import annotations
 
 import cmath
-from dataclasses import dataclass
 import math
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -18,7 +18,7 @@ SECTION_LENGTH_KM = 100.0
 
 @dataclass(frozen=True, slots=True)
 class PiComparison:
-    """Absolute errors, normalized by nominal voltage and thermal MVA respectively."""
+    """Абсолютные ошибки в долях номинального напряжения и теплового допуска МВА."""
 
     open_end_voltage_pu: float
     start_p: float
@@ -35,7 +35,7 @@ class PiComparison:
 
 
 def distributed_pi(series_ohm: complex, shunt_siemens: complex) -> tuple[complex, complex]:
-    """Return the exact symmetric pi from the integrated distributed Z and Y."""
+    """Вычисляет точную симметричную П-схему для полных распределённых Z и Y."""
     propagation = cmath.sqrt(series_ohm * shunt_siemens)
     if propagation == 0:
         return series_ohm, shunt_siemens
@@ -48,7 +48,7 @@ def _terminal_power(
     series_ohm: complex,
     shunt_siemens: complex,
 ) -> tuple[complex, complex]:
-    # Line-to-line phasors and per-phase admittances give total three-phase power.
+    # Линейное напряжение и фазная проводимость дают полную трёхфазную мощность.
     start, end = start_to_end_kv
     flow = (start - end) / series_ohm
     return start * (flow + start * shunt_siemens / 2).conjugate(), end * (-flow + end * shunt_siemens / 2).conjugate()
@@ -60,7 +60,7 @@ def compare_pi(
     voltage_kv: float,
     ampacity_ka: float | None,
 ) -> PiComparison:
-    """Check open-circuit voltage and terminal P/Q at common phasors.
+    """Сравнивает напряжение холостого хода и потоки P/Q при одинаковых фазорах.
 
     Compare both models at the same three operating points. The end
     voltage of the first point comes from the open-circuit distributed
@@ -88,7 +88,7 @@ def passport_pi(
     length_km: float,
     g0_siemens_per_km: float = 0.0,
 ) -> tuple[complex, complex]:
-    """Integrated Z (ohm) and Y (siemens) from per-km physical data."""
+    """Полные Z в омах и Y в сименсах из погонных параметров."""
     return (
         complex(passport.r0_ohm_per_km, passport.x0_ohm_per_km) * length_km,
         complex(g0_siemens_per_km, -passport.b0_siemens_per_km) * length_km,
@@ -96,12 +96,12 @@ def passport_pi(
 
 
 def line_pi_parameters(line: Line) -> tuple[complex, complex]:
-    """Return the nominal totals before any subdivision in the converter."""
+    """Возвращает полные номинальные параметры до секционирования."""
     return complex(line.r, line.x), complex(line.g, -line.b)
 
 
 def line_sections_km(line: Line, length_km: float) -> tuple[float, ...]:
-    """Split an out-of-tolerance physical circuit into nominal 100 km pi sections."""
+    """Делит цепь на номинальные П-секции по 100 км при превышении допуска."""
     if length_km <= SECTION_LENGTH_KM:
         return (length_km,)
     series, shunt = line_pi_parameters(line)

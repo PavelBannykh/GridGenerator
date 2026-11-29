@@ -1,7 +1,7 @@
-"""Convert Grid models in kV, MW/Mvar, ohms and siemens to pandapower.
+"""Преобразование Grid из кВ, МВт, Мвар, Ом и См в pandapower.
 
-Based on PyGridAnalysis/PandaPowerFlow/converter.py. This module depends only
-on GridGenerator models and the optional ``pandapower`` dependency.
+Исходная реализация основана на PyGridAnalysis/PandaPowerFlow/converter.py.
+Во время выполнения используются модели GridGenerator и дополнение pandapower.
 """
 
 from __future__ import annotations
@@ -32,15 +32,13 @@ class _TransformerElements:
 
 @dataclass(slots=True)
 class ConversionMap:
-    """Indices linking the original objects to pandapower tables.
+    """Соответствие исходных объектов индексам таблиц pandapower.
 
-    ``line_to_pp`` contains indices in ``net.trafo`` for branches with
-    ``is_transformer`` and in ``net.line`` for ordinary lines. For a split
-    circuit it points to the first section. ``line_to_pp_sections`` lists
-    every ordinary section in the original branch orientation. Parallel
-    branches each retain their own row. Original branch orientation is
-    preserved in the model objects, even if pandapower orders a transformer
-    from HV to LV.
+    ``line_to_pp`` указывает на строку ``net.trafo`` или ``net.line``.
+    Для секционированной цепи это индекс первой секции.
+    ``line_to_pp_sections`` перечисляет все секции в направлении исходной
+    ветви. Каждая параллельная ветвь имеет собственные строки. Модель
+    сохраняет исходное направление трансформатора при записи от ВН к НН.
     """
 
     bus_to_pp: dict[Bus, int] = field(default_factory=dict)
@@ -56,7 +54,7 @@ class ConversionMap:
     section_bus_indices: set[int] = field(default_factory=set)
 
     def set_line_in_service(self, net: pp.pandapowerNet, line: Line, in_service: bool) -> None:
-        """Switch an ordinary circuit and its dedicated intermediate buses."""
+        """Переключает цепь и её промежуточные расчётные узлы."""
         sections = self.line_to_pp_sections[line]
         net.line.loc[list(sections), "in_service"] = in_service
         if len(sections) > 1:
@@ -64,7 +62,7 @@ class ConversionMap:
             net.bus.loc[internal_buses, "in_service"] = in_service
 
     def transformer_branches(self, equipment_id: int) -> tuple[Line, ...]:
-        """Return all source branches of one apparatus."""
+        """Возвращает расчётные ветви одного аппарата."""
         return tuple(self._transformers[equipment_id].branches)
 
     def set_transformer_in_service(
@@ -73,7 +71,7 @@ class ConversionMap:
         equipment_id: int,
         in_service: bool,
     ) -> None:
-        """Switch an apparatus and all its equivalent branches and shunts."""
+        """Переключает аппарат со всеми его ветвями и шунтами."""
         elements = self._transformers[equipment_id]
         net.trafo.loc[[self.line_to_pp[line] for line in elements.branches], "in_service"] = in_service
         if elements.shunts:
@@ -88,39 +86,25 @@ def grid_to_pandapower(
     f_hz: float = 50.0,
     sn_mva: float = 100.0,
 ) -> tuple[pp.pandapowerNet, ConversionMap]:
-    """Convert a grid without modifying it or running a power flow.
+    """Преобразует сеть в pandapower без изменения модели и расчёта режима.
 
-    The source must use physical units: kV, MW/Mvar, ohms and siemens.
-    ``b < 0`` is capacitive; ``kt = U_end / U_start``. Transformer shunts
-    are separate elements at the original start bus, preserving the model's
-    one-sided shunt placement and both signs of reactive power.
-    Ordinary lines use their physical length when available. Dividing branch
-    totals by this length preserves their electrical parameters in
-    pandapower's per-kilometre line data. Geometry-free models use a 1 km
-    electrical equivalent. Long circuits that exceed the nominal pi error
-    limits use nominal 100 km sections and one final remainder if needed.
-    Every section uses the physical circuit's per-kilometre parameters and
-    rated current. Intermediate buses exist only in the converted network.
+    ``grid`` использует кВ, МВт, Мвар, Ом и См. Ёмкостная проводимость
+    имеет ``b < 0``. Коэффициент трансформации равен ``U_end / U_start``.
+    Шунты трансформаторов записываются на исходной начальной шине.
+    Расчётная база ``sn_mva`` независима от номиналов аппаратов.
+    Частота ``f_hz`` нужна для перевода проводимости цепи в ёмкость.
 
-    Args:
-        grid: Source electrical grid, before any per-unit conversion.
-        f_hz: Frequency used to convert line susceptance to capacitance.
-        sn_mva: Network base power. Transformer nameplate ratings are independent.
+    Ветвь без длины представляется эквивалентом длиной 1 км. Длинная
+    цепь при превышении допуска обычной П-схемы делится на секции по 100 км
+    и остаток. Все секции используют исходные погонные параметры и ток.
+    Промежуточные шины секций существуют только в расчётной сети.
+    Каждая обмотка трёхобмоточного аппарата использует собственный
+    номинал. Загрузка оборудования без паспорта записывается как NaN.
 
-    Returns:
-        ``(net, mapping)``. Run ``pandapower.runpp(net)`` to calculate the
-        operating point. Conversion does not guarantee convergence or
-        compliance with voltage, current or reactive-power limits.
-
-    Raises:
-        MissingDependencyError: pandapower is absent from the current interpreter.
-        ValueError: Invalid frequency/base power, voltage or ratio; an
-            ordinary line connects different nominal voltage levels; or
-            a transformer has a negative series reactance.
-
-    Unrated lines and legacy transformers have undefined loading (NaN).
-    A three-winding transformer is converted to three winding equivalents
-    using their individual nameplate ratings.
+    Возвращает ``(net, mapping)``. Для режима вызывается
+    ``pandapower.runpp(net)`` или ``solve_power_flow``.
+    Отсутствие pandapower вызывает ``MissingDependencyError``.
+    Неподдерживаемые параметры модели вызывают ``ValueError``.
     """
     pp = import_optional("pandapower", "pandapower")
     for name, value in (("f_hz", f_hz), ("sn_mva", sn_mva)):
@@ -188,10 +172,10 @@ def grid_to_pandapower(
         start = mapping.bus_to_pp[line.start_bus]
         end = mapping.bus_to_pp[line.end_bus]
         if line.is_transformer:
-            tap = taps.get(line.equipment_id)
+            tap = taps.get(line.equipment_id) if line.equipment_id is not None else None
             tap_side = tap.side if tap is not None else None
             if tap is not None and line.winding_group_id is not None:
-                # Star-equivalent windings are ordered from their terminal to the star.
+                # Расчётные обмотки направлены от вывода к центру звезды.
                 winding = tap.winding_index
                 if winding is None:
                     winding = 0 if tap.side == "hv" else 2
@@ -205,9 +189,9 @@ def grid_to_pandapower(
                     *mapping.tap_changer_to_pp.get(tap.equipment_id, ()),
                     index,
                 )
-            # Keep the Gamma-equivalent shunt at the original start bus.
-            # An internal pandapower magnetizing branch would change its
-            # location and cannot preserve a capacitive shunt in pp 3.x.
+            # Шунт Г-схемы остаётся на исходной начальной шине.
+            # Внутренняя ветвь намагничивания pandapower меняет точку подключения.
+            # В pandapower 3.x она также не сохраняет ёмкостный шунт.
             shunt = _create_shunt(
                 pp,
                 net,
@@ -325,7 +309,7 @@ def _create_transformer(
     tap: TapChanger | None = None,
     tap_side: str | None = None,
 ) -> int:
-    """Preserve start-referred impedance and the actual voltage ratio."""
+    """Сохраняет сопротивление, приведённое к началу, и фактический коэффициент трансформации."""
     if line.start_bus.u_nom >= line.end_bus.u_nom:
         hv, lv = start, end
         vn_hv, vn_lv = line.start_bus.u_nom, line.end_bus.u_nom
@@ -334,7 +318,7 @@ def _create_transformer(
     else:
         hv, lv = end, start
         vn_hv, vn_lv = line.end_bus.u_nom, line.start_bus.u_nom
-        # Reversing the model refers its impedance to the opposite side.
+        # При развороте ветви сопротивление приводится к противоположной стороне.
         r_hv, x_hv = line.r * line.kt**2, line.x * line.kt**2
         ratio_lv_hv = 1.0 / line.kt
 
@@ -343,15 +327,15 @@ def _create_transformer(
     if passport is not None:
         vn_hv = passport.nominal_kv[0]
         vn_lv = passport.nominal_kv[line.winding_index if line.winding_index is not None else 1]
-    # Legacy rows use a valid reference base solely to represent impedance.
-    # A missing derating factor prevents a fictitious loading percentage.
+    # Для аппарата без паспорта расчётная база нужна только для представления сопротивления.
+    # Отсутствие коэффициента нагрузки исключает фиктивный процент загрузки.
     transformer_base_mva = rated_mva if rated_mva is not None else net.sn_mva
     z_base = vn_hv**2 / transformer_base_mva
     tap_factor = ratio_lv_hv / (vn_lv / vn_hv)
     tap_kwargs = {}
     if not math.isclose(tap_factor, 1.0, rel_tol=0, abs_tol=1e-12):
-        # A LV tap changes both ratio and LV-referred impedance in pandapower,
-        # keeping the HV-referred impedance fixed, as required by this model.
+        # В pandapower регулирование на стороне НН меняет коэффициент и сопротивление, приведённое к НН.
+        # Сопротивление, приведённое к ВН, сохраняется.
         tap_kwargs = dict(
             tap_side="lv",
             tap_neutral=0,
@@ -360,7 +344,7 @@ def _create_transformer(
             tap_changer_type="Ratio",
         )
     if tap is not None:
-        # Use a separate fixed tap for the difference between nameplate and network kV.
+        # Разницу паспортного и номинального напряжений учитывает фиксированное положение.
         tap_kwargs = {key.replace("tap_", "tap2_", 1): value for key, value in tap_kwargs.items()}
         tap_kwargs.update(
             tap_side=tap_side,

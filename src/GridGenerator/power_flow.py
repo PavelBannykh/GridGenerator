@@ -1,10 +1,10 @@
-"""AC power flow for a generated grid, without modifying its source data."""
+"""Расчёт AC-режима сгенерированной сети по неизменным исходным данным."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-import math
 from typing import TYPE_CHECKING
 
 from GridGenerator.model import Grid, Line
@@ -13,17 +13,18 @@ from GridGenerator.power_flow_checks import OperatingViolation, PowerBalance, ch
 
 if TYPE_CHECKING:
     import pandapower as pp
+
     from GridGenerator.dispatch import DispatchResult
     from GridGenerator.pandapower_converter import ConversionMap
     from GridGenerator.reactive_control import ReactiveControlResult
 
 
 class PowerFlowError(RuntimeError):
-    """A power flow could not produce a complete, converged result."""
+    """Ошибка расчёта режима или неполный результат."""
 
 
 class PowerFlowNonConvergenceError(PowerFlowError):
-    """The AC solver exhausted its iteration budget or reported failure."""
+    """Решатель исчерпал предел итераций или сообщил о несходимости."""
 
     def __init__(self, max_iterations: int, iterations: int | None = None):
         self.max_iterations = max_iterations
@@ -33,7 +34,7 @@ class PowerFlowNonConvergenceError(PowerFlowError):
 
 
 class PowerFlowIncompleteResultError(PowerFlowError):
-    """Expected rows or numeric fields are missing from a solved table."""
+    """В таблице решения отсутствуют ожидаемые строки или значения."""
 
     def __init__(self, table: str, indices: tuple[int, ...] = ()):
         self.table = table
@@ -43,7 +44,7 @@ class PowerFlowIncompleteResultError(PowerFlowError):
 
 
 class PowerFlowInvalidVoltageError(PowerFlowError):
-    """An energized bus has a nonpositive voltage magnitude."""
+    """На питаемой шине получен неположительный модуль напряжения."""
 
     def __init__(self, voltages_pu: tuple[tuple[int, float], ...], *, section_voltages_pu=()):
         self.voltages_pu = voltages_pu
@@ -84,7 +85,7 @@ class PowerFlowSettings:
 
 @dataclass(frozen=True)
 class BranchPowerFlow:
-    # Both terminal powers are positive INTO the branch, as in pandapower.
+    # Как и в pandapower, мощность каждого конца положительна в направлении внутрь ветви.
     p_start: float
     q_start: float
     p_end: float
@@ -131,17 +132,17 @@ class PowerFlowResult:
 
     @property
     def physical_bus_voltages_pu(self):
-        """Voltage magnitudes of model buses, indexed by pandapower bus row."""
+        """Модули напряжений шин модели по индексам таблицы pandapower."""
         return self.net.res_bus.loc[list(self.mapping.pp_to_bus), "vm_pu"]
 
     def transformer_loading_percent(self, equipment_id: int) -> float | None:
-        """Return the maximum loading of the apparatus's physical windings."""
+        """Возвращает наибольшую загрузку физической обмотки аппарата."""
         loadings = [self.branch(line).loading_percent for line in self.mapping.transformer_branches(equipment_id)]
         known = [loading for loading in loadings if loading is not None]
         return max(known) if len(known) == len(loadings) else None
 
     def branch(self, line: Line) -> BranchPowerFlow:
-        """Return terminals in the original branch orientation, including shunts."""
+        """Возвращает параметры обоих концов ветви в исходном направлении с шунтами."""
         index = self.mapping.line_to_pp[line]
         if not line.is_transformer:
             return self._ordinary_line_result(line, index)
@@ -154,7 +155,7 @@ class PowerFlowResult:
         p_start, q_start = float(row[f"p_{start}_mw"]), float(row[f"q_{start}_mvar"])
         p_end, q_end = float(row[f"p_{end}_mw"]), float(row[f"q_{end}_mvar"])
         if (shunt := self.mapping.line_shunt_to_pp.get(line)) is not None:
-            # Include the solved shunt at the original start terminal.
+            # Расчётный шунт относится к исходному началу ветви.
             p_start += float(self.net.res_shunt.at[shunt, "p_mw"])
             q_start += float(self.net.res_shunt.at[shunt, "q_mvar"])
         i_start = math.hypot(p_start, q_start) / (math.sqrt(3) * u_start)
@@ -278,7 +279,7 @@ def solve_power_flow(
     *,
     configure_net: Callable[[pp.pandapowerNet, ConversionMap], None] | None = None,
 ) -> PowerFlowResult:
-    """Convert and solve a fresh network with explicit operating-point scaling.
+    """Преобразует сеть, масштабирует заданные мощности и рассчитывает режим.
 
     Raises MissingDependencyError when pandapower is absent.
     """
@@ -289,7 +290,7 @@ def solve_power_flow(
 
 
 def _prepare_power_flow(grid: Grid, settings: PowerFlowSettings) -> tuple[pp.pandapowerNet, ConversionMap]:
-    """Convert and scale a pristine network before any AC solver or controller runs."""
+    """Создаёт и масштабирует расчётную сеть для решателя и регуляторов."""
     from GridGenerator.pandapower_converter import grid_to_pandapower
 
     net, mapping = grid_to_pandapower(grid)
@@ -311,8 +312,8 @@ def _solve_prepared_power_flow(
     pp = import_optional("pandapower", "pandapower")
     from pandapower.topology import unsupplied_buses
 
-    # A compound residual across all buses can otherwise exceed the
-    # 1e-6 MW operating-point floor even when each node has converged.
+    # Суммарный остаток по шинам может превысить допуск 1e-6 МВт.
+    # Уменьшаем допуск уравнения каждой шины для сценарного расчёта.
     tolerance_mva = 1e-9 if grid.operating_scenario is not None else 1e-8
 
     def run_ac(candidate):

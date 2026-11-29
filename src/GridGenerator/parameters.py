@@ -9,21 +9,19 @@ from __future__ import annotations
 
 import math
 import random
-from typing import TYPE_CHECKING, List, Optional, Set, Tuple
-
-from GridGenerator.model import BranchKind, Bus, BusType, Line, Route
+from typing import TYPE_CHECKING
 
 from GridGenerator.grid_profile import (
     TransformerConfig,
     VoltageLevelConfig,
 )
-
+from GridGenerator.model import BranchKind, Bus, BusType, Line, Route
 
 if TYPE_CHECKING:
     from GridGenerator.transformer_catalog import TransformerPassport
 
 
-def _uniform(bounds: Tuple[float, float], *, rng: random.Random) -> float:
+def _uniform(bounds: tuple[float, float], *, rng: random.Random) -> float:
     """Возвращает равномерно распределённое число из заданных границ."""
     return rng.uniform(bounds[0], bounds[1])
 
@@ -168,7 +166,7 @@ def create_transformer_line(
 
 
 def assign_loads(
-    buses: List[Bus],
+    buses: list[Bus],
     level_cfg: VoltageLevelConfig,
     *,
     rng: random.Random,
@@ -210,11 +208,11 @@ def assign_loads(
 
 
 def assign_generation(
-    buses: List[Bus],
+    buses: list[Bus],
     level_cfg: VoltageLevelConfig,
     *,
     rng: random.Random,
-    exclude_ids: Optional[Set[int]] = None,
+    exclude_ids: set[int] | None = None,
 ) -> None:
     """Назначает генерацию (PV-узлы) на уровне напряжения.
 

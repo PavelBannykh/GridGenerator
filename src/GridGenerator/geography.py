@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from collections import defaultdict
-from dataclasses import replace
 import math
 import random
+from collections import defaultdict
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from GridGenerator.model import Bus, BusType, Route, RouteRole, Site, SiteRole
@@ -26,11 +26,11 @@ def place_sites(
 ) -> dict[int, Site]:
     """Размещает центры нагрузки, источники и вводы в километрах."""
     roles = defaultdict(set)
-    extents = {}
+    extents: dict[int, float] = {}
     for voltage, buses in level_buses.items():
         reach = levels[voltage].line_length_km[1] * 0.43
         for bus in buses:
-            site_id = bus.site_id
+            site_id = bus._require_site_id()
             extents[site_id] = min(extents.get(site_id, reach), reach)
             if bus.type in (BusType.VD, BusType.PV):
                 roles[site_id].add(SiteRole.SOURCE)
@@ -39,13 +39,13 @@ def place_sites(
             if site_id in transformer_sites:
                 roles[site_id].add(SiteRole.SUBSTATION)
 
-    sites = {}
+    sites: dict[int, Site] = {}
     for voltage, buses in sorted(level_buses.items(), reverse=True):
         radial_reach = levels[voltage].line_length_km[1] * 0.43
         for root, group in feeders.get(voltage, [(None, buses)]):
-            anchor = sites[root.site_id].point_km if root is not None else (0.0, 0.0)
+            anchor = sites[root._require_site_id()].point_km if root is not None else (0.0, 0.0)
             for bus in group:
-                site_id = bus.site_id
+                site_id = bus._require_site_id()
                 if site_id in sites:
                     continue
                 site_roles = roles[site_id] or {SiteRole.TRANSIT}
@@ -75,7 +75,7 @@ def space_m3_gateways(
     backbone_min_km: float,
     district_max_km: float,
 ) -> None:
-    """Distribute joint 500/220 kV stations around the served district."""
+    """Размещает площадки 500/220 кВ по периметру обслуживаемого района."""
 
     def bearing(site: Site) -> float:
         return math.atan2(site.y_km, site.x_km)
@@ -84,8 +84,8 @@ def space_m3_gateways(
     count = len(gateways)
     interval = math.tau / count
     phase = bearing(gateways[0])
-    # Derive the radius from the intended adjacent separation rather than
-    # lengthening routes between accidentally coincident gateway sites.
+    # Радиус следует из требуемого расстояния между соседними площадками.
+    # Это позволяет сохранить естественную форму полилиний.
     corridor_fraction = 0.92 + 0.014 * min(5, max(0, count - 6))
     radius = min(0.72 * district_max_km, corridor_fraction * backbone_min_km / (2 * math.sin(interval / 2)))
     reference_radius = 0.43 * district_max_km

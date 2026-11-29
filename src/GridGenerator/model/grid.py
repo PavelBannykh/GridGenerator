@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from math import isclose
 from types import MappingProxyType
-import warnings
 from typing import TYPE_CHECKING
 
 import networkx as nx
@@ -36,12 +36,27 @@ class BusConnections:
 
 
 class Grid:
-    """Сеть с принадлежащими ей списками шин и ветвей.
+    """Электрическая схема, физическая география и необязательный сценарий режима.
 
-    Состав сети меняют методы add_bus и add_line. Порядок вставки определяет
-    выбор первой ветви при поиске без ключа. Концы ветвей и идентификаторы шин,
-    площадок и ветвей задаются до их добавления в сеть.
+    Шины и ветви передаются в физических единицах. Ветви могут образовать
+    параллельные цепи между одной парой шин. Вызовы `add_bus` и `add_line`
+    изменяют состав сети и сбрасывают производные представления. Концы
+    ветвей и идентификаторы шин, площадок и аппаратов задаются до добавления.
+
+    `graph` представляет электрический мультиграф, включая внутренние шины
+    трёхобмоточных аппаратов. `route_graph` представляет физические площадки
+    и трассы. `branch_key` различает параллельные ветви, а поиск без ключа
+    использует порядок вставки. Графы и базис контуров строятся по запросу.
+    Свойства списков возвращают копии контейнеров. Шины и ветви остаются
+    исходными объектами.
+
+    Без данных о площадках и режиме схема подходит для ручных моделей.
+    `operating_scenario`, `reactive_plan` и `contingency_protection`
+    описывают входные данные расчёта для синтетического эксперимента.
     """
+
+    _cycle_cache: tuple[Cycle, ...] | None
+    _transformer_group_cache: dict[int, ThreeWindingTransformer] | None
 
     _DERIVED_FIELDS = (
         "_buses_by_id",
@@ -94,6 +109,7 @@ class Grid:
         """Полные трёхобмоточные аппараты по номеру оборудования."""
         if self._transformer_group_cache is None:
             self._collect_transformer_groups()
+        assert self._transformer_group_cache is not None
         return MappingProxyType(self._transformer_group_cache)
 
     def _collect_transformer_groups(self) -> None:
@@ -106,14 +122,15 @@ class Grid:
                 raise ValueError(f"Equipment ID {line.equipment_id} is shared by another branch")
         groups = {}
         for group_id, lines in grouped.items():
-            branches = tuple(sorted(lines, key=lambda line: line.winding_index))
+            branches = tuple(sorted(lines, key=lambda line: -1 if line.winding_index is None else line.winding_index))
             if [line.winding_index for line in branches] != [0, 1, 2]:
                 raise ValueError(f"Incomplete three-winding transformer {group_id}")
-            first = branches[0]
+            first, middle, last = branches
             star = first.end_bus
-            terminals = tuple(line.start_bus for line in branches)
+            terminals = (first.start_bus, middle.start_bus, last.start_bus)
             if (
                 first.site_id is None
+                or first.transformer_passport is None
                 or star in terminals
                 or len(set(terminals)) != 3
                 or star.site_id != first.site_id
@@ -133,7 +150,7 @@ class Grid:
                 first.transformer_passport,
                 star,
                 terminals,
-                branches,
+                (first, middle, last),
             )
         self._transformer_group_cache = groups
 
@@ -265,8 +282,8 @@ class Grid:
     def _invalidate_views(self) -> None:
         self._graph_cache: nx.MultiGraph | None = None
         self._route_graph_cache: nx.MultiGraph | None = None
-        self._cycle_cache: tuple[Cycle, ...] | None = None
-        self._transformer_group_cache: dict[int, ThreeWindingTransformer] | None = None
+        self._cycle_cache = None
+        self._transformer_group_cache = None
 
     @property
     def bus_list(self) -> list[Bus]:
@@ -404,19 +421,19 @@ class Grid:
         return (*key, ordinal) if key in existing else key
 
     def _install_grid_graph(self) -> nx.MultiGraph:
-        graph = nx.MultiGraph()
+        graph: nx.MultiGraph[Bus] = nx.MultiGraph()
         graph.add_nodes_from(self._bus_list)
         for line in self._line_list:
             graph.add_edge(line.start_bus, line.end_bus, key=self._branch_keys[line], line=line)
         return nx.freeze(graph)
 
     def _install_route_graph(self) -> nx.MultiGraph:
-        graph = nx.MultiGraph()
+        graph: nx.MultiGraph[_RouteNode] = nx.MultiGraph()
         graph.add_nodes_from(
-            (node, {"site": self._sites.get(node)})
+            (node, {"site": self._sites.get(node) if isinstance(node, int) else None})
             for node in dict.fromkeys(self._route_node(bus) for bus in self._bus_list)
         )
-        circuits = {}
+        circuits: dict[int | tuple[str, int], tuple[_RouteNode, _RouteNode, list[Line]]] = {}
         for ordinal, line in enumerate(self._line_list, start=1):
             if line.is_transformer:
                 continue
@@ -432,7 +449,7 @@ class Grid:
                 end,
                 key=key,
                 route_id=route_id,
-                route=self._routes.get(route_id),
+                route=self._routes.get(route_id) if route_id is not None else None,
                 lines=tuple(lines),
             )
         return nx.freeze(graph)
@@ -478,10 +495,10 @@ class Grid:
                     pending.append(neighbor)
 
         cycles = []
-        for chord, representative in chords:
-            if representative is not None:
-                sign = -1 if representative.start_bus is chord.start_bus else 1
-                cycles.append(self._make_cycle([(1, chord), (sign, representative)]))
+        for chord, paired_line in chords:
+            if paired_line is not None:
+                sign = -1 if paired_line.start_bus is chord.start_bus else 1
+                cycles.append(self._make_cycle([(1, chord), (sign, paired_line)]))
                 continue
             start, end = chord.end_bus, chord.start_bus
             path = [(1, chord)]

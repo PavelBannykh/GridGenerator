@@ -47,6 +47,7 @@ line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "A"]
+allowed-confusables = ["А", "В", "З", "К", "М", "Н", "С", "Т", "Х", "а", "б", "г", "е", "о", "р", "с", "у", "–", "−"]
 
 [tool.ruff.lint.flake8-builtins]
 builtins-ignorelist = ["id", "type"]
@@ -60,3 +61,7 @@ warn_unused_ignores = true
 [[tool.mypy.overrides]]
 module = ["matplotlib", "matplotlib.*", "openpyxl", "openpyxl.*", "pandapower", "pandapower.*", "scipy", "scipy.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["GridGenerator", "GridGenerator.*"]
+check_untyped_defs = true

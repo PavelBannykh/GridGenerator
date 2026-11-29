@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import replace
+import itertools
 import math
 import random
+from collections.abc import Sequence
+from dataclasses import replace
 
 from GridGenerator.grid_profile import VoltageLevelConfig
 from GridGenerator.model import Bus, RouteRole, Site, SiteRole
 from GridGenerator.topology import _transformer_hv_count, build_level_topology
-
 
 MAIN_TRUNK_MIN_KM = 150.0
 MAIN_TRUNK_MAX_KM = 500.0
@@ -92,8 +92,8 @@ def _locate(
     y_km: float,
     *roles: SiteRole,
 ) -> None:
-    current = sites[bus.site_id]
-    sites[bus.site_id] = replace(current, x_km=x_km, y_km=y_km, roles=current.roles.union(roles))
+    current = sites[bus._require_site_id()]
+    sites[bus._require_site_id()] = replace(current, x_km=x_km, y_km=y_km, roles=current.roles.union(roles))
 
 
 def plan_m5(
@@ -118,7 +118,7 @@ def plan_m5(
     intermediate = [bus for bus in hv_buses if bus is not origin and bus not in receiving_set]
     rng.shuffle(intermediate)
     main = [origin, *intermediate, terminal]
-    trunk_edges = list(zip(main, main[1:]))
+    trunk_edges = list(itertools.pairwise(main))
     lengths = _trunk_segment_lengths(len(trunk_edges), hv_cfg.line_length_km, rng)
 
     compass = rng.uniform(0, math.tau)
@@ -134,7 +134,7 @@ def plan_m5(
     route_specs: dict[tuple[Bus, Bus], RouteSpec] = {
         pair: (RouteRole.BACKBONE, length) for pair, length in zip(trunk_edges, lengths, strict=True)
     }
-    district_edges = []
+    district_edges: list[tuple[Bus, Bus]] = []
     if spur_sites:
         # Радиус позволяет соединить вводы нижним уровнем. Группы дают
         # максимум три коротких пути, отходящих от приёмной площадки.
@@ -149,7 +149,7 @@ def plan_m5(
         for branch in range(branch_count):
             size = (len(spur_sites) + branch_count - branch - 1) // branch_count
             chain = [terminal, *spur_sites[offset : offset + size]]
-            district_edges.extend(zip(chain, chain[1:]))
+            district_edges.extend(itertools.pairwise(chain))
             offset += size
         route_specs.update((pair, (RouteRole.BRANCH, None)) for pair in district_edges)
 

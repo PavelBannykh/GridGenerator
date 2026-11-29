@@ -48,11 +48,6 @@ from GridGenerator.model import (
 )
 from GridGenerator.operating_scenarios import GeneratorCapability, OperatingScenario, ScenarioConfig
 from GridGenerator.optional_dependencies import MissingDependencyError
-from GridGenerator.transformer_catalog import (
-    ShortCircuitTest,
-    TransformerPassport,
-    transformer_passport_for,
-)
 from GridGenerator.profiles import (
     PROFILE_CATALOG,
     get_profile,
@@ -66,42 +61,43 @@ from GridGenerator.profiles import (
     profile_m5_220_long_radial,
     profile_simple_110kv,
 )
+from GridGenerator.transformer_catalog import (
+    ShortCircuitTest,
+    TransformerPassport,
+    transformer_passport_for,
+)
 
 __all__ = [
-    # Главная функция
-    "generate_grid",
-    # Конфигурация
+    "PROFILE_CATALOG",
+    "BranchKind",
+    "GeneratorCapability",
     "GridArchitecture",
     "GridProfile",
-    "Topology",
-    "VoltageLevelConfig",
-    "TransformerConfig",
-    "GeneratorCapability",
-    "OperatingScenario",
-    "ScenarioConfig",
-    "MissingDependencyError",
-    "BranchKind",
     "LinePassport",
-    "ShortCircuitTest",
-    "TransformerPassport",
-    "ThreeWindingTransformer",
-    "create_three_winding_transformer",
-    "transformer_passport_for",
+    "MissingDependencyError",
+    "OperatingScenario",
     "Route",
     "RouteRole",
+    "ScenarioConfig",
+    "ShortCircuitTest",
     "Site",
     "SiteRole",
-    # Каталог профилей
+    "ThreeWindingTransformer",
+    "Topology",
+    "TransformerConfig",
+    "TransformerPassport",
+    "VoltageLevelConfig",
+    "create_three_winding_transformer",
+    "generate_grid",
     "get_profile",
-    "PROFILE_CATALOG",
-    # Фабрики профилей
+    "profile_a_urban_10kv",
+    "profile_b_rural_10kv",
+    "profile_c_mixed_10kv",
     "profile_m1_110kv_urban_ring",
     "profile_m2_220_110_regional",
     "profile_m3_500_220_backbone",
     "profile_m4_750_intersystem",
     "profile_m5_220_long_radial",
-    "profile_a_urban_10kv",
-    "profile_b_rural_10kv",
-    "profile_c_mixed_10kv",
     "profile_simple_110kv",
+    "transformer_passport_for",
 ]

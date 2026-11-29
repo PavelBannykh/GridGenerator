@@ -21,8 +21,8 @@ sys.modules[f"{__name__}.Line"] = line
 __all__ = [
     "BranchKind",
     "Bus",
-    "BusType",
     "BusConnections",
+    "BusType",
     "Cycle",
     "Grid",
     "Line",

@@ -6,17 +6,17 @@
 
 from __future__ import annotations
 
-from bisect import bisect_right
-from collections.abc import Callable, Mapping
+import itertools
 import math
 import random
-from typing import List, Set, Tuple
+from bisect import bisect_right
+from collections.abc import Callable, Mapping
 
-from GridGenerator.grid_profile import Topology, _transformer_hv_count, _topology_density_error
+from GridGenerator.grid_profile import Topology, _topology_density_error, _transformer_hv_count
 from GridGenerator.model import Bus, BusType, Site, SiteRole
 
 
-def _build_random_tree(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]]:
+def _build_random_tree(buses: list[Bus], *, rng: random.Random) -> list[tuple[Bus, Bus]]:
     """Строит случайное остовное дерево на списке узлов.
 
     Алгоритм: каждый узел (начиная с второго) присоединяется к
@@ -35,8 +35,8 @@ def _build_random_tree(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bu
     shuffled = list(buses)
     rng.shuffle(shuffled)
 
-    edges: List[Tuple[Bus, Bus]] = []
-    connected: List[Bus] = [shuffled[0]]
+    edges: list[tuple[Bus, Bus]] = []
+    connected: list[Bus] = [shuffled[0]]
 
     for bus in shuffled[1:]:
         parent = rng.choice(connected)
@@ -46,7 +46,7 @@ def _build_random_tree(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bu
     return edges
 
 
-def _build_ring(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]]:
+def _build_ring(buses: list[Bus], *, rng: random.Random) -> list[tuple[Bus, Bus]]:
     """Строит кольцевую топологию (гамильтонов цикл).
 
     Узлы перемешиваются и соединяются последовательно. При трёх
@@ -66,7 +66,7 @@ def _build_ring(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]
     shuffled = list(buses)
     rng.shuffle(shuffled)
 
-    edges: List[Tuple[Bus, Bus]] = []
+    edges: list[tuple[Bus, Bus]] = []
     for i in range(len(shuffled) - 1):
         edges.append((shuffled[i], shuffled[i + 1]))
 
@@ -78,13 +78,13 @@ def _build_ring(buses: List[Bus], *, rng: random.Random) -> List[Tuple[Bus, Bus]
 
 
 def _add_chords(
-    buses: List[Bus],
-    existing_edges: List[Tuple[Bus, Bus]],
+    buses: list[Bus],
+    existing_edges: list[tuple[Bus, Bus]],
     density: float,
     *,
     rng: random.Random,
     priority: Callable[[Bus, Bus], tuple[float, float]] | None = None,
-) -> List[Tuple[Bus, Bus]]:
+) -> list[tuple[Bus, Bus]]:
     """Добавляет перемычки (хорды) к существующей топологии.
 
     При положительной плотности выбирает ``max(1, round(density * n_buses))``
@@ -118,7 +118,7 @@ def _add_chords(
     # Из ранга занятой пары вычитаем число занятых пар перед ней.
     # Получаем число свободных пар, предшествующих каждой занятой.
     free_before_occupied = [rank - index for index, rank in enumerate(sorted(occupied))]
-    new_edges: List[Tuple[Bus, Bus]] = []
+    new_edges: list[tuple[Bus, Bus]] = []
     pool_size = min(free_pairs, 8 * n_chords) if priority else n_chords
     for free_rank in rng.sample(range(free_pairs), pool_size):
         rank = free_rank + bisect_right(free_before_occupied, free_rank)
@@ -132,12 +132,12 @@ def _add_chords(
 
 
 def _geographic_tree(
-    buses: List[Bus],
+    buses: list[Bus],
     root: Bus,
     point: Callable[[Bus], tuple[float, float]],
     priority: Callable[[Bus, Bus], tuple[float, float]],
     rng: random.Random,
-) -> List[Tuple[Bus, Bus]]:
+) -> list[tuple[Bus, Bus]]:
     connected = [root]
     edges = []
     origin = point(root)
@@ -155,10 +155,10 @@ def _geographic_tree(
 
 
 def _geographic_ring(
-    buses: List[Bus],
+    buses: list[Bus],
     root: Bus,
     point: Callable[[Bus], tuple[float, float]],
-) -> List[Tuple[Bus, Bus]]:
+) -> list[tuple[Bus, Bus]]:
     positions = {bus: point(bus) for bus in buses}
     cx = math.fsum(x for x, _ in positions.values()) / len(buses)
     cy = math.fsum(y for _, y in positions.values()) / len(buses)
@@ -170,14 +170,14 @@ def _geographic_ring(
     ring = sorted(buses, key=bearing)
     pivot = ring.index(root)
     ring = ring[pivot:] + ring[:pivot]
-    edges = list(zip(ring, ring[1:]))
+    edges = list(itertools.pairwise(ring))
     if len(ring) > 2:
         edges.append((ring[-1], ring[0]))
     return edges
 
 
 def build_level_topology(
-    buses: List[Bus],
+    buses: list[Bus],
     topology: Topology | str,
     ring_density: float,
     *,
@@ -185,7 +185,7 @@ def build_level_topology(
     sites: Mapping[int, Site] | None = None,
     preferred_root: Bus | None = None,
     length_km: tuple[float, float] = (0.0, math.inf),
-) -> List[Tuple[Bus, Bus]]:
+) -> list[tuple[Bus, Bus]]:
     """Строит топологию для одного уровня напряжения.
 
     Args:
@@ -213,10 +213,10 @@ def build_level_topology(
         base = _build_ring(buses, rng=rng) if topology == Topology.RING else _build_random_tree(buses, rng=rng)
         return base + _add_chords(buses, base, density=ring_density, rng=rng)
 
-    positions = {bus: sites[bus.site_id].point_km for bus in buses}
+    positions = {bus: sites[bus._require_site_id()].point_km for bus in buses}
     point = positions.__getitem__
     supply_roles = {SiteRole.SOURCE, SiteRole.SUBSTATION}
-    supplying = {bus for bus in buses if sites[bus.site_id].roles & supply_roles}
+    supplying = {bus for bus in buses if sites[bus._require_site_id()].roles & supply_roles}
     lower, upper = length_km
 
     def priority(start: Bus, end: Bus) -> tuple[float, float]:
@@ -234,7 +234,7 @@ def build_level_topology(
             key=lambda bus: (
                 bus.type == BusType.VD,
                 bus.type == BusType.PV,
-                SiteRole.SUBSTATION in sites[bus.site_id].roles,
+                SiteRole.SUBSTATION in sites[bus._require_site_id()].roles,
                 bus.p_load,
             ),
         )
@@ -257,7 +257,7 @@ def build_level_topology(
     return base + _add_chords(buses, base, density=ring_density, rng=rng, priority=reserve_priority)
 
 
-def _select_supply_buses(buses: List[Bus], size: int, rng: random.Random) -> List[Bus]:
+def _select_supply_buses(buses: list[Bus], size: int, rng: random.Random) -> list[Bus]:
     sources = [bus for bus in buses if bus.type in (BusType.VD, BusType.PV)]
     if len(sources) >= size:
         return rng.sample(sources, size)
@@ -266,13 +266,13 @@ def _select_supply_buses(buses: List[Bus], size: int, rng: random.Random) -> Lis
 
 
 def connect_voltage_levels(
-    hv_buses: List[Bus],
-    lv_buses: List[Bus],
+    hv_buses: list[Bus],
+    lv_buses: list[Bus],
     fraction: float,
     count_per_node: int,
     *,
     rng: random.Random,
-) -> List[Tuple[Bus, Bus]]:
+) -> list[tuple[Bus, Bus]]:
     """Создаёт связи (будущие трансформаторы) между уровнями.
 
     Число выбранных шин ВН равно ``max(1, round(fraction * n_hv))``.
@@ -299,8 +299,8 @@ def connect_voltage_levels(
     n_hv_connected = _transformer_hv_count(len(hv_buses), fraction)
     selected_hv = _select_supply_buses(hv_buses, min(n_hv_connected, len(hv_buses)), rng)
 
-    edges: List[Tuple[Bus, Bus]] = []
-    used_lv: Set[int] = set()
+    edges: list[tuple[Bus, Bus]] = []
+    used_lv: set[int] = set()
 
     for hv in selected_hv:
         available = [b for b in lv_buses if b.id not in used_lv]
@@ -318,8 +318,8 @@ def connect_voltage_levels(
 
 
 def plan_radial_feeders(
-    hv_buses: List[Bus],
-    lv_buses: List[Bus],
+    hv_buses: list[Bus],
+    lv_buses: list[Bus],
     fraction: float,
     *,
     rng: random.Random,

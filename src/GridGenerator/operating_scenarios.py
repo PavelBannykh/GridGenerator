@@ -1,4 +1,4 @@
-"""Profile-level operating rules and generated physical boundary metadata."""
+"""Параметры штатного режима и физический ввод профиля."""
 
 from __future__ import annotations
 
@@ -15,13 +15,13 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True, slots=True)
 class ScenarioConfig:
-    """Synthetic operating targets as fractions of total active demand."""
+    """Цели синтетического режима в долях общей активной нагрузки."""
 
     external_p_ratio: tuple[float, float]
     external_q_ratio: tuple[float, float]
     target_external_p_ratio: float
     target_external_q_ratio: float
-    # Fractions of nameplate current or MVA and linearized voltage-drop budget.
+    # Доля паспортного тока или мощности МВА и допуск линейной оценки падения напряжения.
     equipment_utilization: float
     voltage_drop_budget: float
     nominal_power_factor: float
@@ -41,7 +41,7 @@ class ScenarioConfig:
 
 @dataclass(frozen=True, slots=True)
 class GeneratorCapability:
-    """Available local bus injection range in MW and Mvar."""
+    """Допустимый диапазон местной генерации в МВт и Мвар."""
 
     bus_id: int
     p_min_mw: float
@@ -52,7 +52,7 @@ class GeneratorCapability:
 
 @dataclass(frozen=True, slots=True)
 class OperatingScenario:
-    """Nominal dispatch metadata. Positive external exchange is import."""
+    """Задание штатного режима. Положительный обмен означает импорт."""
 
     boundary_bus_id: int
     external_p_ratio: tuple[float, float]
@@ -84,8 +84,8 @@ def _nominal_load_multiplier(
     boundary: Bus,
     scale: float,
 ) -> float:
-    """Derate regional demand against the coincident equipment and drop budget."""
-    path_graph = nx.Graph()
+    """Ограничивает совмещённую нагрузку по оборудованию и падению напряжения."""
+    path_graph: nx.Graph[Bus] = nx.Graph()
     path_graph.add_nodes_from(buses)
     for line in lines:
         start, end = line.start_bus, line.end_bus
@@ -138,7 +138,7 @@ def apply_nominal_scenario(
     boundary: Bus,
     scale: float,
 ) -> OperatingScenario:
-    """Size scheduled demand before solving and set the local station dispatch."""
+    """Задаёт нагрузку и начальную выдачу местных станций до расчёта режима."""
     load_multiplier = _nominal_load_multiplier(config, buses, lines, boundary, scale) if scale else 1.0
     tan_phi = sqrt(1 / config.nominal_power_factor**2 - 1)
     for bus in buses:

@@ -7,19 +7,18 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Callable, Sequence
 from copy import deepcopy
 from dataclasses import dataclass, field
-from collections.abc import Callable
 from enum import StrEnum
-import math
 from numbers import Real
-from typing import TYPE_CHECKING, List, Sequence, Tuple
+from typing import TYPE_CHECKING, cast
 
 import networkx as nx
 
 from GridGenerator.model.line import LinePassport
 from GridGenerator.model.transformer import winding_voltages_match
-
 from GridGenerator.operating_scenarios import ScenarioConfig
 
 if TYPE_CHECKING:
@@ -51,7 +50,7 @@ class GridArchitecture(StrEnum):
 
 
 class ProfileValidationError(ValueError):
-    """All detected input errors as ordered pairs of field path and message."""
+    """Ошибки ввода как упорядоченные пары из пути поля и пояснения."""
 
     def __init__(self, errors: list[tuple[str, str]]) -> None:
         self.errors = tuple(errors)
@@ -71,6 +70,7 @@ def _number_error(
         finite = math.isfinite(value)
     except OverflowError:
         finite = False
+    value = cast(float, value)
     if not finite:
         return "Must be a finite real number."
     if strict_minimum and value <= minimum:
@@ -159,21 +159,21 @@ class VoltageLevelConfig:
     parallel_line_fraction: float = 0.0
 
     # Удельные параметры линий
-    line_r0: Tuple[float, float] = (0.1, 0.5)
-    line_x0: Tuple[float, float] = (0.3, 0.45)
-    line_b0: Tuple[float, float] = (0.0, 0.0)
-    line_length_km: Tuple[float, float] = (5.0, 50.0)
+    line_r0: tuple[float, float] = (0.1, 0.5)
+    line_x0: tuple[float, float] = (0.3, 0.45)
+    line_b0: tuple[float, float] = (0.0, 0.0)
+    line_length_km: tuple[float, float] = (5.0, 50.0)
 
     # Нагрузка
-    load_p_mw: Tuple[float, float] = (10.0, 100.0)
-    load_cos_phi: Tuple[float, float] = (0.92, 0.98)
+    load_p_mw: tuple[float, float] = (10.0, 100.0)
+    load_cos_phi: tuple[float, float] = (0.92, 0.98)
     load_fraction: float = 0.6
 
     # Генерация
     gen_fraction: float = 0.0
-    gen_p_mw: Tuple[float, float] = (50.0, 500.0)
-    gen_v_set_pu: Tuple[float, float] = (1.00, 1.05)
-    gen_q_limits_pu: Tuple[float, float] = (-0.5, 0.5)
+    gen_p_mw: tuple[float, float] = (50.0, 500.0)
+    gen_v_set_pu: tuple[float, float] = (1.00, 1.05)
+    gen_q_limits_pu: tuple[float, float] = (-0.5, 0.5)
 
     line_passports: tuple[LinePassport, ...] = field(default=(), kw_only=True)
 
@@ -230,8 +230,8 @@ class TransformerConfig:
 
     from_kv: float
     to_kv: float
-    r_ohm: Tuple[float, float] = (0.5, 5.0)
-    x_ohm: Tuple[float, float] = (10.0, 60.0)
+    r_ohm: tuple[float, float] = (0.5, 5.0)
+    x_ohm: tuple[float, float] = (10.0, 60.0)
     count_per_node: int = 1
     parallel_count: int = 1
     fraction: float = 1.0
@@ -345,8 +345,8 @@ class GridProfile:
     """
 
     name: str = "custom"
-    voltage_levels: List[VoltageLevelConfig] = field(default_factory=list)
-    transformers: List[TransformerConfig] = field(default_factory=list)
+    voltage_levels: list[VoltageLevelConfig] = field(default_factory=list)
+    transformers: list[TransformerConfig] = field(default_factory=list)
     slack_voltage_kv: float = 110.0
     slack_v_set_pu: float = 1.0
     radial_overall: bool = False
@@ -363,8 +363,8 @@ class GridProfile:
 
     def _bus_counts(self, bus_count: int) -> dict[float, int]:
         if self.architecture == GridArchitecture.M2_REGIONAL_RING and bus_count == 24:
-            # Keep the regional minimum on 220 kV and use the compact 110 kV allowance.
-            compact = {220: 6, 110: 18}
+            # Компактный вариант сохраняет минимум 220 кВ и допускает 18 шин 110 кВ.
+            compact: dict[float, int] = {220: 6, 110: 18}
             return {level.voltage_kv: compact[level.voltage_kv] for level in self.voltage_levels}
         if self.architecture == GridArchitecture.M4_EHV_INTERCONNECT:
             reference_count = min(bus_count, M4_ACCEPTANCE_BUS_COUNTS[0])
@@ -401,7 +401,7 @@ class GridProfile:
         if reason := _number_error(factor, minimum=0):
             raise ValueError(f"Power scale factor. {reason}")
 
-        def scale_bounds(bounds: Tuple[float, float]) -> Tuple[float, float]:
+        def scale_bounds(bounds: tuple[float, float]) -> tuple[float, float]:
             lower, upper = bounds
             scaled = (lower * factor, upper * factor)
             if reason := _range_error(scaled, minimum=0):
@@ -528,9 +528,8 @@ class GridProfile:
 
         slack_error = _number_error(self.slack_voltage_kv, minimum=0, strict_minimum=True)
         add("slack_voltage_kv", slack_error)
-        if slack_error is None and levels_are_sequence and levels:
-            if self.slack_voltage_kv not in voltages:
-                add("slack_voltage_kv", "Must match a nominal voltage level in the profile.")
+        if slack_error is None and levels_are_sequence and levels and self.slack_voltage_kv not in voltages:
+            add("slack_voltage_kv", "Must match a nominal voltage level in the profile.")
         add("slack_v_set_pu", _number_error(self.slack_v_set_pu, minimum=0, strict_minimum=True))
         if not isinstance(self.radial_overall, bool):
             add("radial_overall", "Must be a Boolean.")
@@ -558,16 +557,15 @@ class GridProfile:
             and not isinstance(bus_count, bool)
             and bus_count >= self.min_bus_count
             and m4_lower_share_valid
+        ) and (
+            self.architecture
+            not in (
+                GridArchitecture.M4_EHV_INTERCONNECT,
+                GridArchitecture.M5_LONG_RADIAL,
+            )
+            or voltages == required_voltages
         ):
-            if (
-                self.architecture
-                not in (
-                    GridArchitecture.M4_EHV_INTERCONNECT,
-                    GridArchitecture.M5_LONG_RADIAL,
-                )
-                or voltages == required_voltages
-            ):
-                bus_counts = self._bus_counts(bus_count)
+            bus_counts = self._bus_counts(bus_count)
 
         if self.architecture is not None:
             if not isinstance(self.architecture, str) or self.architecture not in GridArchitecture:
@@ -581,7 +579,7 @@ class GridProfile:
         if not isinstance(transformers, (list, tuple)):
             add("transformers", "Must be a list or tuple of transformer configurations.")
         else:
-            level_graph = nx.DiGraph()
+            level_graph: nx.DiGraph[float] = nx.DiGraph()
             level_graph.add_nodes_from(voltages)
             pairs_are_valid = True
             declared_pairs = set()
@@ -611,7 +609,7 @@ class GridProfile:
                             "High-side voltage must be greater than low-side voltage.",
                         )
                         pairs_are_valid = False
-                    elif has_third and transformer.third_kv >= low:
+                    elif transformer.third_kv is not None and transformer.third_kv >= low:
                         add(f"{path}.third_kv", "Third winding voltage must be below middle-side voltage.")
                         pairs_are_valid = False
                     elif (high, low) in declared_pairs:
@@ -627,7 +625,7 @@ class GridProfile:
                             )
                         declared_pairs.add((high, low))
                         level_graph.add_edge(high, low)
-                        if has_third:
+                        if transformer.third_kv is not None:
                             level_graph.add_edge(high, transformer.third_kv)
                 else:
                     pairs_are_valid = False
@@ -665,13 +663,20 @@ class GridProfile:
                     if not isinstance(value, int) or isinstance(value, bool) or value < 1:
                         add(f"{path}.{field_name}", "Must be a positive integer.")
                         counts_are_valid = False
-                if self.architecture in (GridArchitecture.M1_URBAN_RING, GridArchitecture.M5_LONG_RADIAL):
-                    if transformer.count_per_node != 1:
-                        add(f"{path}.count_per_node", "The architecture requires one 110 kV inlet per link.")
-                if self.architecture == GridArchitecture.M5_LONG_RADIAL:
-                    if endpoints_are_valid and not fraction_error and 220 in bus_counts and 110 in bus_counts:
-                        selected_hv = _transformer_hv_count(bus_counts[220], transformer.fraction)
-                        self._validate_m5_sites(levels, bus_counts, selected_hv, transformer, path, add)
+                if (
+                    self.architecture in (GridArchitecture.M1_URBAN_RING, GridArchitecture.M5_LONG_RADIAL)
+                    and transformer.count_per_node != 1
+                ):
+                    add(f"{path}.count_per_node", "The architecture requires one 110 kV inlet per link.")
+                if (
+                    self.architecture == GridArchitecture.M5_LONG_RADIAL
+                    and endpoints_are_valid
+                    and not fraction_error
+                    and 220 in bus_counts
+                    and 110 in bus_counts
+                ):
+                    selected_hv = _transformer_hv_count(bus_counts[220], transformer.fraction)
+                    self._validate_m5_sites(levels, bus_counts, selected_hv, transformer, path, add)
 
                 if transformer._uses_physical_sites and counts_are_valid:
                     for field_name in ("count_per_node", "parallel_count"):
@@ -683,7 +688,7 @@ class GridProfile:
                     if endpoints_are_valid and not fraction_error and bus_counts:
                         hv_count = bus_counts[transformer.from_kv]
                         lv_count = bus_counts[transformer.to_kv]
-                        if has_third:
+                        if transformer.third_kv is not None:
                             lv_count = min(lv_count, bus_counts[transformer.third_kv])
                         selected, sites = transformer._physical_counts(hv_count, lv_count, self.radial_overall)
                         if self.radial_overall and sites != selected:

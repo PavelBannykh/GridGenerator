@@ -1,9 +1,9 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from enum import StrEnum
 from numbers import Real
-import math
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -94,24 +94,24 @@ class Line:
     """
 
     __slots__ = (
-        "start_bus",
-        "end_bus",
-        "r",
-        "x",
-        "g",
+        "__dict__",
         "b",
-        "kt",
-        "kind",
         "circuit_id",
-        "route_id",
+        "end_bus",
         "equipment_id",
-        "site_id",
+        "g",
+        "kind",
+        "kt",
         "length_km",
         "passport",
+        "r",
+        "route_id",
+        "site_id",
+        "start_bus",
         "transformer_passport",
         "winding_group_id",
         "winding_index",
-        "__dict__",
+        "x",
     )
 
     def __init__(
@@ -155,16 +155,15 @@ class Line:
         self.passport = passport
         if transformer_passport is not None and not self.is_transformer:
             raise ValueError("A transformer passport requires a transformer branch")
-        if winding_group_id is not None or winding_index is not None:
-            if (
-                transformer_passport is None
-                or len(transformer_passport.nominal_kv) != 3
-                or winding_group_id is None
-                or winding_group_id != equipment_id
-                or type(winding_index) is not int
-                or winding_index not in (0, 1, 2)
-            ):
-                raise ValueError("A winding branch requires a three-winding passport, group and index")
+        if (winding_group_id is not None or winding_index is not None) and (
+            transformer_passport is None
+            or len(transformer_passport.nominal_kv) != 3
+            or winding_group_id is None
+            or winding_group_id != equipment_id
+            or type(winding_index) is not int
+            or winding_index not in (0, 1, 2)
+        ):
+            raise ValueError("A winding branch requires a three-winding passport, group and index")
         self.transformer_passport = transformer_passport
         self.winding_group_id = winding_group_id
         self.winding_index = winding_index

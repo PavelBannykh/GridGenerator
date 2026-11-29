@@ -1,4 +1,4 @@
-"""Operating-limit checks independent of the AC solver and redispatch."""
+"""Проверка ограничений установившегося режима."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ DEFAULT_VOLTAGE_PU = (0.90, 1.10)
 
 @dataclass(frozen=True, slots=True)
 class OperatingViolation:
-    """One measurable reason why the solved operating point is inadmissible."""
+    """Одно измеренное нарушение предела режима."""
 
     code: str
     element_type: str
@@ -29,7 +29,7 @@ class OperatingViolation:
 
 @dataclass(frozen=True, slots=True)
 class PowerBalance:
-    """Network-wide active power balance in MW."""
+    """Баланс активной мощности всей сети в МВт."""
 
     supply_mw: float
     served_load_mw: float

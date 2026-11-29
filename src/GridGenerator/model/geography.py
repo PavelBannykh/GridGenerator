@@ -1,8 +1,8 @@
 """Синтетическая физическая география сети в километрах."""
 
+import math
 from dataclasses import dataclass
 from enum import StrEnum
-import math
 
 type PointKM = tuple[float, float]
 
@@ -80,4 +80,4 @@ class Route:
 
     @property
     def length_km(self) -> float:
-        return math.fsum(math.dist(a, b) for a, b in zip(self.points_km, self.points_km[1:]))
+        return math.fsum(math.dist(a, b) for a, b in zip(self.points_km, self.points_km[1:], strict=False))

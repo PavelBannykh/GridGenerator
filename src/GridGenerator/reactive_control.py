@@ -1,4 +1,4 @@
-"""Bounded AC supervision of reactor steps, capacitor steps and regulating windings."""
+"""Подбор ступеней шунтов и положений регуляторов по результатам AC."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _bounded(value, lower, upper):
 
 
 def _move(value: float) -> int:
-    """Round a useful physical step, including fractional violations near a limit."""
+    """Округляет изменение на целую ступень, учитывая небольшое нарушение предела."""
     return (max(1, round(value)) if value > 0 else min(-1, round(value))) if value else 0
 
 
@@ -50,7 +50,7 @@ def read_reactive_controls(
     *,
     attempts: int,
 ) -> ReactiveControlResult:
-    """Read physical settings from the selected solved or fixed-position network."""
+    """Считывает физические уставки из расчётной сети."""
 
     def recorded_steps(registry):
         return tuple(
@@ -79,13 +79,14 @@ def solve_with_reactive_controls(
     settings: PowerFlowSettings,
     solve_candidate: Callable[[pandapowerNet], tuple[pandapowerNet, DispatchResult | None]],
 ) -> tuple[pandapowerNet, DispatchResult | None, ReactiveControlResult]:
-    """Retain the best evaluated setting with a fixed maximum number of AC trials."""
+    """Выбирает лучшее проверенное положение при ограниченном числе AC-расчётов."""
     from pandapower.topology import unsupplied_buses
 
     from GridGenerator.power_flow import PowerFlowNonConvergenceError, PowerFlowResult
     from GridGenerator.power_flow_checks import check_operating_point
 
     plan, scenario = grid.reactive_plan, grid.operating_scenario
+    assert plan is not None and scenario is not None
     supplied = set(net.bus.index[net.bus.in_service]) - unsupplied_buses(net)
     supplied_model_buses = sorted(supplied.intersection(mapping.pp_to_bus))
     indices = {bus.id: index for bus, index in mapping.bus_to_pp.items()}
@@ -130,7 +131,7 @@ def solve_with_reactive_controls(
     def score(candidate, dispatch):
         result = PowerFlowResult(candidate, mapping, settings, dispatch=dispatch)
         _, violations = check_operating_point(grid, result, supplied)
-        # A physical violation always outranks aesthetic voltage and exchange objectives.
+        # При подборе уставок нарушение любого предела важнее отклонения от целевого режима.
         relevant = [v for v in violations if v.code not in ("unknown_passport", "unserved_load")]
         scale = {"pu": 0.02, "%": 10.0, "MW": max(1.0, 0.1 * load_mw), "Mvar": max(1.0, 0.2 * load_mw)}
         penalties = [
@@ -155,7 +156,7 @@ def solve_with_reactive_controls(
         low = min(local_values, default=1.0) < voltage_lower
         high = max(local_values, default=1.0) > voltage_upper
 
-        # A bank on the stiff boundary trades Q directly without changing remote voltage.
+        # Батарея у жёсткого ввода меняет Q обмена без изменения удалённого напряжения.
         if mode in ("boundary", "regional"):
             for index, (bank, bus, sign) in shunts.items():
                 if bus == boundary_bus and sign == 1:
@@ -164,7 +165,7 @@ def solve_with_reactive_controls(
                     q_gap -= (trial.shunt.at[index, "step"] - solved.shunt.at[index, "step"]) * gain
 
         if mode in ("regional", "voltage", "taps", "taps_one"):
-            for (hv, lv), group in taps.items():
+            for (_hv, lv), group in taps.items():
                 vm = voltages[lv]
                 if mode == "taps_one":
                     delta = int(low and vm < voltage_upper - 0.02) - int(high and vm > voltage_lower + 0.02)
@@ -184,21 +185,20 @@ def solve_with_reactive_controls(
                 if bus == boundary_bus:
                     continue
                 vm = voltages[bus]
-                # Keep some local support headroom just before the formal voltage band.
+                # Оставляем запас регулирования около границы допустимой полосы.
                 if vm < voltage_lower + 0.018 or vm > voltage_upper - 0.018:
                     delta = _move((vm - 1) * 30) * sign
                     adjust_steps(trial, index, delta)
 
-        if mode in ("regional", "voltage", "source"):
-            if boundary_index is not None and (low or high):
-                direction = int(low) - int(high)
-                current = float(trial.ext_grid.at[boundary_index, "vm_pu"])
-                trial.ext_grid.at[boundary_index, "vm_pu"] = _bounded(
-                    current + direction * _VOLTAGE_STEP,
-                    *_BOUNDARY_VOLTAGE,
-                )
+        if mode in ("regional", "voltage", "source") and boundary_index is not None and (low or high):
+            direction = int(low) - int(high)
+            boundary_voltage = float(trial.ext_grid.at[boundary_index, "vm_pu"])
+            trial.ext_grid.at[boundary_index, "vm_pu"] = _bounded(
+                boundary_voltage + direction * _VOLTAGE_STEP,
+                *_BOUNDARY_VOLTAGE,
+            )
         if mode == "regional" and (q < q_lower or q > q_upper) and abs(q_gap) > 1.0:
-            # Distribute the remaining exchange correction only among useful directions.
+            # Остаток обмена распределяем по устройствам, позволяющим улучшить режим.
             for index, (bank, bus, sign) in sorted(
                 shunts.items(),
                 key=lambda item: abs(voltages[item[1][1]] - 1),
@@ -217,16 +217,16 @@ def solve_with_reactive_controls(
                 for index, bus in genes.items():
                     if (direction > 0 and voltages[bus] > 1.02) or (direction < 0 and voltages[bus] < 0.98):
                         continue
-                    current = float(trial.gen.at[index, "vm_pu"])
+                    generator_voltage = float(trial.gen.at[index, "vm_pu"])
                     trial.gen.at[index, "vm_pu"] = _bounded(
-                        current + direction * _VOLTAGE_STEP,
+                        generator_voltage + direction * _VOLTAGE_STEP,
                         *_GENERATOR_VOLTAGE,
                     )
         if mode == "single_shunt":
             direction = 1 if max(local_values, default=1.0) - 1 > 1 - min(local_values, default=1.0) else -1
             if not (low or high):
                 direction = 1 if q_gap > 0 else -1
-            for index, (bank, bus, sign) in sorted(
+            for index, (_bank, bus, sign) in sorted(
                 shunts.items(),
                 key=lambda item: -direction * voltages[item[1][1]],
             ):
@@ -247,7 +247,7 @@ def solve_with_reactive_controls(
         for mode in ("boundary", "taps_one", "regional", "voltage", "single_shunt", "taps", "source", "shunts"):
             if attempts >= _MAX_ATTEMPTS:
                 break
-            # One boundary exchange adjustment is enough once the solution meets its limits.
+            # Когда пределы соблюдены, пробуем только поправку обмена на вводе.
             if mode != "boundary" and best_score[0] == 0:
                 break
             trial = proposals(best, mode)

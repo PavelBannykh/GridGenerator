@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from itertools import combinations
-import math
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,7 +149,7 @@ def _terminal_record(
 
 
 # Значения однофазных аппаратов приведены к полной трёхфазной группе.
-_NETWORK_PASSPORTS = {
+_NETWORK_PASSPORTS: dict[tuple[float, float], TransformerPassport] = {
     (220, 110): _terminal_record(
         "Эквивалент ВН–СН АТДЦТН-125000/220/110",
         (230, 121),
@@ -237,5 +237,5 @@ def transformer_passport_for(
     """Подбирает запись для пары классов сети. Для 10/0,4 по умолчанию берётся C."""
     pair = (from_kv, to_kv)
     if pair == (10, 0.4):
-        return _DISTRIBUTION_PASSPORTS.get(distribution, _DISTRIBUTION_PASSPORTS["C"])
+        return _DISTRIBUTION_PASSPORTS.get(distribution or "C", _DISTRIBUTION_PASSPORTS["C"])
     return _NETWORK_PASSPORTS.get(pair)

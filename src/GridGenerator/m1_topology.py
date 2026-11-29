@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import math
+from dataclasses import replace
 from random import Random
 
 from GridGenerator.grid_profile import Topology, VoltageLevelConfig
@@ -20,8 +20,8 @@ def plan_m1(
 ) -> tuple[list[tuple[Bus, Bus]], dict[tuple[Bus, Bus], tuple[RouteRole, float | None]]]:
     """Оставляет на каркасе вводы и присоединяет часть нагрузки радиально."""
     for bus in feeds:
-        site = sites[bus.site_id]
-        sites[bus.site_id] = replace(site, roles=site.roles | {SiteRole.SUPPORT})
+        site = sites[bus._require_site_id()]
+        sites[bus._require_site_id()] = replace(site, roles=site.roles | {SiteRole.SUPPORT})
 
     feeder_sites = {bus.site_id for bus in feeds}
     # Непитающий хвост должен быть конечной точкой фактической нагрузки.
@@ -33,7 +33,7 @@ def plan_m1(
         desired = min(desired, len(buses) - 1)
     core_count = min(desired, len(buses))
     # Близкие к вводу площадки подходят для компактного каркаса.
-    points = {bus: sites[bus.site_id].point_km for bus in buses}
+    points = {bus: sites[bus._require_site_id()].point_km for bus in buses}
     anchors = [points[bus] for bus in buses if bus in feeds] or [(0.0, 0.0)]
     tail_candidates.sort(key=lambda bus: min(math.dist(points[bus], anchor) for anchor in anchors))
     split = max(0, core_count - len(core))
@@ -51,6 +51,6 @@ def plan_m1(
         length_km=cfg.line_length_km,
     )
     radial = [(min(core, key=lambda bus: math.dist(points[bus], points[tail])), tail) for tail in tails]
-    roles = {edge: (RouteRole.BACKBONE, None) for edge in ring}
+    roles: dict[tuple[Bus, Bus], tuple[RouteRole, float | None]] = {edge: (RouteRole.BACKBONE, None) for edge in ring}
     roles.update((edge, (RouteRole.BRANCH, None)) for edge in radial)
     return ring + radial, roles
