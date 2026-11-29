@@ -1,0 +1,208 @@
+﻿"""Independent single-element contingency studies for synthetic grids."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from dataclasses import dataclass, replace
+from math import fsum, isfinite
+
+import networkx as nx
+
+from GridGenerator.model import BusType, Grid, Line
+from GridGenerator.power_flow import (
+    BranchPowerFlow, PowerFlowError, PowerFlowResult, PowerFlowSettings, solve_power_flow,
+)
+
+type ContingencyKey = tuple[str, int]
+
+
+class ContingencyStudyError(RuntimeError):
+    """An input could not be used for a synthetic N−1 study."""
+
+
+class UnsupportedContingencyGridError(ContingencyStudyError):
+    """The grid has no explicit scenario or unambiguous physical outage catalog."""
+
+
+class InadmissibleBaseCaseError(ContingencyStudyError):
+    """A study requires a solved and admissible nominal operating point."""
+
+    def __init__(self, *, result: PowerFlowResult | None = None, error: PowerFlowError | None = None):
+        self.result = result
+        self.error = error
+        detail = ", ".join(sorted({v.code for v in result.violations})) if result is not None else str(error)
+        super().__init__(f"Nominal contingency base case is inadmissible: {detail}")
+
+
+@dataclass(frozen=True, slots=True)
+class ContingencyCase:
+    """Physical outage and its connectivity-based prediction before solving."""
+
+    key: ContingencyKey
+    protected: bool
+    affected_bus_ids: tuple[int, ...]
+    affected_site_ids: tuple[int, ...]
+    expected_unserved_bus_ids: tuple[int, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ContingencyResult:
+    """Solved outaged state, or a typed numerical error with structural load loss."""
+
+    case: ContingencyCase
+    power_flow: PowerFlowResult | None
+    error: PowerFlowError | None
+    requested_load_mw: float
+    served_load_mw: float | None
+    unserved_load_mw: float
+    unserved_bus_ids: tuple[int, ...]
+
+    @property
+    def converged(self) -> bool:
+        return self.power_flow is not None and self.power_flow.converged
+
+    @property
+    def matches_expected_outage(self) -> bool:
+        return self.converged and self.unserved_bus_ids == self.case.expected_unserved_bus_ids
+
+    @property
+    def accepted(self) -> bool:
+        result = self.power_flow
+        if result is None or not self.matches_expected_outage:
+            return False
+        if self.case.protected:
+            return not self.unserved_bus_ids and result.admissible
+        # Diagnostic radial loss is expected. All other limits still apply.
+        return all(v.code == "unserved_load" and v.element_id in self.unserved_bus_ids for v in result.violations)
+
+    @property
+    def voltage_pu(self) -> tuple[tuple[int, float], ...]:
+        if self.power_flow is None:
+            return ()
+        result = self.power_flow
+        star_buses = {
+            result.mapping.bus_to_pp[line.end_bus] for line in result.mapping.line_to_pp
+            if line.winding_group_id is not None
+        }
+        return tuple(
+            (result.mapping.pp_to_bus[index].id, float(value))
+            for index, value in result.physical_bus_voltages_pu.items()
+            if index not in star_buses and isfinite(value)
+        )
+
+    @property
+    def branch_flows(self) -> tuple[tuple[Line, BranchPowerFlow], ...]:
+        if self.power_flow is None:
+            return ()
+        return tuple((line, self.power_flow.branch(line)) for line in self.power_flow.mapping.line_to_pp)
+
+
+@dataclass(frozen=True, slots=True)
+class ContingencyStudy:
+    """One nominal AC solution and independent single-outage results."""
+
+    base: PowerFlowResult
+    results: tuple[ContingencyResult, ...]
+
+
+def _catalog(grid: Grid) -> tuple[tuple[ContingencyCase, tuple[Line, ...]], ...]:
+    scenario = grid.operating_scenario
+    protection = getattr(grid, "contingency_protection", None)
+    if scenario is None or protection is None:
+        raise UnsupportedContingencyGridError("A synthetic scenario and explicit contingency protection are required.")
+    sources = [bus for bus in grid.bus_list if bus.type is BusType.VD]
+    if len(sources) != 1 or sources[0].id != scenario.boundary_bus_id:
+        raise UnsupportedContingencyGridError("The scenario must identify the grid's single external boundary.")
+    boundary = sources[0]
+    groups = defaultdict(list)
+    for line in grid.line_list:
+        identity = line.equipment_id if line.is_transformer else line.circuit_id
+        if type(identity) is not int or identity <= 0:
+            raise UnsupportedContingencyGridError("Each physical circuit and apparatus must have a positive ID.")
+        key = ("equipment" if line.is_transformer else "circuit", identity)
+        groups[key].append(line)
+    transformer_groups = grid.transformer_groups
+    star_buses = {group.star_bus for group in transformer_groups.values()}
+    for key, branches in groups.items():
+        if len(branches) > 1 and (
+            key[0] != "equipment" or key[1] not in transformer_groups
+            or set(branches) != set(transformer_groups[key[1]].branches)
+        ):
+            raise UnsupportedContingencyGridError(f"Duplicate physical contingency key {key}.")
+    if protection.difference(groups):
+        raise UnsupportedContingencyGridError("Protection references a circuit or apparatus absent from the grid.")
+
+    graph = grid.graph
+    base_supplied = nx.node_connected_component(graph, boundary)
+    result = []
+    for key, branches in sorted(groups.items()):
+        removed = set(branches)
+        surviving = nx.subgraph_view(graph, filter_edge=lambda u, v, k: graph[u][v][k]["line"] not in removed)
+        isolated = base_supplied - nx.node_connected_component(surviving, boundary)
+        affected = (isolated | {bus for line in branches for bus in (line.start_bus, line.end_bus)}) - star_buses
+        case = ContingencyCase(
+            key, key in protection,
+            tuple(sorted(bus.id for bus in affected)),
+            tuple(sorted({bus.site_id for bus in affected if bus.site_id is not None})),
+            tuple(sorted(bus.id for bus in isolated if bus.p_load or bus.q_load)),
+        )
+        result.append((case, tuple(branches)))
+    return tuple(result)
+
+
+def catalog_contingencies(grid: Grid) -> tuple[ContingencyCase, ...]:
+    """List physical outages and predict their isolated loads without an AC solve."""
+    return tuple(case for case, _ in _catalog(grid))
+
+
+def study_contingencies(grid: Grid, settings: PowerFlowSettings | None = None) -> ContingencyStudy:
+    """Start every physical outage at the same admissible nominal control state."""
+    catalog = _catalog(grid)
+    settings = replace(settings or PowerFlowSettings(), contingency=False, enforce_q_limits=True)
+    try:
+        base = solve_power_flow(grid, settings)
+    except PowerFlowError as error:
+        raise InadmissibleBaseCaseError(error=error) from error
+    if not base.admissible:
+        raise InadmissibleBaseCaseError(result=base)
+
+    outage_settings = replace(settings, contingency=True)
+    demand = {
+        bus.id: bus.p_load * settings.load_multiplier
+        for bus in grid.bus_list if settings.load_multiplier and (bus.p_load or bus.q_load)
+    }
+    requested = fsum(demand.values())
+    results = []
+    for case, branches in catalog:
+        if not demand and case.expected_unserved_bus_ids:
+            case = replace(case, expected_unserved_bus_ids=())
+        def configure(net, mapping):
+            for table, fields in (
+                ("gen", ("p_mw", "vm_pu")), ("ext_grid", ("vm_pu",)),
+                ("shunt", ("step",)), ("trafo", ("tap_pos",)),
+            ):
+                for field in fields:
+                    net[table].loc[:, field] = base.net[table][field]
+            if case.key[0] == "circuit":
+                mapping.set_line_in_service(net, branches[0], False)
+            else:
+                mapping.set_transformer_in_service(net, case.key[1], False)
+
+        try:
+            solved = solve_power_flow(grid, outage_settings, configure_net=configure)
+        except PowerFlowError as error:
+            isolated = case.expected_unserved_bus_ids
+            results.append(ContingencyResult(
+                case, None, error, requested, None, fsum(demand[bus] for bus in isolated), isolated,
+            ))
+            continue
+
+        isolated = tuple(sorted(
+            bus.id for bus, index in solved.mapping.bus_to_pp.items()
+            if bus.id in demand and not isfinite(solved.net.res_bus.at[index, "vm_pu"])
+        ))
+        served = solved.power_balance.served_load_mw
+        results.append(ContingencyResult(
+            case, solved, None, requested, served, max(0., requested - served), isolated,
+        ))
+    return ContingencyStudy(base, tuple(results))
