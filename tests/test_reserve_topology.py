@@ -1,5 +1,5 @@
-from collections import Counter
 import pickle
+from collections import Counter
 
 import networkx as nx
 import pytest
@@ -56,7 +56,7 @@ def test_regional_backbone_survives_each_protected_circuit_and_apparatus(name, u
         graph.remove_edges_from(edges)
         assert nx.is_connected(graph)
 
-    # A lower radial tail is marked from full-grid route connectivity, before outages.
+    # Нижний радиальный хвост определяется по связности трасс до отключений.
     route_graph = nx.Graph(grid.graph)
     full_physical_bridges = {frozenset(edge) for edge in nx.bridges(route_graph)}
     for line in grid.line_list:

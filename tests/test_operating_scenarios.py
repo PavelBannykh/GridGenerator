@@ -1,5 +1,5 @@
-from dataclasses import replace
 import pickle
+from dataclasses import replace
 
 import pytest
 

@@ -1,8 +1,8 @@
-"""The double-click launcher must be independent of cwd and global packages."""
+"""Проверка запуска двойным щелчком из произвольной рабочей папки."""
 
 import importlib.util
-from pathlib import Path
 import sys
+from pathlib import Path
 from types import ModuleType
 
 import pytest

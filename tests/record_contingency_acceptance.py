@@ -1,20 +1,23 @@
-"""Record one synthetic single-contingency study for each required size and profile."""
+"""Записать одиночные отключения для каждого проверяемого размера и профиля."""
 
 import argparse
+import gzip
+import json
+import platform
+import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
-import gzip
-import json
 from math import fsum
 from pathlib import Path
-import platform
-import subprocess
 from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandapower as pp
 import scipy
+from conftest import make_bus
+from record_baseline import ROOT, write_json
+from record_reactive_acceptance import thermal_extents
 
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.contingencies import study_contingencies
@@ -24,9 +27,6 @@ from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.operating_scenarios import OperatingScenario
 from GridGenerator.power_flow import PowerFlowSettings
 from GridGenerator.transformer_catalog import THREE_WINDING_220_110_11
-from conftest import make_bus
-from record_baseline import ROOT, write_json
-from record_reactive_acceptance import thermal_extents
 
 
 def write_report(path, data):

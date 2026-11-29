@@ -1,4 +1,4 @@
-"""Exercise the package with external consumer imports forbidden."""
+"""Проверить пакет при запрете импорта модулей внешнего потребителя."""
 
 import subprocess
 import sys

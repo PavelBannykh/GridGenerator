@@ -1,26 +1,25 @@
-"""Run fixed profile acceptance cases, with atomic per-network checkpoints."""
+"""Выполнить фиксированную серию приёмки с атомарной записью по каждой сети."""
 
+import hashlib
+import json
+import os
+import platform
+import subprocess
 from argparse import ArgumentParser
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict
-import hashlib
-import json
 from math import isfinite
-import os
 from pathlib import Path
-import platform
-import subprocess
 
 import pandapower as pp
-
-from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
-from GridGenerator.contingencies import InadmissibleBaseCaseError, study_contingencies
-from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
 from record_baseline import ROOT, SEEDS, write_json
 from record_contingency_acceptance import write_report
 from record_regional_metrics import measure_grid, structural_checks
 
+from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+from GridGenerator.contingencies import InadmissibleBaseCaseError, study_contingencies
+from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
 
 SIZES = (24, 48)
 REGIONAL_EXTREMES = {"M3", "M4"}

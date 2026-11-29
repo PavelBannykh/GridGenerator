@@ -2,8 +2,8 @@ import math
 
 import pandapower as pp
 import pytest
-
 from conftest import make_bus, snapshot
+
 from GridGenerator.model import BusType, Grid, Line, LinePassport
 from GridGenerator.operating_scenarios import GeneratorCapability, OperatingScenario
 from GridGenerator.power_flow import (

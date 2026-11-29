@@ -3,13 +3,13 @@ import math
 
 import numpy as np
 import pytest
-
-pp = pytest.importorskip("pandapower")
-
 from conftest import make_bus, snapshot
+
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.model import BranchKind, BusType, Grid, Line, LinePassport, Route, Site
 from GridGenerator.pandapower_converter import grid_to_pandapower
+
+pp = pytest.importorskip("pandapower")
 
 
 def _run_and_check(grid):
@@ -41,13 +41,13 @@ def _run_and_check(grid):
 
 @pytest.mark.parametrize("profile_name", sorted(PROFILE_CATALOG))
 def test_generate_convert_and_solve_all_profiles_at_explicit_light_load(profile_name):
-    # The M5 trunk has a converged integration case at seed 123 and 10% power.
+    # Для M5 при seed=123 и 10% мощности расчёт режима сходится.
     seed = 123 if profile_name == "M5" else 42
     profile = get_profile(profile_name).scaled_powers(0.1)
     _run_and_check(generate_grid(24, profile, seed=seed))
 
 
-# The revised tie selection makes simple_110 with seed 42 fail to reach a solution at full scale.
+# После изменения выбора перемычек simple_110 с seed=42 не сходится при полной нагрузке.
 @pytest.mark.parametrize("profile_name, seed", [("simple_110", 3), ("M4", 42)])
 def test_generate_convert_and_solve_unmodified_profiles(profile_name, seed):
     _run_and_check(generate_grid(24, get_profile(profile_name), seed=seed))
@@ -83,7 +83,7 @@ def test_terminal_powers_preserve_shunt_sign_ratio_and_impedance(start_kv, end_k
         return cmath.rect(row.vm_pu * bus.u_nom, math.radians(row.va_degree))
 
     vs, ve = voltage(start), voltage(end)
-    # Independently evaluate the source model's terminal power equations.
+    # Независимо вычисляем мощности на концах ветви по исходной модели.
     current_start = (vs - ve / line.kt) / complex(line.r, line.x)
     shunt = complex(line.g, line.b)
     if line.is_transformer:

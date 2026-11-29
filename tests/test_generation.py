@@ -1,18 +1,16 @@
-from concurrent.futures import ThreadPoolExecutor
 import json
 import math
-from pathlib import Path
 import random
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Barrier
 
 import networkx as nx
 import pytest
-
 from conftest import SNAPSHOT_FORMAT, snapshot, snapshot_sha256
-from GridGenerator import PROFILE_CATALOG, GridProfile, generate_grid, get_profile
-from GridGenerator import grid_generator
-from GridGenerator.model import Bus, BusType, Grid, Line
 
+from GridGenerator import PROFILE_CATALOG, GridProfile, generate_grid, get_profile, grid_generator
+from GridGenerator.model import Bus, BusType, Grid, Line
 
 BASELINE = json.loads(
     (Path(__file__).parent / "baselines" / "current" / "grid_sha256.json").read_text(encoding="utf-8")
@@ -74,7 +72,7 @@ def test_concurrent_generation_preserves_seeded_results(monkeypatch):
     seeds = (42, 101, 42, 101)
     expected = {seed: snapshot(generate_grid(24, profile, seed=seed)) for seed in (42, 101)}
 
-    # Every call must reach topology generation before any call draws from its RNG.
+    # Все вызовы должны дойти до генерации топологии до первого обращения к ГСЧ.
     barrier = Barrier(len(seeds), timeout=10)
     build_topology = grid_generator.build_level_topology
 

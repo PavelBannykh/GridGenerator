@@ -1,10 +1,10 @@
 import pytest
-
 from conftest import make_bus
+from record_regional_metrics import aggregate_series, distribution, m3_length_share, measure_grid
+
 from GridGenerator.line_catalog import OVERHEAD_220_KV
 from GridGenerator.model import BusType, Grid, Line, Route, Site
 from GridGenerator.transformer_catalog import THREE_WINDING_220_110_11
-from record_regional_metrics import aggregate_series, distribution, m3_length_share, measure_grid
 
 
 def test_physical_routes_and_three_winding_apparatus_have_separate_denominators():

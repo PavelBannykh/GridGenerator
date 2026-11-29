@@ -114,7 +114,7 @@ def test_stress_requires_the_planned_code_bound_and_numeric_limit(monkeypatch):
     ):
         alternative = replace(outaged, violations=(other_violation,))
         replay = iter((base, alternative))
-        monkeypatch.setattr(stress, "solve_power_flow", lambda *args, **kwargs: next(replay))
+        monkeypatch.setattr(stress, "solve_power_flow", lambda *args, replay=replay, **kwargs: next(replay))
         report = stress.external_p_control("M5")
         assert report["actual"]["converged"]
         assert not report["passed"]

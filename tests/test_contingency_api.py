@@ -1,10 +1,9 @@
 from dataclasses import replace
 
 import pytest
-
 from conftest import make_bus
-from GridGenerator import OperatingScenario
-from GridGenerator import contingencies
+
+from GridGenerator import OperatingScenario, contingencies
 from GridGenerator.contingencies import (
     InadmissibleBaseCaseError,
     UnsupportedContingencyGridError,
@@ -13,8 +12,7 @@ from GridGenerator.contingencies import (
 )
 from GridGenerator.line_catalog import OVERHEAD_110_KV
 from GridGenerator.model import BusType, Grid, Line
-from GridGenerator.power_flow import PowerFlowNonConvergenceError, PowerFlowSettings
-from GridGenerator.power_flow import solve_power_flow
+from GridGenerator.power_flow import PowerFlowNonConvergenceError, PowerFlowSettings, solve_power_flow
 
 
 def _radial_case():
@@ -117,7 +115,7 @@ def test_streaming_study_converts_once_and_matches_independent_public_solves(mon
 
     for branch, event in zip(grid.line_list, events, strict=True):
 
-        def configure(net, mapping):
+        def configure(net, mapping, branch=branch):
             mapping.set_line_in_service(net, branch, False)
 
         reference = solve_power_flow(grid, replace(settings, contingency=True), configure_net=configure)

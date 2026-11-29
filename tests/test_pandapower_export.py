@@ -1,14 +1,14 @@
 from pathlib import Path
 
 import pytest
-
-pp = pytest.importorskip("pandapower")
-from pandas.testing import assert_frame_equal
-
 from conftest import snapshot
+
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.pandapower_converter import grid_to_pandapower
 from GridGenerator.pandapower_export import export_grid_pandapower
+
+pp = pytest.importorskip("pandapower")
+assert_frame_equal = pytest.importorskip("pandas").testing.assert_frame_equal
 
 
 @pytest.mark.parametrize("profile", sorted(PROFILE_CATALOG))
@@ -22,7 +22,7 @@ def test_native_json_round_trip_preserves_network_and_source(tmp_path, profile):
     loaded = pp.from_json(str(output))
     assert isinstance(loaded, pp.pandapowerNet)
     for table in ("bus", "line", "trafo", "load", "gen", "sgen", "ext_grid", "shunt"):
-        # JSON may represent empty optional object cells as NaN instead of None.
+        # Пустые необязательные ячейки JSON может представить как NaN.
         actual_table = loaded[table].where(loaded[table].notna(), float("nan"))
         expected_table = expected[table].where(expected[table].notna(), float("nan"))
         assert_frame_equal(actual_table, expected_table, check_exact=False, rtol=1e-12, atol=1e-14)
@@ -60,6 +60,6 @@ def test_failed_json_write_preserves_destination_and_removes_partial_file(tmp_pa
 
 def test_export_requires_json_extension(tmp_path):
     grid = generate_grid(6, get_profile("simple_110"), seed=42)
-    with pytest.raises(ValueError, match=".json"):
+    with pytest.raises(ValueError, match=r"\.json"):
         export_grid_pandapower(grid, tmp_path / "network.xlsx")
     assert not list(tmp_path.iterdir())

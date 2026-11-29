@@ -2,14 +2,14 @@ import math
 
 import networkx as nx
 import pytest
-
 from conftest import snapshot
+
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.model import BusType, RouteRole, SiteRole
 
 
 def voltage_routes(grid, voltage_kv):
-    """Count each physical route once, even when it carries several circuits."""
+    """Посчитать каждую физическую трассу один раз при любом числе цепей."""
     routes = {
         line.route_id: grid.routes[line.route_id]
         for line in grid.line_list

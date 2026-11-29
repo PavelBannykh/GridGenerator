@@ -1,4 +1,4 @@
-"""Read the emitted MetaKit tables independently of the writer."""
+"""Читать таблицы MetaKit независимо от реализации записи."""
 
 import io
 import os
@@ -9,8 +9,8 @@ from math import isfinite
 from pathlib import Path
 
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.line_catalog import OVERHEAD_750_KV
 from GridGenerator.line_equivalents import passport_pi
@@ -19,7 +19,7 @@ from GridGenerator.rg2_export import export_grid_to_rg2
 
 
 class MetaKitReader:
-    """The MetaKit RG2 subset described at equi4.com/metakit/metakit-ff.html."""
+    """Подмножество MetaKit для RG2 по описанию equi4.com/metakit/metakit-ff.html."""
 
     def __init__(self, data):
         self.data = data
@@ -84,7 +84,7 @@ class MetaKitReader:
     def rows(self, stream, schema):
         count = self.packed(stream)
         columns = [self.column(stream, kind, count) for kind in schema.values()] if count else []
-        return [dict(zip(schema, row)) for row in zip(*columns)]
+        return [dict(zip(schema, row, strict=True)) for row in zip(*columns, strict=True)]
 
     def read(self):
         assert self.packed(self.toc) == 0
@@ -249,7 +249,7 @@ def test_rg2_exports_nominal_sections_and_unloaded_nodes_per_circuit(tmp_path, l
         assert rows[0]["ip"] == start.id and rows[-1]["iq"] == end.id
         assert [row["iq"] for row in rows[:-1]] == [row["ip"] for row in rows[1:]]
         assert all(row["tip"] == row["sta"] == row["ktr"] == 0 for row in rows)
-        for row, distance in zip(rows, lengths):
+        for row, distance in zip(rows, lengths, strict=True):
             section_z, section_y = passport_pi(passport, distance, 2e-8)
             assert complex(row["r"], row["x"]) == pytest.approx(section_z)
             assert complex(row["g"], -row["b"]) == pytest.approx(section_y)

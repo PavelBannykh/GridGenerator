@@ -1,12 +1,12 @@
 from math import pi
 
 import pytest
-
 from conftest import make_bus
+from test_rg2_export import read_rg2
+
 from GridGenerator._rg2_schema import write_rg2
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.rg2_export import export_grid_to_rg2
-from test_rg2_export import read_rg2
 
 
 @pytest.mark.parametrize("kind", [BusType.PVMIN, BusType.PVMAX])
@@ -24,6 +24,7 @@ def test_rg2_reports_both_unsupported_limit_types_without_replacing_destination(
         export_grid_to_rg2(grid, out)
     assert kind.name in str(error.value)
     assert str(generator.id) in str(error.value)
+    assert "unsupported as an input bus type" in str(error.value)
     assert out.read_bytes() == before
     assert list(tmp_path.iterdir()) == [out]
     tables, _ = read_rg2(out)
@@ -65,6 +66,6 @@ def test_rg2_declares_degrees_for_both_radian_columns(tmp_path):
     (settings,) = tables["com_regim"]
     assert settings["dd_max"] == pytest.approx(pi / 2, abs=2e-8)
     assert settings["dd_max"] * (180 / pi) == pytest.approx(90, abs=1e-6)
-    # The imaginary component of a transformer ratio is dimensionless.
+    # Мнимая часть коэффициента трансформации безразмерна.
     kti = next(item for item in descriptors["vetv"]["fields"] if item["name"] == "kti")
     assert kti["unit"] == "" and kti["mash"] == 1

@@ -1,12 +1,13 @@
-"""Shared builders and electrical grid snapshots for the test suite."""
+"""Общие фабрики и снимки электрической сети для тестов."""
 
-from dataclasses import asdict, fields, is_dataclass
 import hashlib
 import json
+from dataclasses import asdict, fields, is_dataclass
 from types import MemberDescriptorType
 
 from GridGenerator.model import Bus
 
+pytest_plugins = ("gui_fixtures",)
 
 SNAPSHOT_FORMAT = "grid-parameters-v10"
 SNAPSHOT_SIGNIFICANT_DIGITS = 12
@@ -43,7 +44,7 @@ def _instance_parameters(instance):
 
 
 def snapshot(grid):
-    """Capture electrical parameters and physical geometry without display positions."""
+    """Записать электрические параметры и физическую геометрию сети."""
     buses = [dict(_instance_parameters(bus), type=bus.type.name) for bus in grid.bus_list]
     lines = []
     for line in grid.line_list:
@@ -98,7 +99,7 @@ def _canonical_snapshot(value):
 
 
 def snapshot_sha256(parameters):
-    # Small libm differences (e.g. tan(acos(cos_phi))) must not change a
-    # fingerprint across platforms. Keep the source snapshot at full precision.
+    # Небольшие различия libm (например, tan(acos(cos_phi))) не меняют свёртку.
+    # Исходный снимок сохраняется с полной точностью.
     canonical = json.dumps(_canonical_snapshot(parameters), sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()

@@ -1,17 +1,16 @@
-"""GUI input validation and integration with the existing grid generator."""
-
-import time
-import tkinter as tk
+"""Проверка ввода в GUI и его взаимодействия с генератором сети."""
 
 import openpyxl
 import pandapower as pp
 import pytest
-
 from conftest import snapshot
+from gui_fixtures import finish_generation
+
 from GridGenerator import get_profile
+from GridGenerator._export_file import ExportValidationError
 from GridGenerator.grid_profile import GridProfile
 from GridGenerator.rg2_export import export_grid_to_rg2
-from GridVisualization.gui import GridGeneratorApp, parse_settings
+from GridVisualization.gui import parse_settings
 
 
 @pytest.mark.parametrize(
@@ -58,47 +57,6 @@ def test_form_reports_invalid_profile_fields_in_russian(monkeypatch):
         parse_settings("simple_110", "2", "42", "Пружинная")
 
 
-@pytest.fixture(scope="session")
-def tk_root():
-    try:
-        root = tk.Tk()
-    except tk.TclError as error:
-        message = str(error)
-        if message == "no display name and no $DISPLAY environment variable" or message.startswith(
-            "couldn't connect to display "
-        ):
-            pytest.skip(f"Tk display is unavailable: {error}")
-        raise
-    root.withdraw()
-    try:
-        yield root
-    finally:
-        root.destroy()
-
-
-@pytest.fixture
-def app(tk_root, monkeypatch):
-    window = tk.Toplevel(tk_root)
-    window.withdraw()
-    application = GridGeneratorApp(window)
-    application.errors = []
-    monkeypatch.setattr(
-        "GridVisualization.gui.messagebox.showerror", lambda *args, **kwargs: application.errors.append(args)
-    )
-    try:
-        yield application
-    finally:
-        application.close()
-
-
-def finish_generation(app):
-    deadline = time.monotonic() + 30
-    while app.busy and time.monotonic() < deadline:
-        app.root.update()
-        time.sleep(0.01)
-    assert not app.busy, "Background operation did not finish"
-
-
 def test_gui_shows_catalogue_level_topologies(app):
     app.profile_var.set("M2")
     app._update_profile_info()
@@ -108,16 +66,6 @@ def test_gui_shows_catalogue_level_topologies(app):
     app._update_profile_info()
     assert "10 кВ — радиальная" in app.profile_info_var.get()
     assert "0.4 кВ — радиальная" in app.profile_info_var.get()
-
-
-@pytest.fixture
-def generated_app(app):
-    app.layout_var.set("По окружностям")
-    app.generate()
-    assert app.busy
-    finish_generation(app)
-    assert not app.errors
-    return app
 
 
 def test_generate_populates_network_and_tables(generated_app):
@@ -303,7 +251,7 @@ def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(ap
     assert str(app.export_button["state"]) == "normal"
     output = tmp_path / "исходная сеть.xlsx"
     monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
-    # Unapplied controls must not replace the grid that is actually displayed.
+    # Изменение полей формы до генерации сохраняет отображаемую сеть.
     app.buses_var.set("12")
     app.power_scale_var.set("0.1")
     app.export_button.invoke()
@@ -441,7 +389,11 @@ def test_gui_routes_rg2_export_for_the_displayed_grid(app, monkeypatch, tmp_path
 
 @pytest.mark.parametrize(
     "error, message",
-    [(PermissionError("File locked"), "Нет доступа"), (OSError("Ошибка записи RG2"), "Ошибка записи RG2")],
+    [
+        (PermissionError("File locked"), "Нет доступа"),
+        (OSError("Ошибка записи RG2"), "Ошибка записи RG2"),
+        (ExportValidationError("Output must have the .rg2 suffix.", "Выберите файл .rg2."), "Выберите файл .rg2."),
+    ],
 )
 def test_rg2_export_handles_cancel_and_backend_errors(app, monkeypatch, tmp_path, error, message):
     app.layout_var.set("По окружностям")
@@ -470,6 +422,8 @@ def test_rg2_export_handles_cancel_and_backend_errors(app, monkeypatch, tmp_path
     assert attempted == [str(output)]
     assert app.errors[-1][0] == "Ошибка экспорта RG2"
     assert message in app.errors[-1][1]
+    if isinstance(error, ExportValidationError):
+        assert str(error) not in app.errors[-1][1]
     assert "Не удалось экспортировать" in app.status_var.get()
     assert str(app.export_rg2_button["state"]) == "normal"
     assert app.grid_model is displayed_grid

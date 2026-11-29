@@ -1,18 +1,18 @@
-"""Record control grids and power-flow results using the public entry points."""
+"""Записать контрольные сети и результаты режима через публичный API."""
 
 import argparse
-from dataclasses import asdict
 import json
 import os
-from pathlib import Path
 import platform
 import subprocess
 import tempfile
+from dataclasses import asdict
+from pathlib import Path
 
 from conftest import SNAPSHOT_FORMAT, snapshot, snapshot_sha256
+
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
-
 
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT_HASHES = ROOT / "tests" / "baselines" / "current" / "grid_sha256.json"
@@ -27,7 +27,7 @@ Q_MODES = (("q_limits_off", False), ("q_limits_on", True))
 
 
 def write_json(path, data):
-    """Replace the destination only after the new report has been flushed."""
+    """Заменить целевой файл после завершения записи нового отчёта."""
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", newline="\n", delete=False) as stream:
         temporary_path = Path(stream.name)
         try:

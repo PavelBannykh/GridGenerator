@@ -2,8 +2,8 @@ from collections import Counter, defaultdict
 from dataclasses import is_dataclass
 
 import pytest
-
 from conftest import make_bus, snapshot
+
 from GridGenerator import GridProfile, Topology, TransformerConfig, VoltageLevelConfig, generate_grid
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import BranchKind, Bus, BusType, Grid, Line

@@ -1,10 +1,10 @@
 import pytest
-
-openpyxl = pytest.importorskip("openpyxl")
-
 from conftest import snapshot
+
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.xlsx_export import export_grid_xlsx
+
+openpyxl = pytest.importorskip("openpyxl")
 
 
 def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tmp_path):
@@ -20,7 +20,7 @@ def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tm
         buses, branches = workbook["Узлы"], workbook["Ветви"]
         assert buses.max_row == len(grid.bus_list) + 1
         assert branches.max_row == len(grid.line_list) + 1
-        for row, bus in zip(buses.iter_rows(min_row=2), grid.bus_list):
+        for row, bus in zip(buses.iter_rows(min_row=2), grid.bus_list, strict=True):
             values = [cell.value for cell in row]
             assert values[:2] == [bus.id, bus.type.name]
             assert values[2:] == pytest.approx(
@@ -40,7 +40,7 @@ def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tm
                 abs=0,
             )
             assert all(cell.data_type == "n" for cell in row if cell.column != 2)
-        for number, (row, line) in enumerate(zip(branches.iter_rows(min_row=2), grid.line_list), 1):
+        for number, (row, line) in enumerate(zip(branches.iter_rows(min_row=2), grid.line_list, strict=True), 1):
             values = [cell.value for cell in row]
             assert values[:3] == [number, line.start_bus.id, line.end_bus.id]
             assert values[3] == ("Трансформатор" if line.is_transformer else "Линия")
@@ -75,6 +75,6 @@ def test_failed_export_preserves_existing_file_and_removes_temporary_file(tmp_pa
 
 def test_export_rejects_non_xlsx_destination(tmp_path):
     grid = generate_grid(4, get_profile("simple_110"), seed=42)
-    with pytest.raises(ValueError, match=".xlsx"):
+    with pytest.raises(ValueError, match=r"\.xlsx"):
         export_grid_xlsx(grid, tmp_path / "network.csv")
     assert not list(tmp_path.iterdir())

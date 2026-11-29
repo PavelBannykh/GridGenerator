@@ -1,13 +1,13 @@
 import math
 
 import pytest
-
-pp = pytest.importorskip("pandapower")
-
 from conftest import make_bus, snapshot
+
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.power_flow import PowerFlowError, PowerFlowNonConvergenceError, PowerFlowSettings, solve_power_flow
+
+pp = pytest.importorskip("pandapower")
 
 
 @pytest.mark.parametrize("scale", [0, -1, math.nan, math.inf, -math.inf])

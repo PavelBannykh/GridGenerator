@@ -1,4 +1,5 @@
 import math
+from itertools import pairwise
 
 import pytest
 
@@ -162,7 +163,7 @@ def test_distributing_rounded_counts_preserves_minimum_per_level():
     voltages = list(range(110, 10, -10))
     profile = GridProfile(
         voltage_levels=[VoltageLevelConfig(voltage, bus_fraction=0.1) for voltage in voltages],
-        transformers=[TransformerConfig(hv, lv) for hv, lv in zip(voltages, voltages[1:])],
+        transformers=[TransformerConfig(hv, lv) for hv, lv in pairwise(voltages)],
     )
     grid = generate_grid(profile.min_bus_count + 6, profile, seed=42)
 

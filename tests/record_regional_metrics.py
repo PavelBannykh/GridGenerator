@@ -1,18 +1,17 @@
-"""Measure physical grid samples for roadmap item 23 without running AC solves."""
+"""Измерить физические параметры сетей для пункта 23 дорожной карты."""
 
-from argparse import ArgumentParser
-from collections import Counter, defaultdict
 import hashlib
-from math import dist, fsum
-from pathlib import Path
 import platform
 import subprocess
+from argparse import ArgumentParser
+from collections import Counter, defaultdict
+from math import dist, fsum
+from pathlib import Path
 
 import networkx as nx
-
-from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from record_baseline import ROOT, write_json
 
+from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 
 _REGIONAL_LINE_KM = {
     "M1": {110: (5, 40), 220: (20, 120)},
@@ -43,7 +42,7 @@ def distribution(observations):
 
 
 def measure_grid(grid):
-    """Count circuits, routes, physical sites and apparatus in a single realization."""
+    """Посчитать цепи, трассы, физические площадки и аппараты в одной сети."""
     layers = defaultdict(lambda: {"counts": Counter(), "samples": defaultdict(list)})
     buses_by_site = defaultdict(list)
     devices = defaultdict(list)
@@ -172,7 +171,7 @@ def measure_grid(grid):
             ) in branch_bridges
         else:
             group = grid.transformer_groups[equipment_id]
-            without_group = nx.subgraph_view(physical, filter_node=lambda bus: bus != group.star_bus)
+            without_group = nx.subgraph_view(physical, filter_node=lambda bus, star=group.star_bus: bus != star)
             separates = nx.number_connected_components(without_group) > components
         graph["apparatus_bridges"] += separates
 

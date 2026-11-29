@@ -1,4 +1,4 @@
-"""Generate an electrical grid and save its topology as a PNG image."""
+"""Создать электрическую сеть и сохранить её топологию в PNG."""
 
 import argparse
 from pathlib import Path

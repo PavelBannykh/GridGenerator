@@ -2,8 +2,8 @@ import cmath
 import math
 
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator.line_catalog import OVERHEAD_220_KV, OVERHEAD_500_KV, OVERHEAD_750_KV
 from GridGenerator.line_equivalents import compare_pi, distributed_pi, line_sections_km, passport_pi
 from GridGenerator.model import BusType, Grid, Line, Route, Site

@@ -1,8 +1,8 @@
 from random import Random
 
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator import TransformerConfig, generate_grid, get_profile
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.parameters import create_transformer_line

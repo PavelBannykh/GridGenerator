@@ -1,6 +1,6 @@
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from textwrap import dedent
 
 from GridGenerator import MissingDependencyError

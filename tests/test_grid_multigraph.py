@@ -3,8 +3,8 @@ from pathlib import Path
 
 import networkx as nx
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator.model import BranchKind, Bus, BusType, Grid, Line
 
 
@@ -28,7 +28,7 @@ def historical_m4():
 
 
 def cycle_basis_rank(grid):
-    """Check oriented closure and reduce each cycle row over GF(2)."""
+    """Проверить замкнутость ориентированных контуров и найти их ранг над GF(2)."""
     branch_index = {branch: index for index, branch in enumerate(grid.line_list)}
     pivots = {}
     for cycle in grid.cycle_list:

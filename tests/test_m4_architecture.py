@@ -27,7 +27,7 @@ def test_m4_backbone_and_lower_level_growth(size, expected, seed):
 
     grid = generate_grid(size, profile, seed=seed)
     buses = Counter(bus.u_nom for bus in grid.bus_list)
-    assert buses == dict(zip((750, 500, 330), expected))
+    assert buses == dict(zip((750, 500, 330), expected, strict=True))
     assert nx.is_connected(grid.graph)
 
     circuits = [line for line in grid.line_list if line.start_bus.u_nom == 750 and not line.is_transformer]

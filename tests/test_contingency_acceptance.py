@@ -1,8 +1,8 @@
 import pytest
-
 from conftest import snapshot
-from GridGenerator.contingencies import catalog_contingencies, study_contingencies
 from record_contingency_acceptance import diagnostic_grid
+
+from GridGenerator.contingencies import catalog_contingencies, study_contingencies
 
 
 def test_parallel_circuits_operate_independently_and_maintain_the_full_load():

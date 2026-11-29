@@ -381,6 +381,10 @@ API pandapower: [расчёт режима](https://pandapower.readthedocs.io/en
 ## Проверка
 
 ```powershell
+python -m pip install -e ".[dev,gui]"
+python -m ruff check .
+python -m ruff format --check .
+python -m mypy src run_gui.py
 python -m pytest -q
 python -m build
 ```
@@ -390,8 +394,8 @@ python -m build
 С установленным дополнением `pandapower` также проверяются полный цикл
 «генерация → конвертация → расчёт», балансы P/Q и совпадение мощностей на концах
 ветви с исходными уравнениями для обоих знаков шунта и направлений трансформатора.
-GitHub Actions запускает тесты с покрытием на Windows с Python 3.13,
-проверяет отсутствие пропусков и один раз собирает пакет.
+GitHub Actions проверяет стиль и типы, запускает тесты с покрытием на Windows
+с Python 3.13, проверяет отсутствие пропусков и один раз собирает пакет.
 
 ## Публичная сетевая модель
 

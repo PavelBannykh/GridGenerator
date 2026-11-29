@@ -1,12 +1,13 @@
-from collections import defaultdict
 import math
+from collections import defaultdict
+from itertools import pairwise
 from random import Random
 
+import pytest
+from conftest import make_bus, snapshot, snapshot_sha256
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
-import pytest
 
-from conftest import make_bus, snapshot, snapshot_sha256
 from GridGenerator import PROFILE_CATALOG, Topology, generate_grid, get_profile, grid_generator
 from GridGenerator.model import BusType, Grid, Line, Route, Site, SiteRole
 from GridGenerator.topology import build_level_topology
@@ -35,9 +36,7 @@ def test_generated_routes_have_reproducible_geometry_and_electrical_totals(name)
         start, end = (grid.sites[site_id] for site_id in (route.start_site_id, route.end_site_id))
         assert route.points_km[0] == (start.x_km, start.y_km)
         assert route.points_km[-1] == (end.x_km, end.y_km)
-        assert route.length_km == pytest.approx(
-            sum(math.dist(a, b) for a, b in zip(route.points_km, route.points_km[1:]))
-        )
+        assert route.length_km == pytest.approx(sum(math.dist(a, b) for a, b in pairwise(route.points_km)))
         assert route.length_km > 0
         config = configs[line.start_bus.u_nom]
         minimum, maximum = config.line_length_km

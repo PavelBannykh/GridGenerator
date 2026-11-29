@@ -1,12 +1,12 @@
 from math import isfinite
 
-from openpyxl import load_workbook
 import pytest
+from gui_fixtures import finish_generation
+from openpyxl import load_workbook
 
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.xlsx_export import export_grid_xlsx
 from GridVisualization import LAYOUTS, compute_layout
-from test_gui import app, generated_app, finish_generation, tk_root
 
 
 def test_public_layout_registry_supports_multigraph_without_changing_source():

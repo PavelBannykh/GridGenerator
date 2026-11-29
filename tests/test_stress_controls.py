@@ -1,8 +1,8 @@
 import pytest
+import record_stress_acceptance as stress
 
 from GridGenerator import PROFILE_CATALOG
 from GridGenerator.power_flow import PowerFlowNonConvergenceError
-import record_stress_acceptance as stress
 
 
 @pytest.fixture(autouse=True)

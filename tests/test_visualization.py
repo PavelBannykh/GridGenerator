@@ -3,10 +3,10 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
-from matplotlib.patches import FancyArrowPatch
 import pytest
-
 from conftest import make_bus
+from matplotlib.patches import FancyArrowPatch
+
 from GridGenerator import GridProfile, VoltageLevelConfig, generate_grid
 from GridGenerator.model import BranchKind, BusType, Grid, Line
 from GridVisualization import draw_grid

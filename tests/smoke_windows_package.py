@@ -1,15 +1,14 @@
-"""Observe installed GUI entry points in clean Windows Python environments."""
+"""Проверить установленные точки входа GUI в чистых окружениях Windows."""
 
-from argparse import ArgumentParser
 import ctypes as win
-from ctypes import wintypes as wt
 import json
-from pathlib import Path
 import os
 import re
 import subprocess
 import time
-
+from argparse import ArgumentParser
+from ctypes import wintypes as wt
+from pathlib import Path
 
 _PROCESS_SNAPSHOT = 0x00000002
 _WM_GETTEXT = 0x000D
@@ -189,7 +188,7 @@ def assert_instruction(message, python):
 
 
 def observe(command, python, cwd, desktop, mode):
-    # Let pythonw start without redirected console output as it does from Explorer.
+    # Запускаем pythonw без перенаправления вывода, как из Проводника.
     streams = {} if mode == "base" else {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
     with subprocess.Popen(
         command, cwd=cwd, env=clean_environment(cwd), **streams, text=True, encoding="utf-8"
@@ -220,7 +219,7 @@ def observe(command, python, cwd, desktop, mode):
             return result
         finally:
             if process.poll() is None:
-                # Restrict cleanup to this launcher and its own child processes.
+                # Завершаем только запущенный лаунчер и его дочерние процессы.
                 subprocess.run(("taskkill", "/PID", str(process.pid), "/T", "/F"), capture_output=True)
 
 

@@ -1,20 +1,18 @@
-"""Reuse completed AC studies only after proving exact preserved inputs and solver code."""
+"""Перенести расчёты после проверки идентичности входной сети и решателя."""
 
-from argparse import ArgumentParser
 import ast
-from dataclasses import asdict
 import hashlib
-from inspect import getsource
 import json
-from pathlib import Path
 import subprocess
+from argparse import ArgumentParser
+from dataclasses import asdict
+from inspect import getsource
+from pathlib import Path
 
 import networkx as nx
 import numpy as np
 import scipy
-
 from conftest import snapshot
-from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from record_acceptance import (
     DIAGNOSTIC,
     NOMINAL,
@@ -29,6 +27,8 @@ from record_acceptance import (
 )
 from record_baseline import ROOT, SEEDS, write_json
 
+from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
@@ -39,7 +39,7 @@ def fingerprint(origin):
 
 
 def checkpoint_manifest():
-    """Pin exact full-precision input data and the measurement functions."""
+    """Зафиксировать входные данные с полной точностью и функции измерения."""
     inputs = []
     for profile in PROFILE_CATALOG:
         for size in SIZES:

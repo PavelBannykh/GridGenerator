@@ -1,19 +1,18 @@
-"""Windows Tk integration tests for the background operation lifecycle."""
+"""Проверка фоновых операций в настоящем окне Tk под Windows."""
 
-from pathlib import Path
 import tempfile
-from threading import Event, get_ident
 import time
 import tkinter as tk
+from pathlib import Path
+from threading import Event, get_ident
 
+import pytest
+from gui_fixtures import finish_generation
 from openpyxl import load_workbook
 from openpyxl.writer.excel import ExcelWriter
-import pytest
-
-from GridVisualization import gui
-from test_gui import app, finish_generation, generated_app, tk_root
 from test_rg2_export import read_rg2
 
+from GridVisualization import gui
 
 _BUTTONS = (
     "generate_button",

@@ -1,14 +1,15 @@
-"""Record the nominal M1–M5 series for roadmap item 20."""
+"""Записать штатную серию M1–M5 для пункта 20 дорожной карты."""
 
+import platform
+import subprocess
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
-import platform
-import subprocess
 
 import numpy as np
 import pandapower as pp
 import scipy
+from record_baseline import PROFILES, ROOT, SEEDS, write_json
 
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.power_flow import (
@@ -18,7 +19,6 @@ from GridGenerator.power_flow import (
     PowerFlowSettings,
     solve_power_flow,
 )
-from record_baseline import PROFILES, ROOT, SEEDS, write_json
 
 
 def record_case(profile, size, seed, settings):

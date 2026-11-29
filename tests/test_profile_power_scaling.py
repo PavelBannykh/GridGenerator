@@ -1,8 +1,8 @@
 import math
 
 import pytest
-
 from conftest import snapshot
+
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 
 
@@ -22,7 +22,7 @@ def test_scaled_powers_copies_profile_and_only_scales_active_power_ranges():
 
     assert scaled is not profile
     assert scaled.transformers == profile.transformers
-    for old, new in zip(profile.voltage_levels, scaled.voltage_levels):
+    for old, new in zip(profile.voltage_levels, scaled.voltage_levels, strict=True):
         assert new.load_p_mw == pytest.approx(tuple(value * 0.25 for value in old.load_p_mw))
         assert new.gen_p_mw == pytest.approx(tuple(value * 0.25 for value in old.gen_p_mw))
         assert new.load_cos_phi == old.load_cos_phi

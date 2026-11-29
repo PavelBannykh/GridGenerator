@@ -2,8 +2,8 @@ import random
 
 import networkx as nx
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator import Topology, get_profile
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import BusType

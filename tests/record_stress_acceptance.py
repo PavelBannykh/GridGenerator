@@ -1,13 +1,15 @@
-"""Predeclared regional stress controls, independent of nominal acceptance."""
+"""Заранее заданные стресс-контроли региональных профилей."""
 
 from __future__ import annotations
 
+import platform
+import subprocess
 from copy import copy
 from dataclasses import asdict, replace
 from math import fsum, isclose, isfinite
 from pathlib import Path
-import platform
-import subprocess
+
+from record_baseline import ROOT, write_json
 
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from GridGenerator.contingencies import catalog_contingencies
@@ -15,8 +17,6 @@ from GridGenerator.line_catalog import OVERHEAD_330_KV
 from GridGenerator.line_equivalents import passport_pi
 from GridGenerator.model import Bus, BusType, Grid, Line, Route, RouteRole, Site, SiteRole
 from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
-from record_baseline import ROOT, write_json
-
 
 BASE_SETTINGS = PowerFlowSettings(enforce_q_limits=True)
 SEED_BY_PROFILE = {name: 0 if name == "A" else 42 for name in PROFILE_CATALOG}

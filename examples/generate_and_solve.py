@@ -1,4 +1,4 @@
-"""Generate a grid, convert it to pandapower, and solve its AC power flow."""
+"""Создать сеть, преобразовать её в pandapower и выполнить расчёт режима AC."""
 
 import argparse
 

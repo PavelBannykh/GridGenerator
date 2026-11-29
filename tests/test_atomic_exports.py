@@ -1,15 +1,15 @@
 from pathlib import Path
 
-from openpyxl import load_workbook
-from openpyxl.writer.excel import ExcelWriter
 import pandapower as pp
 import pytest
+from openpyxl import load_workbook
+from openpyxl.writer.excel import ExcelWriter
+from test_rg2_export import read_rg2
 
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.pandapower_export import export_grid_pandapower
 from GridGenerator.rg2_export import export_grid_to_rg2
 from GridGenerator.xlsx_export import export_grid_xlsx
-from test_rg2_export import read_rg2
 
 
 @pytest.fixture
@@ -119,7 +119,7 @@ def test_open_windows_destination_is_preserved_and_can_be_retried(tmp_path, grid
     assert export(grid, destination) == destination
     original = destination.read_bytes()
 
-    # Windows opens this handle without FILE_SHARE_DELETE, so replace must fail.
+    # Windows открывает файл без FILE_SHARE_DELETE, поэтому замена завершится ошибкой.
     with destination.open("rb") as locked:
         with pytest.raises(PermissionError) as error:
             export(grid, destination)

@@ -3,9 +3,9 @@ import pytest
 from GridGenerator.dispatch import solve_dispatch
 from GridGenerator.model import Bus, BusType, Grid, Line
 from GridGenerator.operating_scenarios import GeneratorCapability, OperatingScenario
+from GridGenerator.pandapower_converter import grid_to_pandapower
 
 pp = pytest.importorskip("pandapower")
-from GridGenerator.pandapower_converter import grid_to_pandapower
 
 
 def _dispatch_grid(maximum_mw):

@@ -1,11 +1,11 @@
 from dataclasses import replace
 
 import pytest
+from record_stress_acceptance import _copy_controls
 
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.model import RouteRole
 from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
-from record_stress_acceptance import _copy_controls
 
 
 @pytest.mark.parametrize(
@@ -35,7 +35,7 @@ def test_m1_ring_transfer_and_reactive_supply_after_protected_outages(size, seed
         kind, identifier = key
         opened = next((line for line in grid.line_list if line.circuit_id == identifier), None)
 
-        def open_asset(net, mapping):
+        def open_asset(net, mapping, kind=kind, opened=opened, identifier=identifier):
             _copy_controls(net, base.net)
             if kind == "circuit":
                 mapping.set_line_in_service(net, opened, False)

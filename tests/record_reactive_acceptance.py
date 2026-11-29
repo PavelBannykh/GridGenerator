@@ -1,21 +1,21 @@
-"""Record the controlled and reference AC series for roadmap item 21."""
+"""Записать регулируемую и контрольную серии AC для пункта 21 дорожной карты."""
 
+import json
+import platform
+import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
-import json
 from math import isfinite, sqrt
 from pathlib import Path
-import platform
-import subprocess
 
 import numpy as np
 import pandapower as pp
 import scipy
+from record_baseline import PROFILES, ROOT, SEEDS, write_json
 
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
-from record_baseline import PROFILES, ROOT, SEEDS, write_json
 
 
 def number(value):

@@ -1,8 +1,8 @@
 from importlib import import_module
 
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator.model import BranchKind, BusType, Grid, Line
 
 

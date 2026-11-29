@@ -4,8 +4,8 @@ from random import Random
 
 import pandapower as pp
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator import GridProfile, TransformerConfig, VoltageLevelConfig, generate_grid
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.pandapower_converter import grid_to_pandapower

@@ -1,7 +1,7 @@
 import pandapower as pp
 import pytest
-
 from conftest import make_bus
+
 from GridGenerator.line_catalog import OVERHEAD_750_KV
 from GridGenerator.line_equivalents import passport_pi
 from GridGenerator.model import BusType, Grid, Line
@@ -39,7 +39,7 @@ def test_sectioned_results_keep_physical_terminals_and_include_every_loss(long_c
     assert result.power_balance.residual_mw == pytest.approx(0, abs=1e-6)
     assert set(result.physical_bus_voltages_pu.index) == set(mapping.bus_to_pp.values())
 
-    # A high internal current must trigger one violation on the physical circuit.
+    # Высокий ток секции даёт одно нарушение на физической цепи.
     net.res_line.at[sections[2], "i_to_ka"] = 1.1 * line.ampacity_ka
     junction = next(iter(mapping.section_bus_indices))
     net.res_bus.at[junction, "vm_pu"] = 1.3
