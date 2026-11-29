@@ -55,6 +55,9 @@ def test_generated_routes_have_reproducible_geometry_and_electrical_totals(name)
 def test_source_load_and_substation_roles_match_the_assigned_assets():
     grid = generate_grid(24, get_profile("M4"), seed=42)
     expected = defaultdict(set)
+    boundary, = (bus for bus in grid.bus_list if bus.id == grid.operating_scenario.boundary_bus_id)
+    assert boundary.type is BusType.VD
+    expected[boundary.site_id].add(SiteRole.INTERTIE)
     for bus in grid.bus_list:
         if bus.type in (BusType.VD, BusType.PV):
             expected[bus.site_id].add(SiteRole.SOURCE)
@@ -64,7 +67,7 @@ def test_source_load_and_substation_roles_match_the_assigned_assets():
         if line.is_transformer:
             expected[line.site_id].add(SiteRole.SUBSTATION)
     assert {role for roles in expected.values() for role in roles} == {
-        SiteRole.SOURCE, SiteRole.LOAD, SiteRole.SUBSTATION,
+        SiteRole.SOURCE, SiteRole.LOAD, SiteRole.SUBSTATION, SiteRole.INTERTIE,
     }
     assert {key: site.roles for key, site in grid.sites.items()} == {
         key: expected[key] or {SiteRole.TRANSIT} for key in grid.sites
