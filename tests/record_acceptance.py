@@ -133,7 +133,11 @@ def summarize_group(screens, contingency):
     by_mode = {}
     for mode in modes:
         records = [(item["seed"], item["scenarios"][mode]) for item in screens if mode in item["scenarios"]]
-        by_mode[mode] = {**summarized([row for _, row in records]),
+        counts = summarized([row for _, row in records])
+        by_mode[mode] = {**counts, "expected_total": len(SEEDS), "pending": len(SEEDS) - len(records),
+                         "converged_fraction_of_expected": counts["converged"] / len(SEEDS),
+                         "admissible_fraction_of_expected": counts["admissible"] / len(SEEDS),
+                         "not_converged_seeds": [seed for seed, row in records if not row["converged"]],
                          "not_admissible_seeds": [seed for seed, row in records if not row["admissible"]]}
     outage_rows = [(item["seed"], outage) for item in contingency for outage in item["outages"] or ()]
     by_type = {}
@@ -145,8 +149,16 @@ def summarize_group(screens, contingency):
                          "with_load_loss": sum(bool(row["unserved_buses"]) for row in rows),
                          "failures": [dict(seed=seed, key=row["key"], reasons=reasons([row]))
                                       for seed, row in selected if not row["accepted"]]}
+    nominal_eligible = {item["seed"] for item in screens if item["scenarios"]["nominal"]["admissible"]}
+    completed_screens = {item["seed"] for item in screens}
+    eligibility_mismatch = [
+        item["seed"] for item in contingency if item["seed"] in completed_screens
+        and ((item["outages"] is not None) != (item["seed"] in nominal_eligible))
+    ]
     return dict(structure=structure, scenarios=by_mode, n1={
         "screened_seeds": len(contingency), "eligible_seeds": [item["seed"] for item in contingency if item["outages"] is not None],
+        "ineligible_seeds": [item["seed"] for item in contingency if item["outages"] is None],
+        "eligibility_mismatch": eligibility_mismatch,
         **by_type,
     })
 
@@ -191,7 +203,13 @@ def main():
             raise RuntimeError(f"Checkpoint provenance mismatch in {path}")
         return record
 
-    summary = dict(format=FORMAT, source=origin, complete=False, expected_seeds=SEEDS, series=[])
+    summary = dict(
+        format=FORMAT, source=origin, complete=False, expected_seeds=SEEDS,
+        settings={"nominal": asdict(NOMINAL), "diagnostic_10_percent": asdict(DIAGNOSTIC),
+                  "minimum_60_percent": asdict(PowerFlowSettings(load_scale=.6, enforce_q_limits=True)),
+                  "maximum_120_percent": asdict(PowerFlowSettings(load_scale=1.2, enforce_q_limits=True))},
+        series=[],
+    )
     raw = []
     for profile in profiles:
         for size in sizes:
@@ -202,6 +220,14 @@ def main():
                 raw.append(dict(profile=profile, bus_count=size, screens=screens, contingencies=contingency))
     summary["complete"] = len(summary["series"]) == 18 and all(
         len(row["structure"]) == len(SEEDS) and row["n1"]["screened_seeds"] == len(SEEDS) for row in summary["series"]
+    )
+    summary["profile_criteria_met"] = summary["complete"] and all(
+        all(not failures for failures in row["structure"].values())
+        and all(result["admissible"] >= 9 for mode, result in row["scenarios"].items()
+                if mode != "diagnostic_10_percent")
+        and not row["n1"]["eligibility_mismatch"]
+        and row["n1"]["protected"]["accepted"] == row["n1"]["protected"]["total"]
+        for row in summary["series"]
     )
     write_json(args.output or folder / "summary.json", summary)
     if args.raw:
