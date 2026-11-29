@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,11 +8,20 @@ version = "0.2.0"
 description = "Generation and visualization of electrical grid models"
 readme = "README.md"
 requires-python = "==3.13.*"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "PavelBannykh"}]
+classifiers = [
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering",
+]
 dependencies = ["networkx>=3.0"]
 
 [project.optional-dependencies]
 visualization = ["matplotlib>=3.7", "scipy>=1.10"]
-gui = ["matplotlib>=3.7", "scipy>=1.10", "pandapower>=3.1,<4", "openpyxl>=3.1,<4"]
+gui = ["GridGenerator[visualization,pandapower]", "openpyxl>=3.1,<4"]
 pandapower = ["pandapower>=3.1,<4"]
 dev = ["pytest>=7", "pytest-cov>=4", "build>=1"]
 
