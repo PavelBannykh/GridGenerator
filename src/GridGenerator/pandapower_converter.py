@@ -133,6 +133,8 @@ def grid_to_pandapower(
             vn_kv=[bus.u_nom for bus in buses],
             name=[f"Bus {bus.id}" for bus in buses],
         )
+        # Зоны отсутствуют в модели. Одиночный API оставляет None, пакетный может записать пустую строку.
+        net.bus.loc[:, "zone"] = None
         for bus, index in zip(buses, indices, strict=True):
             mapping.bus_to_pp[bus] = index
             mapping.pp_to_bus[index] = bus
@@ -174,27 +176,29 @@ def grid_to_pandapower(
             (plan.capacitors, mapping.capacitor_to_pp, -1, "Capacitor"),
         )
         for banks, indices, sign, label in banks_by_kind:
-            if banks and hasattr(pp, "create_shunts"):
+            batch = len(banks) > 1 and hasattr(pp, "create_shunts")
+            # Первая скалярная запись сохраняет nullable-типы столбцов pandapower 3.1.
+            for bank in banks[:1] if batch else banks:
+                indices[bank.bus_id] = pp.create_shunt(
+                    net,
+                    bus_indices[bank.bus_id],
+                    p_mw=0.0,
+                    q_mvar=sign * bank.step_mvar,
+                    step=bank.initial_steps,
+                    max_step=bank.max_steps,
+                    name=f"{label} {bank.bus_id}",
+                )
+            if batch:
+                remaining = banks[1:]
                 shunt_indices = pp.create_shunts(
                     net,
-                    [bus_indices[bank.bus_id] for bank in banks],
-                    q_mvar=[sign * bank.step_mvar for bank in banks],
-                    step=[bank.initial_steps for bank in banks],
-                    max_step=[bank.max_steps for bank in banks],
-                    name=[f"{label} {bank.bus_id}" for bank in banks],
+                    [bus_indices[bank.bus_id] for bank in remaining],
+                    q_mvar=[sign * bank.step_mvar for bank in remaining],
+                    step=[bank.initial_steps for bank in remaining],
+                    max_step=[bank.max_steps for bank in remaining],
+                    name=[f"{label} {bank.bus_id}" for bank in remaining],
                 )
-                indices.update((bank.bus_id, index) for bank, index in zip(banks, shunt_indices, strict=True))
-            else:
-                for bank in banks:
-                    indices[bank.bus_id] = pp.create_shunt(
-                        net,
-                        bus_indices[bank.bus_id],
-                        p_mw=0.0,
-                        q_mvar=sign * bank.step_mvar,
-                        step=bank.initial_steps,
-                        max_step=bank.max_steps,
-                        name=f"{label} {bank.bus_id}",
-                    )
+                indices.update((bank.bus_id, index) for bank, index in zip(remaining, shunt_indices, strict=True))
 
     routes = grid.routes
     line_rows: list[_LineRow] = []
