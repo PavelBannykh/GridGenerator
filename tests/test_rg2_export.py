@@ -12,6 +12,8 @@ import pytest
 
 from conftest import make_bus
 from GridGenerator import generate_grid, get_profile
+from GridGenerator.line_catalog import OVERHEAD_750_KV
+from GridGenerator.line_equivalents import passport_pi
 from GridGenerator.model import BranchKind, Bus, BusType, Grid, Line
 from GridGenerator.rg2_export import export_grid_to_rg2
 
@@ -208,6 +210,52 @@ def test_native_rg2_honors_explicit_unity_ratio_transformer(tmp_path):
     (metadata,) = (field for field in descriptors["vetv"]["fields"] if field["name"] == "tip")
     labels = metadata["nameref"].split("|")
     assert [(labels[row["tip"]], row["ktr"]) for row in tables["vetv"]] == [("ЛЭП", 0), ("Тр-р", 1)]
+
+
+@pytest.mark.parametrize(("length", "lengths"), [
+    (200, (200,)), (550, (100, 100, 100, 100, 100, 50)), (600, (100,) * 6),
+])
+def test_rg2_exports_nominal_sections_and_unloaded_nodes_per_circuit(tmp_path, length, lengths):
+    start = make_bus(1, 750, BusType.VD)
+    end = make_bus(2**31 - 1, 750, BusType.PQ)
+    passport = OVERHEAD_750_KV[0]
+    z, y = passport_pi(passport, length, 2e-8)
+    circuits = [
+        Line(start, end, z.real, z.imag, y.real, -y.imag, 1.,
+             passport=passport, length_km=length, circuit_id=identifier)
+        for identifier in (1, 2)
+    ]
+    grid = Grid([start, end], circuits)
+    filename = export_grid_to_rg2(grid, tmp_path / "sections.rg2")
+    tables, descriptors = read_rg2(filename)
+    assert descriptors["vetv"]["key"] == "ip,iq,np"
+    nodes = tables["node"]
+    assert [row["ny"] for row in nodes[:2]] == [start.id, end.id]
+    internal_nodes = nodes[2:]
+    assert len(internal_nodes) == 2 * (len(lengths) - 1)
+    ids = {row["ny"] for row in nodes}
+    assert len(ids) == len(nodes)
+    assert all(1 <= identifier <= 2**31 - 1 for identifier in ids)
+    for row in internal_nodes:
+        assert row["uhom"] == 750 and row["sta"] == 0 and row["tip"] == 1
+        assert all(row[field] == 0 for field in ("pn", "qn", "pg", "qg", "gsh", "bsh"))
+
+    segments = tables["vetv"]
+    assert len(segments) == 2 * len(lengths)
+    for offset in (0, len(lengths)):
+        rows = segments[offset:offset + len(lengths)]
+        assert rows[0]["ip"] == start.id and rows[-1]["iq"] == end.id
+        assert [row["iq"] for row in rows[:-1]] == [row["ip"] for row in rows[1:]]
+        assert all(row["tip"] == row["sta"] == row["ktr"] == 0 for row in rows)
+        for row, distance in zip(rows, lengths):
+            section_z, section_y = passport_pi(passport, distance, 2e-8)
+            assert complex(row["r"], row["x"]) == pytest.approx(section_z)
+            assert complex(row["g"], -row["b"]) == pytest.approx(section_y)
+    assert {row["iq"] for row in segments[:len(lengths) - 1]}.isdisjoint(
+        row["iq"] for row in segments[len(lengths):-1]
+    )
+    assert grid.bus_list == [start, end]
+    assert grid.line_list == circuits
 
 
 @pytest.mark.parametrize("bus_count", [0, 1, 1000])

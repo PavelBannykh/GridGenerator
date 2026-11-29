@@ -1,11 +1,12 @@
-﻿import cmath
+import cmath
+import math
 
 import pytest
 
 from conftest import make_bus
 from GridGenerator.line_catalog import OVERHEAD_220_KV, OVERHEAD_500_KV, OVERHEAD_750_KV
-from GridGenerator.line_equivalents import compare_pi, distributed_pi, passport_pi
-from GridGenerator.model import BusType, Grid, Line
+from GridGenerator.line_equivalents import compare_pi, distributed_pi, line_sections_km, passport_pi
+from GridGenerator.model import BusType, Grid, Line, Route, Site
 
 
 @pytest.mark.parametrize("voltage,length,catalogue,expected", [
@@ -46,43 +47,125 @@ def test_exact_pi_matches_independent_distributed_abcd(g0):
         )
 
 
-def test_converter_selects_exact_parameters_at_constant_physical_rating_and_length():
+def _overhead_grid(length, *, parallel=False, controlled_end=False):
+    passport = OVERHEAD_750_KV[0]
+    buses = [make_bus(1, 750, BusType.VD), make_bus(2, 750, BusType.VD if controlled_end else BusType.PQ)]
+    for bus in buses:
+        bus.site_id = bus.id
+    sites = (Site(1, 0, 0), Site(2, length, 0))
+    route = Route(1, 1, 2, tuple(site.point_km for site in sites))
+    z, y = passport_pi(passport, length, 2e-8)
+    lines = [
+        Line(*buses, z.real, z.imag, y.real, -y.imag, 1.,
+             length_km=length, passport=passport, circuit_id=i, route_id=route.route_id)
+        for i in range(1, 3 if parallel else 2)
+    ]
+    return Grid(buses, lines, sites=sites, routes=(route,)), lines
+
+
+@pytest.mark.parametrize(("length", "sections"), [
+    (200, (200,)),
+    (488, (488,)),
+    (550, (100, 100, 100, 100, 100, 50)),
+    (600, (100, 100, 100, 100, 100, 100)),
+])
+def test_long_circuits_use_100_km_sections_with_only_positive_remainder(length, sections):
+    _, (line,) = _overhead_grid(length)
+    assert line_sections_km(line, length) == sections
+
+
+def test_converter_preserves_per_kilometre_data_ratings_and_circuit_identity():
     pytest.importorskip("pandapower")
     from GridGenerator.pandapower_converter import grid_to_pandapower
 
-    passport = OVERHEAD_750_KV[0]
-    buses = [make_bus(1, 750, BusType.VD), make_bus(2, 750, BusType.PQ)]
-    nominal_z, nominal_y = passport_pi(passport, 600)
-    coherent = Line(*buses, nominal_z.real, nominal_z.imag, nominal_y.real, -nominal_y.imag, 1.,
-                    length_km=600, passport=passport)
-    manual = Line(*buses, 32., 170., 3e-5, -.0025, 1., length_km=600, passport=passport)
-    raw = Line(*buses, nominal_z.real, nominal_z.imag, nominal_y.real, -nominal_y.imag, 1., length_km=600)
-    net, mapping = grid_to_pandapower(Grid(buses, [coherent, manual, raw]))
-    expected = distributed_pi(nominal_z, nominal_y)
-    for line, (z, y) in (
-        (coherent, expected), (manual, (32. + 170j, 3e-5 + .0025j)), (raw, (nominal_z, nominal_y)),
-    ):
-        row = net.line.loc[mapping.line_to_pp[line]]
-        assert row.length_km == 600
-        assert row.r_ohm_per_km * 600 == pytest.approx(z.real)
-        assert row.x_ohm_per_km * 600 == pytest.approx(z.imag)
-        assert row.g_us_per_km * 600 * 1e-6 == pytest.approx(y.real)
-        assert row.c_nf_per_km * 600 * 1e-9 * 2 * cmath.pi * net.f_hz == pytest.approx(y.imag)
-    assert net.line.loc[mapping.line_to_pp[coherent]].max_i_ka == passport.ampacity_ka
-    assert (coherent.r, coherent.x, coherent.g, coherent.b) == (
-        nominal_z.real, nominal_z.imag, nominal_y.real, -nominal_y.imag,
-    )
+    grid, (coherent, sibling) = _overhead_grid(600, parallel=True)
+    passport = coherent.passport
+    net, mapping = grid_to_pandapower(grid)
 
+    split_rows = mapping.line_to_pp_sections[coherent]
+    sibling_rows = mapping.line_to_pp_sections[sibling]
+    assert len(split_rows) == len(sibling_rows) == 6
+    assert len(mapping.section_bus_indices) == 10
+    assert len(grid.bus_list) == 2
+    assert grid.routes[coherent.route_id].length_km == coherent.length_km == 600
+    assert coherent.passport is passport
+    for line, indices in ((coherent, split_rows), (sibling, sibling_rows)):
+        assert all(mapping.pp_line_to_line[index] is line for index in indices)
+        rows = net.line.loc[list(indices)]
+        assert rows.length_km.tolist() == [100] * 6
+        assert rows.section_index.tolist() == list(range(1, 7))
+        assert rows.section_count.tolist() == [6] * 6
+        assert rows.circuit_id.tolist() == [line.circuit_id] * 6
+        assert rows.route_id.tolist() == [line.route_id] * 6
+        assert rows.max_i_ka.tolist() == [passport.ampacity_ka] * 6
+        assert rows.r_ohm_per_km.tolist() == pytest.approx([passport.r0_ohm_per_km] * 6)
+        assert rows.x_ohm_per_km.tolist() == pytest.approx([passport.x0_ohm_per_km] * 6)
+        assert rows.g_us_per_km.tolist() == pytest.approx([.02] * 6)
+        assert (rows.c_nf_per_km * 1e-9 * math.tau * net.f_hz).tolist() == pytest.approx(
+            [-passport.b0_siemens_per_km] * 6,
+        )
+
+    original_z, original_y = passport_pi(passport, 600, 2e-8)
+    assert complex(coherent.r, coherent.x) == original_z
+    assert complex(coherent.g, -coherent.b) == original_y
+    mapping.set_line_in_service(net, coherent, False)
+    assert not net.line.loc[list(split_rows), "in_service"].any()
+    assert net.line.loc[list(sibling_rows), "in_service"].all()
+    mapping.set_line_in_service(net, coherent, True)
+    assert net.line.loc[list(split_rows), "in_service"].all()
+
+
+@pytest.mark.parametrize("length", [550, 600])
+@pytest.mark.parametrize("angle_deg", [None, -5., 5.])
+def test_sectioned_power_flow_meets_both_terminal_and_open_end_tolerances(length, angle_deg):
+    pytest.importorskip("pandapower")
     from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
 
-    result = solve_power_flow(Grid(buses, [coherent]), PowerFlowSettings())
+    grid, (line,) = _overhead_grid(length, controlled_end=angle_deg is not None)
+    nominal_z, nominal_y = passport_pi(line.passport, length, 2e-8)
+    start_kv = line.start_bus.u_nom
     propagation = cmath.sqrt(nominal_z * nominal_y)
-    open_end = 750 / cmath.cosh(propagation)
-    start_current = cmath.sinh(propagation) * open_end / cmath.sqrt(nominal_z / nominal_y)
-    start_power = 750 * start_current.conjugate()
-    assert result.net.res_bus.at[result.mapping.bus_to_pp[buses[1]], "vm_pu"] == pytest.approx(
-        abs(open_end) / 750
+    characteristic = cmath.sqrt(nominal_z / nominal_y)
+    a = cmath.cosh(propagation)
+    b = characteristic * cmath.sinh(propagation)
+    c = cmath.sinh(propagation) / characteristic
+    end_kv = start_kv / a if angle_deg is None else cmath.rect(
+        .98 * start_kv, math.radians(angle_deg),
     )
-    branch = result.branch(coherent)
-    assert complex(branch.p_start, branch.q_start) == pytest.approx(start_power)
-    assert complex(branch.p_end, branch.q_end) == pytest.approx(0j, abs=1e-6)
+    receiving_current = (start_kv - a * end_kv) / b
+    sending_current = c * end_kv + a * receiving_current
+    expected_start = start_kv * sending_current.conjugate()
+    expected_end = -end_kv * receiving_current.conjugate()
+
+    def set_terminal_phasors(net, mapping):
+        if angle_deg is not None:
+            end_bus = mapping.bus_to_pp[line.end_bus]
+            mask = net.ext_grid.bus == end_bus
+            net.ext_grid.loc[mask, ["vm_pu", "va_degree"]] = [.98, angle_deg]
+
+    result = solve_power_flow(grid, PowerFlowSettings(), configure_net=set_terminal_phasors)
+    if angle_deg is None:
+        end = result.mapping.bus_to_pp[line.end_bus]
+        observed_end = result.net.res_bus.at[end, "vm_pu"]
+        assert observed_end == pytest.approx(abs(end_kv) / start_kv, abs=.01)
+        assert abs(observed_end - abs(end_kv) / start_kv) > 1e-6
+    branch = result.branch(line)
+    allowance = .01 * math.sqrt(3) * start_kv * line.passport.ampacity_ka
+    assert branch.p_start == pytest.approx(expected_start.real, abs=allowance)
+    assert branch.q_start == pytest.approx(expected_start.imag, abs=allowance)
+    assert branch.p_end == pytest.approx(expected_end.real, abs=allowance)
+    assert branch.q_end == pytest.approx(expected_end.imag, abs=allowance)
+
+
+def test_opening_one_circuit_deenergizes_all_its_sections_only():
+    pytest.importorskip("pandapower")
+    from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
+
+    grid, (opened, parallel) = _overhead_grid(550, parallel=True)
+
+    def open_circuit(net, mapping):
+        mapping.set_line_in_service(net, opened, False)
+
+    result = solve_power_flow(grid, PowerFlowSettings(), configure_net=open_circuit)
+    assert result.branch(opened).i_start == result.branch(opened).i_end == 0
+    assert result.branch(parallel).i_start > 0
