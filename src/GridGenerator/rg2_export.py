@@ -12,7 +12,7 @@ from GridGenerator._rg2_schema import write_rg2
 from GridGenerator.line_equivalents import line_sections_km
 from GridGenerator.model import BusType, Grid
 
-_NODE_TYPE = {BusType.VD: 0, BusType.PV: 2}
+_NODE_TYPE = {BusType.VD: 0, BusType.PQ: 1, BusType.PV: 2}
 _MAX_NODE_ID = 2_147_483_647
 
 
@@ -26,15 +26,22 @@ def _node_rows(grid: Grid) -> list[dict[str, int | float | str]]:
             raise ValueError(f"Повторяющийся номер узла RastrWin3: {bus.id}.")
         node_ids.add(bus.id)
 
-        # Set the type explicitly because no RastrWin editor recalculates it.
-        # RastrWin reads slack voltage from vras. Limit-bound buses keep qg fixed.
+        try:
+            bus_type = _NODE_TYPE[bus.type]
+        except KeyError:
+            name = bus.type.name if isinstance(bus.type, BusType) else str(bus.type)
+            raise ValueError(
+                f"RastrWin3 RG2: узел {bus.id}, тип {name} не поддерживается как исходный тип узла."
+            ) from None
+
+        # RastrWin reads the slack voltage from vras and a PV setpoint from vzd.
         slack = bus.type is BusType.VD
         vzd = bus.v_inst if slack or bus.type is BusType.PV else 0.0
         nodes.append({
             "ny": bus.id,
             "name": "",
             "sta": 0,
-            "tip": _NODE_TYPE.get(bus.type, 1),
+            "tip": bus_type,
             "uhom": bus.u_nom,
             "pn": bus.p_load,
             "qn": bus.q_load,

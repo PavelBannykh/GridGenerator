@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Mapping, Sequence
 
 from GridGenerator._rg2_metakit import View, serialize
 
 _Row = Mapping[str, int | float | str]
+_DEGREES_PER_RADIAN = math.degrees(1.0)
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,7 @@ _NODE = (
     _Field("qmax", 297653, "Q_max", unit="Мвар"),
     _Field("qmin", 297654, "Q_min", unit="Мвар"),
     _Field("vras", 297657, "V", unit="кВ"),
-    _Field("delta", 297658, "Delta", unit="град", scale=57.29577951308232),
+    _Field("delta", 297658, "Delta", unit="град", scale=_DEGREES_PER_RADIAN),
     # Default-valued fields used by the load-flow engine.
     _Field("na", 297639, "Район", 0),
     _Field("nsx", 297641, "Номер СХН", 0, reference="polin[nsx]"),
@@ -111,7 +113,7 @@ _SETTINGS = (
     _Field("it_max", 297851, "Итерации", 0),
     _Field("dv_min", 297852, "dV-", unit="о.е."),
     _Field("dv_max", 297853, "dV+", unit="о.е."),
-    _Field("dd_max", 297854, "dDelta", unit="град", scale=57.29577951308232),
+    _Field("dd_max", 297854, "dDelta", unit="град", scale=_DEGREES_PER_RADIAN),
     _Field("kfd", 297855, "kfd"),
     _Field("rr", 297856, "Учет частоты", 4, reference="Нет|Да"),
     _Field("wt", 297858, "dF", unit="%", scale=100.0),

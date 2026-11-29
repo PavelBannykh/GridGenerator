@@ -95,6 +95,7 @@ pp.runpp(net, max_iteration=100, numba=False)
 
 Для экспорта из Python вызовите `export_grid_to_rg2(grid, "grid.rg2")`
 из модуля `GridGenerator.rg2_export`.
+[Типы узлов и углы в RG2](docs/RastrWin3Export.md).
 
 Экспорт `.rg2`, `.xlsx` и `.json` принимает расширения без учёта регистра.
 Каждый экспортёр записывает результат во временный файл в той же папке и
