@@ -12,8 +12,11 @@ from GridGenerator.topology import build_level_topology
 
 
 def plan_m1(
-    buses: list[Bus], sites: dict[int, Site], feeds: set[Bus],
-    cfg: VoltageLevelConfig, rng: Random,
+    buses: list[Bus],
+    sites: dict[int, Site],
+    feeds: set[Bus],
+    cfg: VoltageLevelConfig,
+    rng: Random,
 ) -> tuple[list[tuple[Bus, Bus]], dict[tuple[Bus, Bus], tuple[RouteRole, float | None]]]:
     """Оставляет на каркасе вводы и присоединяет часть нагрузки радиально."""
     for bus in feeds:
@@ -22,9 +25,7 @@ def plan_m1(
 
     feeder_sites = {bus.site_id for bus in feeds}
     # Непитающий хвост должен быть конечной точкой фактической нагрузки.
-    tail_candidates = [
-        bus for bus in buses if bus.site_id not in feeder_sites and bus.p_load > 0
-    ]
+    tail_candidates = [bus for bus in buses if bus.site_id not in feeder_sites and bus.p_load > 0]
     candidate_set = set(tail_candidates)
     core = [bus for bus in buses if bus not in candidate_set]
     desired = max(3, math.ceil(0.6 * len(buses)), len(core))
@@ -42,7 +43,11 @@ def plan_m1(
     possible_chords = max(0, len(core) * (len(core) - 1) // 2 - len(core))
     chords = min(2, round(cfg.ring_density * len(core)), possible_chords)
     ring = build_level_topology(
-        core, Topology.RING, chords / len(core), rng=rng, sites=sites,
+        core,
+        Topology.RING,
+        chords / len(core),
+        rng=rng,
+        sites=sites,
         length_km=cfg.line_length_km,
     )
     radial = [(min(core, key=lambda bus: math.dist(points[bus], points[tail])), tail) for tail in tails]

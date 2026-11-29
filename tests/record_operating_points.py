@@ -48,7 +48,8 @@ def record_case(profile, size, seed, settings):
             "p_mw": float(net.res_ext_grid.at[index, "p_mw"]),
             "q_mvar": float(net.res_ext_grid.at[index, "q_mvar"]),
         }
-        for index, row in net.ext_grid.iterrows() if row.in_service
+        for index, row in net.ext_grid.iterrows()
+        if row.in_service
     ]
     stations = [
         {
@@ -56,7 +57,8 @@ def record_case(profile, size, seed, settings):
             "p_mw": float(net.res_gen.at[index, "p_mw"]),
             "q_mvar": float(net.res_gen.at[index, "q_mvar"]),
         }
-        for index, row in net.gen.iterrows() if row.in_service
+        for index, row in net.gen.iterrows()
+        if row.in_service
     ]
     balance = result.power_balance
     return {
@@ -81,12 +83,17 @@ def main():
         "format": "grid-operating-points-20-v1",
         "source": {
             "commit": subprocess.check_output(
-                ("git", "rev-parse", "HEAD"), cwd=ROOT, text=True,
+                ("git", "rev-parse", "HEAD"),
+                cwd=ROOT,
+                text=True,
             ).strip(),
-            "dirty": bool(subprocess.check_output(
-                ("git", "status", "--porcelain", "--", "src", "tests/record_operating_points.py"),
-                cwd=ROOT, text=True,
-            ).strip()),
+            "dirty": bool(
+                subprocess.check_output(
+                    ("git", "status", "--porcelain", "--", "src", "tests/record_operating_points.py"),
+                    cwd=ROOT,
+                    text=True,
+                ).strip()
+            ),
             "dirty_scope": ["src", "tests/record_operating_points.py"],
         },
         "platform": platform.platform(),
@@ -103,15 +110,16 @@ def main():
         for size in sizes:
             cases = [record_case(profile, size, seed, settings) for seed in SEEDS]
             statuses = Counter(case["status"] for case in cases)
-            codes = Counter(
-                code
-                for case in cases
-                for code in {issue["code"] for issue in case.get("violations", ())}
+            codes = Counter(code for case in cases for code in {issue["code"] for issue in case.get("violations", ())})
+            report["series"].append(
+                {
+                    "profile": name,
+                    "bus_count": size,
+                    "statuses": dict(statuses),
+                    "cases_by_violation_code": dict(sorted(codes.items())),
+                    "cases": cases,
+                }
             )
-            report["series"].append({
-                "profile": name, "bus_count": size, "statuses": dict(statuses),
-                "cases_by_violation_code": dict(sorted(codes.items())), "cases": cases,
-            })
             print(name, size, dict(statuses), dict(sorted(codes.items())), flush=True)
     write_json(Path(__file__).parent / "baselines" / "operating_points_20.json", report)
 

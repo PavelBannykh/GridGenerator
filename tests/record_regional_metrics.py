@@ -32,8 +32,14 @@ def distribution(observations):
         lower = int(index)
         return values[lower] + (values[min(lower + 1, len(values) - 1)] - values[lower]) * (index - lower)
 
-    return {"n": len(values), "min": values[0], "p10": percentile(.1), "median": percentile(.5),
-            "p90": percentile(.9), "max": values[-1]}
+    return {
+        "n": len(values),
+        "min": values[0],
+        "p10": percentile(0.1),
+        "median": percentile(0.5),
+        "p90": percentile(0.9),
+        "max": values[-1],
+    }
 
 
 def measure_grid(grid):
@@ -50,18 +56,22 @@ def measure_grid(grid):
     physical = grid.graph
     stars = {group.star_bus for group in grid.transformer_groups.values()}
     branch_bridges = set(nx.bridges(physical))
-    paired = sum(len(keys) - 1 for u, neighbors in physical.adj.items() for v, keys in neighbors.items()
-                 if u.id < v.id)
+    paired = sum(len(keys) - 1 for u, neighbors in physical.adj.items() for v, keys in neighbors.items() if u.id < v.id)
     cycle_rank = physical.number_of_edges() - len(physical) + nx.number_connected_components(physical)
     graph = {
-        "components": nx.number_connected_components(physical), "cycle_rank": cycle_rank,
-        "circuit_bridges": sum((line.start_bus, line.end_bus) in branch_bridges or
-                               (line.end_bus, line.start_bus) in branch_bridges
-                               for line in grid.line_list if not line.is_transformer),
+        "components": nx.number_connected_components(physical),
+        "cycle_rank": cycle_rank,
+        "circuit_bridges": sum(
+            (line.start_bus, line.end_bus) in branch_bridges or (line.end_bus, line.start_bus) in branch_bridges
+            for line in grid.line_list
+            if not line.is_transformer
+        ),
         "two_branch_basis_cycles": paired,
-        "buses": len(physical) - len(stars), "sites": len(grid.sites),
+        "buses": len(physical) - len(stars),
+        "sites": len(grid.sites),
         "circuits": sum(not line.is_transformer for line in grid.line_list),
-        "routes": len(grid.routes), "apparatus": len(devices),
+        "routes": len(grid.routes),
+        "apparatus": len(devices),
         "requested_p_mw": fsum(bus.p_load for bus in physical if bus not in stars),
         "requested_q_mvar": fsum(bus.q_load for bus in physical if bus not in stars),
         "scheduled_local_p_mw": fsum(bus.p_gen for bus in physical if bus not in stars),
@@ -70,7 +80,7 @@ def measure_grid(grid):
     for equipment_id, branches in devices.items():
         group = grid.transformer_groups.get(equipment_id)
         if group is None:
-            line, = branches
+            (line,) = branches
             terminals = (line.start_bus, line.end_bus)
             rated_mva = line.rated_mva
         else:
@@ -104,7 +114,7 @@ def measure_grid(grid):
         kinds = {line.passport.construction.split()[0] for line in lines if line.passport is not None}
         if len(kinds) != 1 or any(line.passport is None for line in lines):
             raise ValueError(f"Route {route.route_id} has no unique construction medium")
-        medium, = kinds
+        (medium,) = kinds
         cell = layers[voltage, medium]
         cell["counts"].update(circuits=len(lines), routes=1, multichain_routes=len(lines) > 1)
         cell["samples"]["circuit_km"].extend(line.length_km for line in lines)
@@ -121,12 +131,17 @@ def measure_grid(grid):
         degrees = [degree for _, degree in fragment.degree]
         components = nx.number_connected_components(fragment)
         fragment_rows[identity] = {
-            "counts": Counter(routes=len(edges), sites=len(degrees), degree_one_sites=degrees.count(1),
-                              multichain_routes=sum(row["circuits"] > 1 for row in edges)),
+            "counts": Counter(
+                routes=len(edges),
+                sites=len(degrees),
+                degree_one_sites=degrees.count(1),
+                multichain_routes=sum(row["circuits"] > 1 for row in edges),
+            ),
             "samples": {
                 "route_km": [row["km"] for row in edges],
                 "route_to_direct_ratio": [row["km"] / row["direct"] for row in edges if row["direct"] > 0],
-                "site_degree": degrees, "components": [components],
+                "site_degree": degrees,
+                "components": [components],
                 "route_bridges": [len(list(nx.bridges(fragment)))],
                 "route_cycle_rank": [len(edges) - len(fragment) + components],
                 "fragment_km": [fsum(row["km"] for row in edges)],
@@ -150,9 +165,11 @@ def measure_grid(grid):
     graph["apparatus_bridges"] = 0
     for equipment_id, lines in devices.items():
         if len(lines) == 1:
-            line, = lines
-            separates = ((line.start_bus, line.end_bus) in branch_bridges
-                         or (line.end_bus, line.start_bus) in branch_bridges)
+            (line,) = lines
+            separates = (line.start_bus, line.end_bus) in branch_bridges or (
+                line.end_bus,
+                line.start_bus,
+            ) in branch_bridges
         else:
             group = grid.transformer_groups[equipment_id]
             without_group = nx.subgraph_view(physical, filter_node=lambda bus: bus != group.star_bus)
@@ -160,13 +177,21 @@ def measure_grid(grid):
         graph["apparatus_bridges"] += separates
 
     physical_bus_classes = Counter(bus.u_nom for bus in physical if bus not in stars)
-    return {"grid": graph, "layers": layers, "substations": substations, "fragments": fragment_rows,
-            "buses_by_voltage": physical_bus_classes}
+    return {
+        "grid": graph,
+        "layers": layers,
+        "substations": substations,
+        "fragments": fragment_rows,
+        "buses_by_voltage": physical_bus_classes,
+    }
 
 
 def ratio(numerator, denominator):
-    return {"numerator": numerator, "denominator": denominator,
-            "fraction": numerator / denominator if denominator else None}
+    return {
+        "numerator": numerator,
+        "denominator": denominator,
+        "fraction": numerator / denominator if denominator else None,
+    }
 
 
 def aggregate_rows(grids, key):
@@ -182,7 +207,7 @@ def aggregate_rows(grids, key):
     for identity, cell in sorted(combined.items()):
         names = ("kv", "medium", "role") if key == "fragments" else ("kv", "medium")
         dimensions = identity if isinstance(identity, tuple) else (identity,)
-        row = dict(zip(names[:len(dimensions)], dimensions, strict=True))
+        row = dict(zip(names[: len(dimensions)], dimensions, strict=True))
         counts, samples = cell["counts"], cell["samples"]
         row["counts"] = dict(counts)
         row["distribution"] = {name: distribution(values) for name, values in samples.items() if values}
@@ -202,8 +227,9 @@ def aggregate_rows(grids, key):
 
 def aggregate_series(grids):
     overall = {name: distribution(grid["grid"][name] for grid in grids) for name in grids[0]["grid"]}
-    overall["two_branch_basis_share"] = ratio(sum(g["grid"]["two_branch_basis_cycles"] for g in grids),
-                                              sum(g["grid"]["cycle_rank"] for g in grids))
+    overall["two_branch_basis_share"] = ratio(
+        sum(g["grid"]["two_branch_basis_cycles"] for g in grids), sum(g["grid"]["cycle_rank"] for g in grids)
+    )
     layers = aggregate_rows(grids, "layers")
     medium_totals = defaultdict(list)
     for layer in layers:
@@ -213,12 +239,17 @@ def aggregate_series(grids):
     total_km = fsum(layer["circuit_km"] for layer in layers)
     length_by_medium = {medium: ratio(fsum(lengths), total_km) for medium, lengths in sorted(medium_totals.items())}
     classes = sorted({voltage for grid in grids for voltage in grid["buses_by_voltage"]})
-    buses_by_voltage = [{"kv": voltage, **distribution(grid["buses_by_voltage"][voltage] for grid in grids)}
-                        for voltage in classes]
-    return {"overall": overall, "layers": layers, "buses_by_voltage": buses_by_voltage,
-            "circuit_km_share_by_medium": length_by_medium,
-            "substations": aggregate_rows(grids, "substations"),
-            "fragments": aggregate_rows(grids, "fragments")}
+    buses_by_voltage = [
+        {"kv": voltage, **distribution(grid["buses_by_voltage"][voltage] for grid in grids)} for voltage in classes
+    ]
+    return {
+        "overall": overall,
+        "layers": layers,
+        "buses_by_voltage": buses_by_voltage,
+        "circuit_km_share_by_medium": length_by_medium,
+        "substations": aggregate_rows(grids, "substations"),
+        "fragments": aggregate_rows(grids, "fragments"),
+    }
 
 
 def _lengths_valid(grid, voltage, bounds):
@@ -234,16 +265,24 @@ def structural_checks(grid, profile, size):
     fragments = grid["fragments"]
     graph = grid["grid"]
     checks = {"physical_bus_count": graph["buses"] == size, "connected": graph["components"] == 1}
-    checks.update({f"route_length_{voltage}_kv": _lengths_valid(grid, voltage, bounds)
-                   for voltage, bounds in _REGIONAL_LINE_KM.get(profile, {}).items()})
+    checks.update(
+        {
+            f"route_length_{voltage}_kv": _lengths_valid(grid, voltage, bounds)
+            for voltage, bounds in _REGIONAL_LINE_KM.get(profile, {}).items()
+        }
+    )
     if profile == "M1":
         backbone = fragments[110, "overhead", "backbone"]
-        checks.update(backbone_cycles=1 <= backbone["samples"]["route_cycle_rank"][0] <= 3,
-                      lower_voltage_tail=(110, "overhead", "branch") in fragments)
+        checks.update(
+            backbone_cycles=1 <= backbone["samples"]["route_cycle_rank"][0] <= 3,
+            lower_voltage_tail=(110, "overhead", "branch") in fragments,
+        )
     elif profile == "M2":
         backbone = fragments[220, "overhead", "backbone"]
-        checks.update(backbone_cycles=1 <= backbone["samples"]["route_cycle_rank"][0] <= 2,
-                      voltage_allocation=(6 <= buses[220] <= 30 and buses[110] >= (18 if size == 24 else 20)))
+        checks.update(
+            backbone_cycles=1 <= backbone["samples"]["route_cycle_rank"][0] <= 2,
+            voltage_allocation=(6 <= buses[220] <= 30 and buses[110] >= (18 if size == 24 else 20)),
+        )
     elif profile == "M3":
         checks["voltage_allocation"] = 4 <= buses[500] <= 20 and buses[220] >= 15
     elif profile == "M4":
@@ -252,30 +291,40 @@ def structural_checks(grid, profile, size):
     elif profile == "M5":
         main = fragments[220, "overhead", "backbone"]["samples"]
         forks = fragments[220, "overhead", "branch"]["samples"]
-        checks.update(voltage_allocation=3 <= buses[220] <= 12,
-                      backbone_path=main["components"] == [1] and main["route_cycle_rank"] == [0]
-                      and max(main["site_degree"]) <= 2 and 150 <= main["fragment_km"][0] <= 500,
-                      backbone_branches=1 <= forks["branches_at_backbone_sites"][0] <= 3)
+        checks.update(
+            voltage_allocation=3 <= buses[220] <= 12,
+            backbone_path=main["components"] == [1]
+            and main["route_cycle_rank"] == [0]
+            and max(main["site_degree"]) <= 2
+            and 150 <= main["fragment_km"][0] <= 500,
+            backbone_branches=1 <= forks["branches_at_backbone_sites"][0] <= 3,
+        )
     elif profile in ("A", "B", "C"):
         expected = {"A": {"underground"}, "B": {"overhead"}, "C": {"overhead", "underground"}}
-        checks["distribution_voltage_and_medium"] = set(buses) == {.4, 10} and {
-            medium for _, medium in grid["layers"]
-        } == expected[profile]
+        checks["distribution_voltage_and_medium"] = (
+            set(buses) == {0.4, 10} and {medium for _, medium in grid["layers"]} == expected[profile]
+        )
     return checks
 
 
 def m3_length_share(grids):
     lengths = [
-        (fsum(grid["layers"][500, "overhead"]["samples"]["circuit_km"]),
-         fsum(grid["layers"][220, "overhead"]["samples"]["circuit_km"]))
+        (
+            fsum(grid["layers"][500, "overhead"]["samples"]["circuit_km"]),
+            fsum(grid["layers"][220, "overhead"]["samples"]["circuit_km"]),
+        )
         for grid in grids
     ]
     overhead_500, overhead_220 = map(fsum, zip(*lengths, strict=True))
     share = ratio(overhead_500, overhead_500 + overhead_220)
-    return {**share, "circuit_km_220": overhead_220,
-            "per_grid_fraction": distribution(upper / (upper + lower) for upper, lower in lengths),
-            "target_fraction": [.31, .38], "kegoc_reference_fraction": .3444,
-            "kegoc_delta_pp": (share["fraction"] - .3444) * 100}
+    return {
+        **share,
+        "circuit_km_220": overhead_220,
+        "per_grid_fraction": distribution(upper / (upper + lower) for upper, lower in lengths),
+        "target_fraction": [0.31, 0.38],
+        "kegoc_reference_fraction": 0.3444,
+        "kegoc_delta_pp": (share["fraction"] - 0.3444) * 100,
+    }
 
 
 def main():
@@ -285,7 +334,8 @@ def main():
     args = parser.parse_args()
     scope = ("src",)
     report = {
-        "format": "grid-regional-metrics-23-v1", "seed_range_inclusive": [0, 99],
+        "format": "grid-regional-metrics-23-v1",
+        "seed_range_inclusive": [0, 99],
         "source": {
             "commit": subprocess.check_output(("git", "rev-parse", "HEAD"), cwd=ROOT, text=True).strip(),
             "dirty": bool(subprocess.check_output(("git", "status", "--porcelain", "--", *scope), cwd=ROOT)),
@@ -303,8 +353,11 @@ def main():
                 row["overhead_500_share"] = m3_length_share(grids)
                 upper = next(layer for layer in row["layers"] if layer["kv"] == 500 and layer["medium"] == "overhead")
                 share = upper["multichain_route_share"]["fraction"]
-                row["overhead_500_multichain_target"] = {"fraction": share, "target_fraction": [.30, .70],
-                                                         "inside_target": .30 <= share <= .70}
+                row["overhead_500_multichain_target"] = {
+                    "fraction": share,
+                    "target_fraction": [0.30, 0.70],
+                    "inside_target": 0.30 <= share <= 0.70,
+                }
             totals = Counter()
             for grid in grids:
                 totals.update({name: int(not passed) for name, passed in structural_checks(grid, name, size).items()})

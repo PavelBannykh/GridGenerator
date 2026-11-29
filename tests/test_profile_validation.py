@@ -80,25 +80,28 @@ def test_generation_aggregates_profile_and_call_errors():
     }
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("voltage_kv", -1),
-    ("voltage_kv", 10**500),
-    ("bus_fraction", -0.1),
-    ("bus_fraction", 1.1),
-    ("ring_density", math.nan),
-    ("parallel_line_fraction", -0.1),
-    ("load_fraction", 1.1),
-    ("gen_fraction", "0.5"),
-    ("line_r0", (-1, 1)),
-    ("line_x0", (2, 1)),
-    ("line_b0", (0,)),
-    ("line_length_km", (0, 1)),
-    ("load_p_mw", (False, 1)),
-    ("load_cos_phi", (0, 1)),
-    ("gen_p_mw", (-1, 1)),
-    ("gen_v_set_pu", (0, 1)),
-    ("gen_q_limits_pu", (0, "1")),
-])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("voltage_kv", -1),
+        ("voltage_kv", 10**500),
+        ("bus_fraction", -0.1),
+        ("bus_fraction", 1.1),
+        ("ring_density", math.nan),
+        ("parallel_line_fraction", -0.1),
+        ("load_fraction", 1.1),
+        ("gen_fraction", "0.5"),
+        ("line_r0", (-1, 1)),
+        ("line_x0", (2, 1)),
+        ("line_b0", (0,)),
+        ("line_length_km", (0, 1)),
+        ("load_p_mw", (False, 1)),
+        ("load_cos_phi", (0, 1)),
+        ("gen_p_mw", (-1, 1)),
+        ("gen_v_set_pu", (0, 1)),
+        ("gen_q_limits_pu", (0, "1")),
+    ],
+)
 def test_validate_checks_voltage_level_fields(field, value):
     profile = get_profile("M4")
     setattr(profile.voltage_levels[1], field, value)
@@ -109,16 +112,19 @@ def test_validate_checks_voltage_level_fields(field, value):
     assert set(dict(exc.value.errors)) == {f"voltage_levels[1].{field}"}
 
 
-@pytest.mark.parametrize(("field", "value"), [
-    ("from_kv", 0),
-    ("to_kv", None),
-    ("r_ohm", (-0.1, 1)),
-    ("x_ohm", (0, math.inf)),
-    ("fraction", -0.1),
-    ("fraction", 1.1),
-    ("count_per_node", 1.0),
-    ("parallel_count", -1),
-])
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("from_kv", 0),
+        ("to_kv", None),
+        ("r_ohm", (-0.1, 1)),
+        ("x_ohm", (0, math.inf)),
+        ("fraction", -0.1),
+        ("fraction", 1.1),
+        ("count_per_node", 1.0),
+        ("parallel_count", -1),
+    ],
+)
 def test_validate_checks_transformer_fields(field, value):
     profile = get_profile("M4")
     setattr(profile.transformers[0], field, value)

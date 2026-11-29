@@ -58,7 +58,9 @@ def select_m5_connections(
 
 
 def _trunk_segment_lengths(
-    segment_count: int, bounds: tuple[float, float], rng: random.Random,
+    segment_count: int,
+    bounds: tuple[float, float],
+    rng: random.Random,
 ) -> list[float]:
     """Распределяет допустимый общий бюджет в пределах длины каждого пролёта."""
     lower, upper = bounds
@@ -84,7 +86,11 @@ def _trunk_segment_lengths(
 
 
 def _locate(
-    sites: dict[int, Site], bus: Bus, x_km: float, y_km: float, *roles: SiteRole,
+    sites: dict[int, Site],
+    bus: Bus,
+    x_km: float,
+    y_km: float,
+    *roles: SiteRole,
 ) -> None:
     current = sites[bus.site_id]
     sites[bus.site_id] = replace(current, x_km=x_km, y_km=y_km, roles=current.roles.union(roles))
@@ -142,7 +148,7 @@ def plan_m5(
         offset = 0
         for branch in range(branch_count):
             size = (len(spur_sites) + branch_count - branch - 1) // branch_count
-            chain = [terminal, *spur_sites[offset:offset + size]]
+            chain = [terminal, *spur_sites[offset : offset + size]]
             district_edges.extend(zip(chain, chain[1:]))
             offset += size
         route_specs.update((pair, (RouteRole.BRANCH, None)) for pair in district_edges)
@@ -157,8 +163,13 @@ def plan_m5(
 
     terminal_lv = next(bus for bus in lv_buses if bus.site_id == terminal.site_id)
     lv_edges = build_level_topology(
-        list(lv_buses), lv_cfg.topology, lv_cfg.ring_density, rng=rng, sites=sites,
-        preferred_root=terminal_lv, length_km=lv_cfg.line_length_km,
+        list(lv_buses),
+        lv_cfg.topology,
+        lv_cfg.ring_density,
+        rng=rng,
+        sites=sites,
+        preferred_root=terminal_lv,
+        length_km=lv_cfg.line_length_km,
     )
     route_specs.update((pair, (RouteRole.LOCAL, None)) for pair in lv_edges)
     return sites, trunk_edges + district_edges, lv_edges, route_specs

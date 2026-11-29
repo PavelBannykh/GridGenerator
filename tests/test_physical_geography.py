@@ -35,7 +35,9 @@ def test_generated_routes_have_reproducible_geometry_and_electrical_totals(name)
         start, end = (grid.sites[site_id] for site_id in (route.start_site_id, route.end_site_id))
         assert route.points_km[0] == (start.x_km, start.y_km)
         assert route.points_km[-1] == (end.x_km, end.y_km)
-        assert route.length_km == pytest.approx(sum(math.dist(a, b) for a, b in zip(route.points_km, route.points_km[1:])))
+        assert route.length_km == pytest.approx(
+            sum(math.dist(a, b) for a, b in zip(route.points_km, route.points_km[1:]))
+        )
         assert route.length_km > 0
         config = configs[line.start_bus.u_nom]
         minimum, maximum = config.line_length_km
@@ -45,17 +47,19 @@ def test_generated_routes_have_reproducible_geometry_and_electrical_totals(name)
         assert passport is not None
         assert passport in config.line_passports
         assert line.ampacity_ka == passport.ampacity_ka
-        assert (line.r, line.x, line.b) == pytest.approx((
-            route.length_km * passport.r0_ohm_per_km,
-            route.length_km * passport.x0_ohm_per_km,
-            route.length_km * passport.b0_siemens_per_km,
-        ))
+        assert (line.r, line.x, line.b) == pytest.approx(
+            (
+                route.length_km * passport.r0_ohm_per_km,
+                route.length_km * passport.x0_ohm_per_km,
+                route.length_km * passport.b0_siemens_per_km,
+            )
+        )
 
 
 def test_source_load_and_substation_roles_match_the_assigned_assets():
     grid = generate_grid(24, get_profile("M4"), seed=42)
     expected = defaultdict(set)
-    boundary, = (bus for bus in grid.bus_list if bus.id == grid.operating_scenario.boundary_bus_id)
+    (boundary,) = (bus for bus in grid.bus_list if bus.id == grid.operating_scenario.boundary_bus_id)
     assert boundary.type is BusType.VD
     expected[boundary.site_id].add(SiteRole.INTERTIE)
     for bus in grid.bus_list:
@@ -67,7 +71,10 @@ def test_source_load_and_substation_roles_match_the_assigned_assets():
         if line.is_transformer:
             expected[line.site_id].add(SiteRole.SUBSTATION)
     assert {role for roles in expected.values() for role in roles} == {
-        SiteRole.SOURCE, SiteRole.LOAD, SiteRole.SUBSTATION, SiteRole.INTERTIE,
+        SiteRole.SOURCE,
+        SiteRole.LOAD,
+        SiteRole.SUBSTATION,
+        SiteRole.INTERTIE,
     }
     assert {key: site.roles for key, site in grid.sites.items()} == {
         key: expected[key] or {SiteRole.TRANSIT} for key in grid.sites
@@ -82,8 +89,13 @@ def test_geographic_tree_changes_when_only_site_coordinates_change():
     def pairs(coordinates):
         sites = {bus.id: Site(bus.id, x_km, 0.0) for bus, x_km in zip(buses, coordinates, strict=True)}
         edges = build_level_topology(
-            buses, Topology.RADIAL, 0.0, rng=Random(42),
-            sites=sites, preferred_root=buses[0], length_km=(0.1, 10.0),
+            buses,
+            Topology.RADIAL,
+            0.0,
+            rng=Random(42),
+            sites=sites,
+            preferred_root=buses[0],
+            length_km=(0.1, 10.0),
         )
         return {tuple(sorted((first.id, second.id))) for first, second in edges}
 
@@ -136,10 +148,7 @@ def test_normal_generator_passes_geography_to_topology_before_electrical_paramet
 
 def test_parallel_circuits_share_a_route_with_a_bend():
     grid = generate_grid(24, get_profile("M4"), seed=42)
-    shared = [
-        data for *_, data in grid.route_graph.edges(keys=True, data=True)
-        if len(data["lines"]) > 1
-    ]
+    shared = [data for *_, data in grid.route_graph.edges(keys=True, data=True) if len(data["lines"]) > 1]
     assert shared
     assert all(data["route"] is grid.routes[data["lines"][0].route_id] for data in shared)
     assert any(

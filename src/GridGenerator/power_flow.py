@@ -172,21 +172,35 @@ class PowerFlowResult:
             for terminal, from_or_to in (("from", row.i_from_ka), ("to", row.i_to_ka))
             if math.isfinite(from_or_to)
         )
-        peak_current, peak_section, peak_terminal = max(currents, default=(0., None, None))
+        peak_current, peak_section, peak_terminal = max(currents, default=(0.0, None, None))
         loading = 100 * peak_current / line.ampacity_ka if line.ampacity_ka is not None else None
 
         def finite(value):
-            return float(value) if math.isfinite(value) else 0.
+            return float(value) if math.isfinite(value) else 0.0
 
         return BranchPowerFlow(
-            finite(first.p_from_mw), finite(first.q_from_mvar), finite(last.p_to_mw), finite(last.q_to_mvar),
-            finite(first.i_from_ka), finite(last.i_to_ka), loading,
-            -peak_section if peak_section is not None else None, peak_terminal, peak_current,
-            float(rows.pl_mw.sum()), float(rows.ql_mvar.sum()),
+            finite(first.p_from_mw),
+            finite(first.q_from_mvar),
+            finite(last.p_to_mw),
+            finite(last.q_to_mvar),
+            finite(first.i_from_ka),
+            finite(last.i_to_ka),
+            loading,
+            -peak_section if peak_section is not None else None,
+            peak_terminal,
+            peak_current,
+            float(rows.pl_mw.sum()),
+            float(rows.ql_mvar.sum()),
         )
 
     def _transformer_loading(
-        self, line: Line, index: int, start: str, end: str, i_start: float, i_end: float,
+        self,
+        line: Line,
+        index: int,
+        start: str,
+        end: str,
+        i_start: float,
+        i_end: float,
     ) -> float | None:
         if (rating := line.rated_mva) is None:
             return None
@@ -211,8 +225,11 @@ def _validate_solved_tables(net: pp.pandapowerNet, energized: set[int], mapping:
             return
         try:
             values = net[table].reindex(indices).loc[:, columns]
-            missing = tuple(int(index) for index, *row in values.itertuples(name=None)
-                            if not all(math.isfinite(value) for value in row))
+            missing = tuple(
+                int(index)
+                for index, *row in values.itertuples(name=None)
+                if not all(math.isfinite(value) for value in row)
+            )
         except (KeyError, TypeError) as error:
             raise PowerFlowIncompleteResultError(table) from error
         if missing:
@@ -222,20 +239,36 @@ def _validate_solved_tables(net: pp.pandapowerNet, energized: set[int], mapping:
     for element, start, end in (("line", "from", "to"), ("trafo", "hv", "lv")):
         table = net[element]
         active = table.in_service & table[f"{start}_bus"].isin(energized) & table[f"{end}_bus"].isin(energized)
-        require(f"res_{element}", table.index[active], [
-            f"p_{start}_mw", f"q_{start}_mvar", f"p_{end}_mw", f"q_{end}_mvar", "pl_mw", "ql_mvar",
-            *(["i_from_ka", "i_to_ka"] if element == "line" else []),
-        ])
+        require(
+            f"res_{element}",
+            table.index[active],
+            [
+                f"p_{start}_mw",
+                f"q_{start}_mvar",
+                f"p_{end}_mw",
+                f"q_{end}_mvar",
+                "pl_mw",
+                "ql_mvar",
+                *(["i_from_ka", "i_to_ka"] if element == "line" else []),
+            ],
+        )
     for element in ("ext_grid", "gen", "sgen", "load", "shunt"):
         table = net[element]
         require(f"res_{element}", table.index[table.in_service & table.bus.isin(energized)], ["p_mw", "q_mvar"])
 
-    invalid = {index: float(net.res_bus.at[index, "vm_pu"]) for index in sorted(energized)
-               if net.res_bus.at[index, "vm_pu"] <= 0}
+    invalid = {
+        index: float(net.res_bus.at[index, "vm_pu"])
+        for index in sorted(energized)
+        if net.res_bus.at[index, "vm_pu"] <= 0
+    }
     if invalid:
         raise PowerFlowInvalidVoltageError(
-            tuple((mapping.pp_to_bus[index].id, value) for index, value in invalid.items() if index in mapping.pp_to_bus),
-            section_voltages_pu=tuple((index, value) for index, value in invalid.items() if index not in mapping.pp_to_bus),
+            tuple(
+                (mapping.pp_to_bus[index].id, value) for index, value in invalid.items() if index in mapping.pp_to_bus
+            ),
+            section_voltages_pu=tuple(
+                (index, value) for index, value in invalid.items() if index not in mapping.pp_to_bus
+            ),
         )
 
 
@@ -270,7 +303,10 @@ def _prepare_power_flow(grid: Grid, settings: PowerFlowSettings) -> tuple[pp.pan
 
 
 def _solve_prepared_power_flow(
-    grid: Grid, settings: PowerFlowSettings, net: pp.pandapowerNet, mapping: ConversionMap,
+    grid: Grid,
+    settings: PowerFlowSettings,
+    net: pp.pandapowerNet,
+    mapping: ConversionMap,
 ) -> PowerFlowResult:
     pp = import_optional("pandapower", "pandapower")
     from pandapower.topology import unsupplied_buses
@@ -281,8 +317,15 @@ def _solve_prepared_power_flow(
 
     def run_ac(candidate):
         try:
-            pp.runpp(candidate, algorithm="nr", max_iteration=settings.max_iterations, tolerance_mva=tolerance_mva,
-                     enforce_q_lims=settings.enforce_q_limits, numba=False, lightsim2grid=False)
+            pp.runpp(
+                candidate,
+                algorithm="nr",
+                max_iteration=settings.max_iterations,
+                tolerance_mva=tolerance_mva,
+                enforce_q_lims=settings.enforce_q_limits,
+                numba=False,
+                lightsim2grid=False,
+            )
         except pp.LoadflowNotConverged as error:
             raise PowerFlowNonConvergenceError(settings.max_iterations, _solver_iterations(candidate)) from error
         if not candidate.converged:
@@ -295,7 +338,10 @@ def _solve_prepared_power_flow(
         from GridGenerator.dispatch import solve_dispatch
 
         return solve_dispatch(
-            candidate, mapping, grid.operating_scenario, run_ac,
+            candidate,
+            mapping,
+            grid.operating_scenario,
+            run_ac,
             generation_scale=settings.generation_multiplier,
             dispatch_enabled=settings.dispatch_enabled,
             nonconvergence_error=PowerFlowNonConvergenceError,

@@ -1,4 +1,4 @@
-﻿"""Shared destination checks and atomic replacement for file exports."""
+"""Shared destination checks and atomic replacement for file exports."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -20,7 +20,10 @@ def atomic_export(destination: Path) -> Iterator[Path]:
     temporary = None
     try:
         with NamedTemporaryFile(
-            prefix=".grid_export_", suffix=destination.suffix.lower(), dir=destination.parent, delete=False,
+            prefix=".grid_export_",
+            suffix=destination.suffix.lower(),
+            dir=destination.parent,
+            delete=False,
         ) as stream:
             temporary = Path(stream.name)
         yield temporary

@@ -15,7 +15,7 @@ def long_circuit():
     end = make_bus(2, 750, BusType.PQ, p_load=80, q_load=10)
     passport = OVERHEAD_750_KV[0]
     z, y = passport_pi(passport, 575)
-    line = Line(start, end, z.real, z.imag, y.real, -y.imag, 1., passport=passport, length_km=575)
+    line = Line(start, end, z.real, z.imag, y.real, -y.imag, 1.0, passport=passport, length_km=575)
     return Grid([start, end], [line]), line
 
 

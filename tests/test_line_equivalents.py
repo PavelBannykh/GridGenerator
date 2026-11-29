@@ -9,20 +9,23 @@ from GridGenerator.line_equivalents import compare_pi, distributed_pi, line_sect
 from GridGenerator.model import BusType, Grid, Line, Route, Site
 
 
-@pytest.mark.parametrize("voltage,length,catalogue,expected", [
-    (220, 200, OVERHEAD_220_KV, True),
-    (500, 350, OVERHEAD_500_KV, True),
-    (750, 488, OVERHEAD_750_KV, True),
-    (750, 489, OVERHEAD_750_KV, False),
-    (750, 600, OVERHEAD_750_KV, False),
-])
+@pytest.mark.parametrize(
+    "voltage,length,catalogue,expected",
+    [
+        (220, 200, OVERHEAD_220_KV, True),
+        (500, 350, OVERHEAD_500_KV, True),
+        (750, 488, OVERHEAD_750_KV, True),
+        (750, 489, OVERHEAD_750_KV, False),
+        (750, 600, OVERHEAD_750_KV, False),
+    ],
+)
 def test_nominal_pi_acceptance_at_physical_limits(voltage, length, catalogue, expected):
     for passport in catalogue:
         z, y = passport_pi(passport, length)
         assert compare_pi(z, y, voltage, passport.ampacity_ka).nominal_applicable == expected
 
 
-@pytest.mark.parametrize("g0", [0., 2e-8])
+@pytest.mark.parametrize("g0", [0.0, 2e-8])
 def test_exact_pi_matches_independent_distributed_abcd(g0):
     passport = OVERHEAD_750_KV[0]
     nominal_z, nominal_y = passport_pi(passport, 600, g0)
@@ -35,16 +38,12 @@ def test_exact_pi_matches_independent_distributed_abcd(g0):
     assert effective_z == pytest.approx(b)
     assert 1 + effective_z * effective_y / 2 == pytest.approx(a)
     assert effective_y * (1 + effective_z * effective_y / 4) == pytest.approx(c)
-    for end in (750 / a, cmath.rect(750 * .98, -.09), cmath.rect(750 * .98, .09)):
+    for end in (750 / a, cmath.rect(750 * 0.98, -0.09), cmath.rect(750 * 0.98, 0.09)):
         outgoing = (750 - a * end) / b
         incoming = c * end + a * outgoing
         current = (750 - end) / effective_z
-        assert 750 * (current + 750 * effective_y / 2).conjugate() == pytest.approx(
-            750 * incoming.conjugate()
-        )
-        assert end * (-current + end * effective_y / 2).conjugate() == pytest.approx(
-            -end * outgoing.conjugate()
-        )
+        assert 750 * (current + 750 * effective_y / 2).conjugate() == pytest.approx(750 * incoming.conjugate())
+        assert end * (-current + end * effective_y / 2).conjugate() == pytest.approx(-end * outgoing.conjugate())
 
 
 def _overhead_grid(length, *, parallel=False, controlled_end=False):
@@ -56,19 +55,32 @@ def _overhead_grid(length, *, parallel=False, controlled_end=False):
     route = Route(1, 1, 2, tuple(site.point_km for site in sites))
     z, y = passport_pi(passport, length, 2e-8)
     lines = [
-        Line(*buses, z.real, z.imag, y.real, -y.imag, 1.,
-             length_km=length, passport=passport, circuit_id=i, route_id=route.route_id)
+        Line(
+            *buses,
+            z.real,
+            z.imag,
+            y.real,
+            -y.imag,
+            1.0,
+            length_km=length,
+            passport=passport,
+            circuit_id=i,
+            route_id=route.route_id,
+        )
         for i in range(1, 3 if parallel else 2)
     ]
     return Grid(buses, lines, sites=sites, routes=(route,)), lines
 
 
-@pytest.mark.parametrize(("length", "sections"), [
-    (200, (200,)),
-    (488, (488,)),
-    (550, (100, 100, 100, 100, 100, 50)),
-    (600, (100, 100, 100, 100, 100, 100)),
-])
+@pytest.mark.parametrize(
+    ("length", "sections"),
+    [
+        (200, (200,)),
+        (488, (488,)),
+        (550, (100, 100, 100, 100, 100, 50)),
+        (600, (100, 100, 100, 100, 100, 100)),
+    ],
+)
 def test_long_circuits_use_100_km_sections_with_only_positive_remainder(length, sections):
     _, (line,) = _overhead_grid(length)
     assert line_sections_km(line, length) == sections
@@ -100,7 +112,7 @@ def test_converter_preserves_per_kilometre_data_ratings_and_circuit_identity():
         assert rows.max_i_ka.tolist() == [passport.ampacity_ka] * 6
         assert rows.r_ohm_per_km.tolist() == pytest.approx([passport.r0_ohm_per_km] * 6)
         assert rows.x_ohm_per_km.tolist() == pytest.approx([passport.x0_ohm_per_km] * 6)
-        assert rows.g_us_per_km.tolist() == pytest.approx([.02] * 6)
+        assert rows.g_us_per_km.tolist() == pytest.approx([0.02] * 6)
         assert (rows.c_nf_per_km * 1e-9 * math.tau * net.f_hz).tolist() == pytest.approx(
             [-passport.b0_siemens_per_km] * 6,
         )
@@ -116,7 +128,7 @@ def test_converter_preserves_per_kilometre_data_ratings_and_circuit_identity():
 
 
 @pytest.mark.parametrize("length", [550, 600])
-@pytest.mark.parametrize("angle_deg", [None, -5., 5.])
+@pytest.mark.parametrize("angle_deg", [None, -5.0, 5.0])
 def test_sectioned_power_flow_meets_both_terminal_and_open_end_tolerances(length, angle_deg):
     pytest.importorskip("pandapower")
     from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
@@ -129,8 +141,13 @@ def test_sectioned_power_flow_meets_both_terminal_and_open_end_tolerances(length
     a = cmath.cosh(propagation)
     b = characteristic * cmath.sinh(propagation)
     c = cmath.sinh(propagation) / characteristic
-    end_kv = start_kv / a if angle_deg is None else cmath.rect(
-        .98 * start_kv, math.radians(angle_deg),
+    end_kv = (
+        start_kv / a
+        if angle_deg is None
+        else cmath.rect(
+            0.98 * start_kv,
+            math.radians(angle_deg),
+        )
     )
     receiving_current = (start_kv - a * end_kv) / b
     sending_current = c * end_kv + a * receiving_current
@@ -141,16 +158,16 @@ def test_sectioned_power_flow_meets_both_terminal_and_open_end_tolerances(length
         if angle_deg is not None:
             end_bus = mapping.bus_to_pp[line.end_bus]
             mask = net.ext_grid.bus == end_bus
-            net.ext_grid.loc[mask, ["vm_pu", "va_degree"]] = [.98, angle_deg]
+            net.ext_grid.loc[mask, ["vm_pu", "va_degree"]] = [0.98, angle_deg]
 
     result = solve_power_flow(grid, PowerFlowSettings(), configure_net=set_terminal_phasors)
     if angle_deg is None:
         end = result.mapping.bus_to_pp[line.end_bus]
         observed_end = result.net.res_bus.at[end, "vm_pu"]
-        assert observed_end == pytest.approx(abs(end_kv) / start_kv, abs=.01)
+        assert observed_end == pytest.approx(abs(end_kv) / start_kv, abs=0.01)
         assert abs(observed_end - abs(end_kv) / start_kv) > 1e-6
     branch = result.branch(line)
-    allowance = .01 * math.sqrt(3) * start_kv * line.passport.ampacity_ka
+    allowance = 0.01 * math.sqrt(3) * start_kv * line.passport.ampacity_ka
     assert branch.p_start == pytest.approx(expected_start.real, abs=allowance)
     assert branch.q_start == pytest.approx(expected_start.imag, abs=allowance)
     assert branch.p_end == pytest.approx(expected_end.real, abs=allowance)

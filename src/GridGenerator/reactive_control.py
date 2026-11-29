@@ -20,9 +20,9 @@ if TYPE_CHECKING:
 
 
 _MAX_ATTEMPTS = 16
-_VOLTAGE_STEP = .005
-_GENERATOR_VOLTAGE = (.98, 1.03)
-_BOUNDARY_VOLTAGE = (.99, 1.03)
+_VOLTAGE_STEP = 0.005
+_GENERATOR_VOLTAGE = (0.98, 1.03)
+_BOUNDARY_VOLTAGE = (0.99, 1.03)
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,12 +45,17 @@ def _move(value: float) -> int:
 
 
 def read_reactive_controls(
-    net: pandapowerNet, mapping: ConversionMap, *, attempts: int,
+    net: pandapowerNet,
+    mapping: ConversionMap,
+    *,
+    attempts: int,
 ) -> ReactiveControlResult:
     """Read physical settings from the selected solved or fixed-position network."""
+
     def recorded_steps(registry):
-        return tuple((bus, int(net.shunt.at[i, "step"]) if net.shunt.at[i, "in_service"] else 0)
-                     for bus, i in registry.items())
+        return tuple(
+            (bus, int(net.shunt.at[i, "step"]) if net.shunt.at[i, "in_service"] else 0) for bus, i in registry.items()
+        )
 
     positions = []
     for equipment_id, group in mapping.tap_changer_to_pp.items():
@@ -60,8 +65,7 @@ def read_reactive_controls(
     return ReactiveControlResult(
         recorded_steps(mapping.reactor_to_pp),
         tuple(positions),
-        tuple((mapping.pp_to_bus[row.bus].id, float(row.vm_pu))
-              for _, row in net.gen.iterrows() if row.in_service),
+        tuple((mapping.pp_to_bus[row.bus].id, float(row.vm_pu)) for _, row in net.gen.iterrows() if row.in_service),
         attempts,
         recorded_steps(mapping.capacitor_to_pp),
         float(active_boundaries.iloc[0]) if len(active_boundaries) == 1 else None,
@@ -91,9 +95,7 @@ def solve_with_reactive_controls(
     load_mw = float((net.load.p_mw * net.load.scaling).sum())
     q_target = load_mw * scenario.target_external_q_ratio
     q_lower, q_upper = (ratio * load_mw for ratio in scenario.external_q_ratio)
-    voltage_lower, voltage_upper = (
-        scenario.contingency_voltage_pu if settings.contingency else scenario.voltage_pu
-    )
+    voltage_lower, voltage_upper = scenario.contingency_voltage_pu if settings.contingency else scenario.voltage_pu
 
     shunts = {}
     for sign, banks, registry in (
@@ -112,10 +114,7 @@ def solve_with_reactive_controls(
             row = net.trafo.loc[index]
             if row.in_service and {row.hv_bus, row.lv_bus} <= supplied:
                 taps[row.hv_bus, row.lv_bus].append((tap, index))
-    genes = {
-        index: int(row.bus) for index, row in net.gen.iterrows()
-        if row.in_service and row.bus in supplied
-    }
+    genes = {index: int(row.bus) for index, row in net.gen.iterrows() if row.in_service and row.bus in supplied}
 
     def state(candidate):
         return (
@@ -133,15 +132,14 @@ def solve_with_reactive_controls(
         _, violations = check_operating_point(grid, result, supplied)
         # A physical violation always outranks aesthetic voltage and exchange objectives.
         relevant = [v for v in violations if v.code not in ("unknown_passport", "unserved_load")]
-        scale = {"pu": .02, "%": 10., "MW": max(1., .1 * load_mw), "Mvar": max(1., .2 * load_mw)}
+        scale = {"pu": 0.02, "%": 10.0, "MW": max(1.0, 0.1 * load_mw), "Mvar": max(1.0, 0.2 * load_mw)}
         penalties = [
-            abs(v.value - v.limit) / scale[v.unit] for v in relevant
-            if v.value is not None and v.limit is not None
+            abs(v.value - v.limit) / scale[v.unit] for v in relevant if v.value is not None and v.limit is not None
         ]
         voltage = candidate.res_bus.loc[supplied_model_buses, "vm_pu"]
-        deviation = float((voltage - 1.).abs().mean()) if len(voltage) else 0.
-        q_error = abs(boundary_q(candidate) - q_target) / max(10., load_mw)
-        return max(penalties, default=0.), sum(penalties), q_error + deviation
+        deviation = float((voltage - 1.0).abs().mean()) if len(voltage) else 0.0
+        q_error = abs(boundary_q(candidate) - q_target) / max(10.0, load_mw)
+        return max(penalties, default=0.0), sum(penalties), q_error + deviation
 
     def adjust_steps(trial, i, delta):
         bank, _, _ = shunts[i]
@@ -154,14 +152,14 @@ def solve_with_reactive_controls(
         q = boundary_q(solved)
         q_gap = q_target - q
         local_values = voltages.loc[supplied_model_buses]
-        low = min(local_values, default=1.) < voltage_lower
-        high = max(local_values, default=1.) > voltage_upper
+        low = min(local_values, default=1.0) < voltage_lower
+        high = max(local_values, default=1.0) > voltage_upper
 
         # A bank on the stiff boundary trades Q directly without changing remote voltage.
         if mode in ("boundary", "regional"):
             for index, (bank, bus, sign) in shunts.items():
                 if bus == boundary_bus and sign == 1:
-                    gain = bank.step_mvar * voltages[bus]**2
+                    gain = bank.step_mvar * voltages[bus] ** 2
                     adjust_steps(trial, index, round(q_gap / gain))
                     q_gap -= (trial.shunt.at[index, "step"] - solved.shunt.at[index, "step"]) * gain
 
@@ -169,8 +167,8 @@ def solve_with_reactive_controls(
             for (hv, lv), group in taps.items():
                 vm = voltages[lv]
                 if mode == "taps_one":
-                    delta = int(low and vm < voltage_upper - .02) - int(high and vm > voltage_lower + .02)
-                elif mode == "voltage" or vm < voltage_lower + .015 or vm > voltage_upper - .015:
+                    delta = int(low and vm < voltage_upper - 0.02) - int(high and vm > voltage_lower + 0.02)
+                elif mode == "voltage" or vm < voltage_lower + 0.015 or vm > voltage_upper - 0.015:
                     delta = _bounded(round((1.0 - vm) / (group[0][0].step_percent / 100)), -3, 3)
                 else:
                     delta = 0
@@ -187,7 +185,7 @@ def solve_with_reactive_controls(
                     continue
                 vm = voltages[bus]
                 # Keep some local support headroom just before the formal voltage band.
-                if vm < voltage_lower + .018 or vm > voltage_upper - .018:
+                if vm < voltage_lower + 0.018 or vm > voltage_upper - 0.018:
                     delta = _move((vm - 1) * 30) * sign
                     adjust_steps(trial, index, delta)
 
@@ -196,37 +194,41 @@ def solve_with_reactive_controls(
                 direction = int(low) - int(high)
                 current = float(trial.ext_grid.at[boundary_index, "vm_pu"])
                 trial.ext_grid.at[boundary_index, "vm_pu"] = _bounded(
-                    current + direction * _VOLTAGE_STEP, *_BOUNDARY_VOLTAGE,
+                    current + direction * _VOLTAGE_STEP,
+                    *_BOUNDARY_VOLTAGE,
                 )
-        if mode == "regional" and (q < q_lower or q > q_upper) and abs(q_gap) > 1.:
+        if mode == "regional" and (q < q_lower or q > q_upper) and abs(q_gap) > 1.0:
             # Distribute the remaining exchange correction only among useful directions.
             for index, (bank, bus, sign) in sorted(
-                shunts.items(), key=lambda item: abs(voltages[item[1][1]] - 1),
+                shunts.items(),
+                key=lambda item: abs(voltages[item[1][1]] - 1),
             ):
                 if bus == boundary_bus:
                     continue
-                if (q_gap > 0 and voltages[bus] < .98) or (q_gap < 0 and voltages[bus] > 1.02):
+                if (q_gap > 0 and voltages[bus] < 0.98) or (q_gap < 0 and voltages[bus] > 1.02):
                     continue
-                gain = sign * bank.step_mvar * voltages[bus]**2
+                gain = sign * bank.step_mvar * voltages[bus] ** 2
                 delta = _bounded(round(q_gap / gain), -2, 2)
                 before = trial.shunt.at[index, "step"]
                 adjust_steps(trial, index, delta)
                 q_gap -= (trial.shunt.at[index, "step"] - before) * gain
-            if abs(q_gap) > .025 * max(load_mw, 10.):
+            if abs(q_gap) > 0.025 * max(load_mw, 10.0):
                 direction = 1 if q_gap < 0 else -1
                 for index, bus in genes.items():
-                    if (direction > 0 and voltages[bus] > 1.02) or (direction < 0 and voltages[bus] < .98):
+                    if (direction > 0 and voltages[bus] > 1.02) or (direction < 0 and voltages[bus] < 0.98):
                         continue
                     current = float(trial.gen.at[index, "vm_pu"])
                     trial.gen.at[index, "vm_pu"] = _bounded(
-                        current + direction * _VOLTAGE_STEP, *_GENERATOR_VOLTAGE,
+                        current + direction * _VOLTAGE_STEP,
+                        *_GENERATOR_VOLTAGE,
                     )
         if mode == "single_shunt":
-            direction = 1 if max(local_values, default=1.) - 1 > 1 - min(local_values, default=1.) else -1
+            direction = 1 if max(local_values, default=1.0) - 1 > 1 - min(local_values, default=1.0) else -1
             if not (low or high):
                 direction = 1 if q_gap > 0 else -1
             for index, (bank, bus, sign) in sorted(
-                shunts.items(), key=lambda item: -direction * voltages[item[1][1]],
+                shunts.items(),
+                key=lambda item: -direction * voltages[item[1][1]],
             ):
                 if bus == boundary_bus:
                     continue

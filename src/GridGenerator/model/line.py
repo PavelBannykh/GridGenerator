@@ -94,13 +94,35 @@ class Line:
     """
 
     __slots__ = (
-        "start_bus", "end_bus", "r", "x", "g", "b", "kt",
-        "kind", "circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport",
-        "transformer_passport", "winding_group_id", "winding_index", "__dict__",
+        "start_bus",
+        "end_bus",
+        "r",
+        "x",
+        "g",
+        "b",
+        "kt",
+        "kind",
+        "circuit_id",
+        "route_id",
+        "equipment_id",
+        "site_id",
+        "length_km",
+        "passport",
+        "transformer_passport",
+        "winding_group_id",
+        "winding_index",
+        "__dict__",
     )
 
     def __init__(
-        self, start_bus: Bus, end_bus: Bus, r: float, x: float, g: float, b: float, kt: float,
+        self,
+        start_bus: Bus,
+        end_bus: Bus,
+        r: float,
+        x: float,
+        g: float,
+        b: float,
+        kt: float,
         *,
         kind: BranchKind | str | None = None,
         circuit_id: int | None = None,
@@ -135,9 +157,12 @@ class Line:
             raise ValueError("A transformer passport requires a transformer branch")
         if winding_group_id is not None or winding_index is not None:
             if (
-                transformer_passport is None or len(transformer_passport.nominal_kv) != 3
-                or winding_group_id is None or winding_group_id != equipment_id
-                or type(winding_index) is not int or winding_index not in (0, 1, 2)
+                transformer_passport is None
+                or len(transformer_passport.nominal_kv) != 3
+                or winding_group_id is None
+                or winding_group_id != equipment_id
+                or type(winding_index) is not int
+                or winding_index not in (0, 1, 2)
             ):
                 raise ValueError("A winding branch requires a three-winding passport, group and index")
         self.transformer_passport = transformer_passport
@@ -156,8 +181,15 @@ class Line:
         if "kind" not in values:
             values["kind"] = self._kind_from_ratio(values["kt"])
         for name in (
-            "circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport",
-            "transformer_passport", "winding_group_id", "winding_index",
+            "circuit_id",
+            "route_id",
+            "equipment_id",
+            "site_id",
+            "length_km",
+            "passport",
+            "transformer_passport",
+            "winding_group_id",
+            "winding_index",
         ):
             values.setdefault(name, None)
         for name, value in values.items():
@@ -187,5 +219,5 @@ class Line:
         return min(ratings) if self.winding_index is None else ratings[self.winding_index]
 
     @property
-    def square_z(self) ->float:
-        return self.r**2+self.x**2
+    def square_z(self) -> float:
+        return self.r**2 + self.x**2

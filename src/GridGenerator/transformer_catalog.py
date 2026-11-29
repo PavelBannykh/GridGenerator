@@ -20,7 +20,8 @@ class ShortCircuitTest:
     def __post_init__(self) -> None:
         object.__setattr__(self, "windings", tuple(self.windings))
         if (
-            len(self.windings) != 2 or not all(type(index) is int for index in self.windings)
+            len(self.windings) != 2
+            or not all(type(index) is int for index in self.windings)
             or not 0 <= self.windings[0] < self.windings[1]
         ):
             raise ValueError("A winding pair must have two distinct zero-based indices in ascending order.")
@@ -87,7 +88,11 @@ class TransformerPassport:
                 raise ValueError("No-load loss exceeds the apparent power at the specified no-load current.")
 
     def pair_impedance_ohm(
-        self, first: int = 0, second: int = 1, *, reference_kv: float | None = None,
+        self,
+        first: int = 0,
+        second: int = 1,
+        *,
+        reference_kv: float | None = None,
     ) -> complex:
         """Возвращает R+jX пары, по умолчанию приведённое к первой обмотке аргумента."""
         pair = (min(first, second), max(first, second))
@@ -128,8 +133,16 @@ _ALTTRANS = "Алттранс, технические характеристик
 
 
 def _terminal_record(
-    name: str, voltages: tuple[float, float], mva: float, uk: float,
-    pk: float, p0: float, i0: float | None, source: str, *, synthetic: bool = False,
+    name: str,
+    voltages: tuple[float, float],
+    mva: float,
+    uk: float,
+    pk: float,
+    p0: float,
+    i0: float | None,
+    source: str,
+    *,
+    synthetic: bool = False,
 ) -> TransformerPassport:
     pair = ShortCircuitTest((0, 1), uk, pk, mva, mva)
     return TransformerPassport(name, voltages, (mva, mva), (pair,), p0, i0, source, synthetic)
@@ -138,24 +151,59 @@ def _terminal_record(
 # Значения однофазных аппаратов приведены к полной трёхфазной группе.
 _NETWORK_PASSPORTS = {
     (220, 110): _terminal_record(
-        "Эквивалент ВН–СН АТДЦТН-125000/220/110", (230, 121), 125, 11, 315, 65, 0.4,
-        _GOST, synthetic=True,
+        "Эквивалент ВН–СН АТДЦТН-125000/220/110",
+        (230, 121),
+        125,
+        11,
+        315,
+        65,
+        0.4,
+        _GOST,
+        synthetic=True,
     ),
     (500, 220): _terminal_record(
-        "Эквивалент ВН–СН АОДЦТН-167000/500/220", (500, 230), 501, 11, 945, 270, 0.11,
-        _GOST + ", изм. № 1", synthetic=True,
+        "Эквивалент ВН–СН АОДЦТН-167000/500/220",
+        (500, 230),
+        501,
+        11,
+        945,
+        270,
+        0.11,
+        _GOST + ", изм. № 1",
+        synthetic=True,
     ),
     (500, 330): _terminal_record(
-        "Эквивалент ВН–СН АОДЦТН-167000/500/330", (500, 330), 501, 9.5, 840, 183, 0.2,
-        _GOST + ", изм. № 1", synthetic=True,
+        "Эквивалент ВН–СН АОДЦТН-167000/500/330",
+        (500, 330),
+        501,
+        9.5,
+        840,
+        183,
+        0.2,
+        _GOST + ", изм. № 1",
+        synthetic=True,
     ),
     (750, 500): _terminal_record(
-        "Эквивалент ВН–СН АОДЦТН-417000/750/500", (750, 500), 1251, 11.5, 1740, 330, 0.15,
-        _GOST + ", изм. № 1", synthetic=True,
+        "Эквивалент ВН–СН АОДЦТН-417000/750/500",
+        (750, 500),
+        1251,
+        11.5,
+        1740,
+        330,
+        0.15,
+        _GOST + ", изм. № 1",
+        synthetic=True,
     ),
     (750, 330): _terminal_record(
-        "Эквивалент ВН–СН АОДЦТН-333000/750/330", (750, 330), 999, 10, 1740, 651, 0.35,
-        _GOST, synthetic=True,
+        "Эквивалент ВН–СН АОДЦТН-333000/750/330",
+        (750, 330),
+        999,
+        10,
+        1740,
+        651,
+        0.35,
+        _GOST,
+        synthetic=True,
     ),
 }
 
@@ -181,7 +229,10 @@ THREE_WINDING_220_110_11 = TransformerPassport(
 
 
 def transformer_passport_for(
-    from_kv: float, to_kv: float, *, distribution: str | None = None,
+    from_kv: float,
+    to_kv: float,
+    *,
+    distribution: str | None = None,
 ) -> TransformerPassport | None:
     """Подбирает запись для пары классов сети. Для 10/0,4 по умолчанию берётся C."""
     pair = (from_kv, to_kv)

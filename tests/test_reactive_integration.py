@@ -16,7 +16,10 @@ def test_regulating_tap_preserves_fixed_nameplate_correction_and_outages():
     low = make_bus(2, 110, BusType.PQ)
     passport = transformer_passport_for(220, 110)
     line = create_transformer_line(
-        high, low, TransformerConfig(220, 110, transformer_passports=(passport,)), rng=Random(42),
+        high,
+        low,
+        TransformerConfig(220, 110, transformer_passports=(passport,)),
+        rng=Random(42),
     )
     line.equipment_id = 17
     plan = ReactivePlan(
@@ -28,7 +31,7 @@ def test_regulating_tap_preserves_fixed_nameplate_correction_and_outages():
     settings = PowerFlowSettings(reactive_control=False)
     result = solve_power_flow(grid, settings)
     net, mapping = result.net, result.mapping
-    index, = mapping.tap_changer_to_pp[17]
+    (index,) = mapping.tap_changer_to_pp[17]
     row = net.trafo.loc[index]
     assert row.vn_hv_kv / row.vn_lv_kv != pytest.approx(high.u_nom / low.u_nom)
     assert row.tap2_side == "lv"
@@ -52,7 +55,7 @@ def test_regulating_tap_preserves_fixed_nameplate_correction_and_outages():
     assert dict(outage.reactive.reactor_steps) == {high.id: 3}
 
 
-@pytest.mark.parametrize("scale", [.6, 1.2])
+@pytest.mark.parametrize("scale", [0.6, 1.2])
 def test_regional_control_reports_physical_settings_and_measured_reactive_power(scale):
     grid = generate_grid(24, get_profile("M4"), seed=42)
     settings = PowerFlowSettings(load_scale=scale, generation_scale=1, enforce_q_limits=True)
@@ -71,7 +74,9 @@ def test_regional_control_reports_physical_settings_and_measured_reactive_power(
     for changer in grid.reactive_plan.tap_changers:
         position = dict(result.reactive.tap_positions)[changer.equipment_id]
         assert changer.min_position <= position <= changer.max_position
-        assert (result.net.trafo.loc[list(result.mapping.tap_changer_to_pp[changer.equipment_id]), "tap_pos"] == position).all()
+        assert (
+            result.net.trafo.loc[list(result.mapping.tap_changer_to_pp[changer.equipment_id]), "tap_pos"] == position
+        ).all()
     assert all(result.net.res_gen.q_mvar <= result.net.gen.max_q_mvar + 1e-7)
     assert all(result.net.res_gen.q_mvar >= result.net.gen.min_q_mvar - 1e-7)
 
@@ -104,11 +109,13 @@ def test_three_winding_regulator_targets_the_physical_middle_winding():
     plan = ReactivePlan(tap_changers=(TapChanger(17, "lv", 0, -8, 8, 1.25, 1, winding_index=1),))
     regulated = Grid(buses, [], reactive_plan=plan)
     group = regulated.add_three_winding_transformer(
-        *buses, THREE_WINDING_220_110_11, equipment_id=17,
+        *buses,
+        THREE_WINDING_220_110_11,
+        equipment_id=17,
     )
     changed = solve_power_flow(regulated, settings)
     assert changed.mapping.tap_changer_to_pp[17] == (changed.mapping.line_to_pp[group.branches[1]],)
-    for bus, ratio in zip(buses, (1., 1.0125, 1.), strict=True):
+    for bus, ratio in zip(buses, (1.0, 1.0125, 1.0), strict=True):
         base_voltage = base.net.res_bus.at[base.mapping.bus_to_pp[bus], "vm_pu"]
         actual_voltage = changed.net.res_bus.at[changed.mapping.bus_to_pp[bus], "vm_pu"]
         assert actual_voltage == pytest.approx(base_voltage * ratio, abs=1e-8)

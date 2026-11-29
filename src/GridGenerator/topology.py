@@ -132,8 +132,11 @@ def _add_chords(
 
 
 def _geographic_tree(
-    buses: List[Bus], root: Bus, point: Callable[[Bus], tuple[float, float]],
-    priority: Callable[[Bus, Bus], tuple[float, float]], rng: random.Random,
+    buses: List[Bus],
+    root: Bus,
+    point: Callable[[Bus], tuple[float, float]],
+    priority: Callable[[Bus, Bus], tuple[float, float]],
+    rng: random.Random,
 ) -> List[Tuple[Bus, Bus]]:
     connected = [root]
     edges = []
@@ -152,7 +155,9 @@ def _geographic_tree(
 
 
 def _geographic_ring(
-    buses: List[Bus], root: Bus, point: Callable[[Bus], tuple[float, float]],
+    buses: List[Bus],
+    root: Bus,
+    point: Callable[[Bus], tuple[float, float]],
 ) -> List[Tuple[Bus, Bus]]:
     positions = {bus: point(bus) for bus in buses}
     cx = math.fsum(x for x, _ in positions.values()) / len(buses)
@@ -221,9 +226,18 @@ def build_level_topology(
         benefit = 0.85 if start in supplying or end in supplying else 1.0
         return max(0.0, distance - upper), max(distance, lower) * benefit
 
-    root = preferred_root if preferred_root is not None else max(
-        buses, key=lambda bus: (bus.type == BusType.VD, bus.type == BusType.PV,
-                                SiteRole.SUBSTATION in sites[bus.site_id].roles, bus.p_load),
+    root = (
+        preferred_root
+        if preferred_root is not None
+        else max(
+            buses,
+            key=lambda bus: (
+                bus.type == BusType.VD,
+                bus.type == BusType.PV,
+                SiteRole.SUBSTATION in sites[bus.site_id].roles,
+                bus.p_load,
+            ),
+        )
     )
     if topology == Topology.RING:
         base = _geographic_ring(buses, root, point)
@@ -325,8 +339,12 @@ def plan_radial_feeders(
     feeders = []
     for index, hv_bus in enumerate(selected_hv):
         members = shuffled_lv[index::n_feeders]
-        root = max(members, key=lambda bus: (
-            bus.type in (BusType.VD, BusType.PV), bus.p_load,
-        ))
+        root = max(
+            members,
+            key=lambda bus: (
+                bus.type in (BusType.VD, BusType.PV),
+                bus.p_load,
+            ),
+        )
         feeders.append((hv_bus, root, members))
     return feeders

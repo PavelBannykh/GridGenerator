@@ -17,8 +17,7 @@ class View:
 
     def description(self) -> str:
         fields = ",".join(
-            kind.description() if isinstance(kind, View) else f"{name}:{kind}"
-            for name, kind in self.columns
+            kind.description() if isinstance(kind, View) else f"{name}:{kind}" for name, kind in self.columns
         )
         return f"{self.name}[{fields}]"
 
@@ -62,10 +61,7 @@ class _Writer:
         return self.put(pack(f"<{len(values)}{encoding}", *values))
 
     def sequence(self, view: View, rows: tuple) -> bytes:
-        mapping = b"".join(
-            self.column(kind, values)
-            for (_, kind), values in zip(view.columns, zip(*rows))
-        )
+        mapping = b"".join(self.column(kind, values) for (_, kind), values in zip(view.columns, zip(*rows)))
         return b"\x80" + _packed(len(rows)) + mapping
 
 

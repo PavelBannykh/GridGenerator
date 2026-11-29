@@ -9,13 +9,16 @@ from GridGenerator.model import RouteRole
 
 
 @pytest.mark.parametrize("seed", [0, 1, 2, 3, 4, 42, 101, 123, 2024, 2026])
-@pytest.mark.parametrize(("size", "expected"), [
-    (6, (2, 2, 2)),
-    (24, (4, 9, 11)),
-    (48, (4, 20, 24)),
-    (100, (4, 43, 53)),
-    (1000, (4, 443, 553)),
-])
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        (6, (2, 2, 2)),
+        (24, (4, 9, 11)),
+        (48, (4, 20, 24)),
+        (100, (4, 43, 53)),
+        (1000, (4, 443, 553)),
+    ],
+)
 def test_m4_backbone_and_lower_level_growth(size, expected, seed):
     profile = get_profile("M4")
     assert profile.architecture == GridArchitecture.M4_EHV_INTERCONNECT
@@ -42,9 +45,7 @@ def test_m4_backbone_and_lower_level_growth(size, expected, seed):
             assert lower - 1e-9 <= line.length_km <= upper + 1e-9
 
     if size == 24:
-        cascade = [
-            line for line in grid.line_list if line.is_transformer and line.start_bus.u_nom == 500
-        ]
+        cascade = [line for line in grid.line_list if line.is_transformer and line.start_bus.u_nom == 500]
         assert len({line.start_bus for line in cascade}) == 6
         assert len(cascade) == 12
 

@@ -29,9 +29,25 @@ class _Field:
     def metadata(self) -> tuple:
         precision = 3 if self.type == 1 else 0
         return (
-            self.name, self.storage_name, self.type, 10, precision, self.title,
-            "", 0, 0, self.reference, self.title, 0.0, 0.0, self.scale,
-            "", 0, "", 0, self.unit,
+            self.name,
+            self.storage_name,
+            self.type,
+            10,
+            precision,
+            self.title,
+            "",
+            0,
+            0,
+            self.reference,
+            self.title,
+            0.0,
+            0.0,
+            self.scale,
+            "",
+            0,
+            "",
+            0,
+            self.unit,
         )
 
 
@@ -123,8 +139,13 @@ _SETTINGS = (
     _Field("gen_p", 297863, "Генерация", 4, reference="Да|Нет|Только P|Только Q"),
 )
 _SETTINGS_ROW = {
-    "neb_p": 1.0, "neb_q": 10.0, "it_max": 20, "flot": 1,
-    "dv_min": 0.5, "dv_max": 2.0, "dd_max": 1.57079631344577,
+    "neb_p": 1.0,
+    "neb_q": 10.0,
+    "it_max": 20,
+    "flot": 1,
+    "dv_min": 0.5,
+    "dv_max": 2.0,
+    "dd_max": 1.57079631344577,
 }
 _LOAD_CHARACTERISTIC = (
     _Field("nsx", 297838, "Номер СХН", 0),
@@ -142,25 +163,47 @@ _LOAD_CHARACTERISTIC = (
     _Field("frec", 1715880127, "Частота", unit="о.е."),
 )
 
-_INFO = View("info", (("siga", "S"), ("version", "I"), ("subversion", "I"),
-                      ("intcount", "I")))
-_FIELDS = View("fields", (
-    ("name", "S"), ("name2", "S"), ("tip", "I"), ("width", "I"), ("prec", "I"),
-    ("zag", "S"), ("formula", "S"), ("afor", "I"), ("xrm", "I"), ("nameref", "S"),
-    ("desc", "S"), ("min", "D"), ("max", "D"), ("mash", "D"), ("backr", "S"),
-    ("cash", "I"), ("redirect", "S"), ("exttreex", "I"), ("unit", "S"),
-))
-_TABLES = View("tabl", (
-    ("namv", "S"), ("key", "S"), ("desc", "S"), ("file", "S"), ("tipt", "I"),
-    ("fields", _FIELDS),
-))
+_INFO = View("info", (("siga", "S"), ("version", "I"), ("subversion", "I"), ("intcount", "I")))
+_FIELDS = View(
+    "fields",
+    (
+        ("name", "S"),
+        ("name2", "S"),
+        ("tip", "I"),
+        ("width", "I"),
+        ("prec", "I"),
+        ("zag", "S"),
+        ("formula", "S"),
+        ("afor", "I"),
+        ("xrm", "I"),
+        ("nameref", "S"),
+        ("desc", "S"),
+        ("min", "D"),
+        ("max", "D"),
+        ("mash", "D"),
+        ("backr", "S"),
+        ("cash", "I"),
+        ("redirect", "S"),
+        ("exttreex", "I"),
+        ("unit", "S"),
+    ),
+)
+_TABLES = View(
+    "tabl",
+    (
+        ("namv", "S"),
+        ("key", "S"),
+        ("desc", "S"),
+        ("file", "S"),
+        ("tipt", "I"),
+        ("fields", _FIELDS),
+    ),
+)
 
 
 def _view(name: str, fields: tuple[_Field, ...]) -> View:
     storage_types = {1: "D", 2: "S"}
-    return View(name, tuple(
-        (field.storage_name, storage_types.get(field.type, "I")) for field in fields
-    ))
+    return View(name, tuple((field.storage_name, storage_types.get(field.type, "I")) for field in fields))
 
 
 def write_rg2(nodes: Sequence[_Row], branches: Sequence[_Row]) -> bytes:
@@ -175,17 +218,16 @@ def write_rg2(nodes: Sequence[_Row], branches: Sequence[_Row]) -> bytes:
     )
     for name, key, title, table_type, fields, rows in schema:
         view = _view(name, fields)
-        tables.append((view, tuple(
-            tuple(row.get(field.name, "" if field.type == 2 else 0) for field in fields)
-            for row in rows
-        )))
-        definitions.append(
-            (name, key, title, "режим.rg2", table_type, tuple(field.metadata() for field in fields))
+        tables.append(
+            (view, tuple(tuple(row.get(field.name, "" if field.type == 2 else 0) for field in fields) for row in rows))
         )
+        definitions.append((name, key, title, "режим.rg2", table_type, tuple(field.metadata() for field in fields)))
     # RastrWin uses this counter to name newly inserted fields.
     next_id = max(field.number for _, _, _, _, fields, _ in schema for field in fields) + 1
-    return serialize((
-        (_INFO, (("Rastr_for_Win", 1, 0, next_id),)),
-        (_TABLES, tuple(definitions)),
-        *tables,
-    ))
+    return serialize(
+        (
+            (_INFO, (("Rastr_for_Win", 1, 0, next_id),)),
+            (_TABLES, tuple(definitions)),
+            *tables,
+        )
+    )

@@ -14,13 +14,16 @@ from GridGenerator.rg2_export import export_grid_to_rg2
 from GridVisualization.gui import GridGeneratorApp, parse_settings
 
 
-@pytest.mark.parametrize("buses, seed, message", [
-    ("abc", "42", "целым"),
-    ("2.5", "42", "целым"),
-    ("3", "42", "от 4"),
-    ("1001", "42", "1000"),
-    ("24", "abc", "Seed"),
-])
+@pytest.mark.parametrize(
+    "buses, seed, message",
+    [
+        ("abc", "42", "целым"),
+        ("2.5", "42", "целым"),
+        ("3", "42", "от 4"),
+        ("1001", "42", "1000"),
+        ("24", "abc", "Seed"),
+    ],
+)
 def test_invalid_generation_input(buses, seed, message):
     with pytest.raises(ValueError, match=message):
         parse_settings("M1", buses, seed, "Камада — Каваи")
@@ -79,7 +82,9 @@ def app(tk_root, monkeypatch):
     window.withdraw()
     application = GridGeneratorApp(window)
     application.errors = []
-    monkeypatch.setattr("GridVisualization.gui.messagebox.showerror", lambda *args, **kwargs: application.errors.append(args))
+    monkeypatch.setattr(
+        "GridVisualization.gui.messagebox.showerror", lambda *args, **kwargs: application.errors.append(args)
+    )
     try:
         yield application
     finally:
@@ -170,8 +175,10 @@ def test_failed_generation_preserves_previous_result_and_recovers(app, monkeypat
     finish_generation(app)
     previous_grid, previous_figure = app.grid_model, app.figure
     with monkeypatch.context() as patch:
+
         def fail(*args, **kwargs):
             raise RuntimeError("Layout failed")
+
         patch.setattr("GridVisualization.gui.compute_layout", fail)
         app.generate()
         finish_generation(app)
@@ -243,6 +250,7 @@ def test_gui_solves_current_grid_and_clears_stale_results(app):
 
 def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatch):
     from GridGenerator.power_flow import PowerFlowNonConvergenceError
+
     app.profile_var.set("simple_110")
     app.layout_var.set("По окружностям")
     app.generate()
@@ -253,8 +261,10 @@ def test_gui_calculation_failure_clears_results_and_allows_retry(app, monkeypatc
     assert app.power_flow_result is not None
     grid = app.grid_model
     with monkeypatch.context() as patch:
+
         def fail(*args, **kwargs):
             raise PowerFlowNonConvergenceError(100, 12)
+
         patch.setattr("GridVisualization.gui.solve_power_flow", fail)
         app.calculate_power_flow()
         finish_generation(app)
@@ -273,8 +283,10 @@ def test_gui_rejects_invalid_scale_before_starting_worker(app, monkeypatch):
     app.layout_var.set("По окружностям")
     app.generate()
     finish_generation(app)
+
     def unexpected_call(*args):
         pytest.fail("Invalid settings must not start the solver")
+
     monkeypatch.setattr("GridVisualization.gui.solve_power_flow", unexpected_call)
     app.power_scale_var.set("nan")
     app.calculate_power_flow()
@@ -314,8 +326,10 @@ def test_gui_exports_current_network_and_handles_cancel_and_file_access_error(ap
     assert app.status_var.get() == previous_status
     assert output.read_bytes() == original
     monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+
     def access_denied(*args):
         raise PermissionError("File is open in Excel")
+
     monkeypatch.setattr("GridVisualization.gui.export_grid_xlsx", access_denied)
     app.export_xlsx()
     finish_generation(app)
@@ -359,8 +373,10 @@ def test_gui_exports_native_pandapower_without_using_scaled_results(app, monkeyp
     assert app.status_var.get() == status
     assert output.read_bytes() == before
     monkeypatch.setattr("GridVisualization.gui.filedialog.asksaveasfilename", lambda **kwargs: str(output))
+
     def access_denied(*args):
         raise PermissionError("File locked")
+
     with monkeypatch.context() as patch:
         patch.setattr("GridVisualization.gui.export_grid_pandapower", access_denied)
         app.export_pandapower()

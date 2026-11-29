@@ -61,7 +61,9 @@ def place_sites(
                 bearing = rng.uniform(0, math.tau)
                 x, y = anchor
                 sites[site_id] = Site(
-                    site_id, x + math.cos(bearing) * distance, y + math.sin(bearing) * distance,
+                    site_id,
+                    x + math.cos(bearing) * distance,
+                    y + math.sin(bearing) * distance,
                     frozenset(site_roles),
                 )
     return sites
@@ -74,6 +76,7 @@ def space_m3_gateways(
     district_max_km: float,
 ) -> None:
     """Distribute joint 500/220 kV stations around the served district."""
+
     def bearing(site: Site) -> float:
         return math.atan2(site.y_km, site.x_km)
 
@@ -83,22 +86,28 @@ def space_m3_gateways(
     phase = bearing(gateways[0])
     # Derive the radius from the intended adjacent separation rather than
     # lengthening routes between accidentally coincident gateway sites.
-    corridor_fraction = .92 + .014 * min(5, max(0, count - 6))
-    radius = min(.72 * district_max_km, corridor_fraction * backbone_min_km / (2 * math.sin(interval / 2)))
-    reference_radius = .43 * district_max_km
+    corridor_fraction = 0.92 + 0.014 * min(5, max(0, count - 6))
+    radius = min(0.72 * district_max_km, corridor_fraction * backbone_min_km / (2 * math.sin(interval / 2)))
+    reference_radius = 0.43 * district_max_km
     for offset, site in enumerate(gateways):
         bearing_offset = (bearing(site) - phase) / interval
-        angular_jitter = min(.10, max(-.10, .035 * (bearing_offset - offset)))
+        angular_jitter = min(0.10, max(-0.10, 0.035 * (bearing_offset - offset)))
         angle = phase + (offset + angular_jitter) * interval
-        relative_distance = min(1., math.hypot(site.x_km, site.y_km) / reference_radius)
-        distance = radius * (.90 + .20 * relative_distance)
+        relative_distance = min(1.0, math.hypot(site.x_km, site.y_km) / reference_radius)
+        distance = radius * (0.90 + 0.20 * relative_distance)
         sites[site.site_id] = replace(site, x_km=distance * math.cos(angle), y_km=distance * math.sin(angle))
 
 
 def plan_route(
-    route_id: int, start: Site, end: Site, bounds: tuple[float, float],
-    rng: random.Random, *, alternative: int = 0,
-    role: RouteRole | None = None, target_length_km: float | None = None,
+    route_id: int,
+    start: Site,
+    end: Site,
+    bounds: tuple[float, float],
+    rng: random.Random,
+    *,
+    alternative: int = 0,
+    role: RouteRole | None = None,
+    target_length_km: float | None = None,
 ) -> Route:
     """Прокладывает трассу от одной площадки к другой через точку поворота."""
     first, last = start.point_km, end.point_km

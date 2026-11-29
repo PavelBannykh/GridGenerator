@@ -27,7 +27,7 @@ def test_parallel_circuits_operate_independently_and_maintain_the_full_load():
         twin = power.branch(circuits[twin_id])
         assert twin.i_start > study.base.branch(circuits[twin_id]).i_start
         assert twin.loading_percent < 100
-        assert all(.90 <= voltage <= 1.10 for _, voltage in outage.voltage_pu)
+        assert all(0.90 <= voltage <= 1.10 for _, voltage in outage.voltage_pu)
     assert original == snapshot(grid)
 
 
@@ -39,7 +39,7 @@ def test_radial_and_three_winding_interruptions_match_predicted_mw_and_buses():
     assert case_by_key["equipment", 1].affected_site_ids == (2,)
     study = study_contingencies(grid)
     by_key = {outage.case.key: outage for outage in study.results}
-    for key, expected_mw, served_mw in ((('circuit', 3), 6, 17), (('equipment', 1), 17, 6)):
+    for key, expected_mw, served_mw in ((("circuit", 3), 6, 17), (("equipment", 1), 17, 6)):
         outage = by_key[key]
         assert not outage.case.protected
         assert outage.accepted and outage.matches_expected_outage

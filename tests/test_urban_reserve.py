@@ -8,18 +8,22 @@ from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
 from record_stress_acceptance import _copy_controls
 
 
-@pytest.mark.parametrize(("size", "seed", "outages", "bypass_id"), [
-    (24, 2024, (("circuit", 4),), 15),
-    (48, 3, (("circuit", 21), ("circuit", 22), ("circuit", 23), ("equipment", 13), ("equipment", 14)), 28),
-])
+@pytest.mark.parametrize(
+    ("size", "seed", "outages", "bypass_id"),
+    [
+        (24, 2024, (("circuit", 4),), 15),
+        (48, 3, (("circuit", 21), ("circuit", 22), ("circuit", 23), ("equipment", 13), ("equipment", 14)), 28),
+    ],
+)
 def test_m1_ring_transfer_and_reactive_supply_after_protected_outages(size, seed, outages, bypass_id):
     pytest.importorskip("pandapower")
     grid = generate_grid(size, get_profile("M1"), seed=seed)
     bypass = next(line for line in grid.line_list if line.circuit_id == bypass_id)
     assert grid.routes[bypass.route_id].role is RouteRole.BACKBONE
-    assert bypass.ampacity_ka >= .390
-    capacitor = next(bank for bank in grid.reactive_plan.capacitors
-                     if bank.bus_id == grid.operating_scenario.boundary_bus_id)
+    assert bypass.ampacity_ka >= 0.390
+    capacitor = next(
+        bank for bank in grid.reactive_plan.capacitors if bank.bus_id == grid.operating_scenario.boundary_bus_id
+    )
     assert capacitor.initial_steps * capacitor.step_mvar >= 15
 
     settings = PowerFlowSettings(enforce_q_limits=True)

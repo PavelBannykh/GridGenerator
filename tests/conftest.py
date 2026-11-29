@@ -13,9 +13,20 @@ SNAPSHOT_SIGNIFICANT_DIGITS = 12
 
 
 def make_bus(number, voltage, kind, *, p_load=0.0, q_load=0.0):
-    return Bus(number, voltage, kind, p_load=p_load, q_load=q_load,
-               p_gen=0.0, q_gen=0.0, q_min=-10.0, q_max=10.0,
-               v_inst=voltage, g_sh=0.0, b_sh=0.0)
+    return Bus(
+        number,
+        voltage,
+        kind,
+        p_load=p_load,
+        q_load=q_load,
+        p_gen=0.0,
+        q_gen=0.0,
+        q_min=-10.0,
+        q_max=10.0,
+        v_inst=voltage,
+        g_sh=0.0,
+        b_sh=0.0,
+    )
 
 
 def _instance_parameters(instance):
@@ -65,8 +76,12 @@ def snapshot(grid):
     reactive_plan = getattr(grid, "reactive_plan", None)
     protection = getattr(grid, "contingency_protection", None)
     return {
-        "buses": buses, "lines": lines, "sites": sites, "routes": routes,
-        "transformer_groups": groups, "operating_scenario": asdict(scenario) if scenario else None,
+        "buses": buses,
+        "lines": lines,
+        "sites": sites,
+        "routes": routes,
+        "transformer_groups": groups,
+        "operating_scenario": asdict(scenario) if scenario else None,
         "reactive_plan": asdict(reactive_plan) if reactive_plan else None,
         "contingency_protection": sorted(protection) if protection is not None else None,
     }
@@ -85,7 +100,5 @@ def _canonical_snapshot(value):
 def snapshot_sha256(parameters):
     # Small libm differences (e.g. tan(acos(cos_phi))) must not change a
     # fingerprint across platforms. Keep the source snapshot at full precision.
-    canonical = json.dumps(
-        _canonical_snapshot(parameters), sort_keys=True, separators=(",", ":"), allow_nan=False
-    )
+    canonical = json.dumps(_canonical_snapshot(parameters), sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode("ascii")).hexdigest()

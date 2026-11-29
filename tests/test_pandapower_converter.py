@@ -31,8 +31,7 @@ def _run_and_check(grid):
     for table in (net.res_line, net.res_trafo):
         assert np.isfinite(table[["pl_mw", "ql_mvar"]].to_numpy()).all()
     for component, loss_column in (("p_mw", "pl_mw"), ("q_mvar", "ql_mvar")):
-        supply = sum(table[component].sum()
-                     for table in (net.res_ext_grid, net.res_gen, net.res_sgen))
+        supply = sum(table[component].sum() for table in (net.res_ext_grid, net.res_gen, net.res_sgen))
         demand = net.res_load[component].sum() + net.res_shunt[component].sum()
         losses = net.res_line[loss_column].sum() + net.res_trafo[loss_column].sum()
         assert supply == pytest.approx(demand + losses, abs=1e-6)
@@ -54,23 +53,26 @@ def test_generate_convert_and_solve_unmodified_profiles(profile_name, seed):
     _run_and_check(generate_grid(24, get_profile(profile_name), seed=seed))
 
 
-@pytest.mark.parametrize("start_kv,end_kv,tap", [
-    (110.0, 110.0, 1.0),
-    (110.0, 10.0, 1.0),
-    (110.0, 10.0, 0.95),
-    (110.0, 10.0, 1.05),
-    (10.0, 110.0, 1.0),
-    (10.0, 110.0, 0.95),
-    (10.0, 110.0, 1.05),
-])
+@pytest.mark.parametrize(
+    "start_kv,end_kv,tap",
+    [
+        (110.0, 110.0, 1.0),
+        (110.0, 10.0, 1.0),
+        (110.0, 10.0, 0.95),
+        (110.0, 10.0, 1.05),
+        (10.0, 110.0, 1.0),
+        (10.0, 110.0, 0.95),
+        (10.0, 110.0, 1.05),
+    ],
+)
 @pytest.mark.parametrize("b_sign", [-1, 1])
 def test_terminal_powers_preserve_shunt_sign_ratio_and_impedance(start_kv, end_kv, tap, b_sign):
     start = make_bus(1, start_kv, BusType.VD)
     end = make_bus(2, end_kv, BusType.PQ, p_load=5.0, q_load=2.0)
-    scale = (start_kv / 110.0)**2
-    line = Line(start, end, r=2.0 * scale, x=10.0 * scale,
-                g=1e-5 / scale, b=b_sign * 1e-4 / scale,
-                kt=end_kv / start_kv * tap)
+    scale = (start_kv / 110.0) ** 2
+    line = Line(
+        start, end, r=2.0 * scale, x=10.0 * scale, g=1e-5 / scale, b=b_sign * 1e-4 / scale, kt=end_kv / start_kv * tap
+    )
     grid = Grid([start, end], [line])
     net, mapping = grid_to_pandapower(grid)
     pp.runpp(net, tolerance_mva=1e-10, numba=False)
@@ -85,13 +87,13 @@ def test_terminal_powers_preserve_shunt_sign_ratio_and_impedance(start_kv, end_k
     current_start = (vs - ve / line.kt) / complex(line.r, line.x)
     shunt = complex(line.g, line.b)
     if line.is_transformer:
-        expected_start = vs * current_start.conjugate() + abs(vs)**2 * shunt
+        expected_start = vs * current_start.conjugate() + abs(vs) ** 2 * shunt
         expected_end = -ve * (current_start / line.kt).conjugate()
         assert len(net.shunt) == 1
         assert net.shunt.iloc[0].bus == mapping.bus_to_pp[start]
     else:
-        expected_start = vs * current_start.conjugate() + abs(vs)**2 * shunt / 2
-        expected_end = -ve * current_start.conjugate() + abs(ve)**2 * shunt / 2
+        expected_start = vs * current_start.conjugate() + abs(vs) ** 2 * shunt / 2
+        expected_end = -ve * current_start.conjugate() + abs(ve) ** 2 * shunt / 2
     actual_start = complex(net.res_ext_grid.p_mw.sum(), net.res_ext_grid.q_mvar.sum())
     assert actual_start == pytest.approx(expected_start, abs=1e-7)
     assert expected_end == pytest.approx(-complex(end.p_load, end.q_load), abs=1e-7)
@@ -143,8 +145,16 @@ def test_rated_circuits_report_analytical_current_and_loading_individually(limit
     route = Route(10, 1, 2, ((0.0, 0.0), (length_km, 0.0)))
     lines = [
         Line(
-            start, end, impedance.real, impedance.imag, 0.0, 0.0, 1.0,
-            route_id=route.route_id, circuit_id=circuit, length_km=length_km,
+            start,
+            end,
+            impedance.real,
+            impedance.imag,
+            0.0,
+            0.0,
+            1.0,
+            route_id=route.route_id,
+            circuit_id=circuit,
+            length_km=length_km,
             passport=LinePassport("Test conductor", "single", 1, 0.2, 0.3, 0.0, limit),
         )
         for circuit, limit in enumerate(limits, start=1)
@@ -208,7 +218,7 @@ def test_explicit_unity_ratio_transformer_preserves_its_start_shunt():
     assert len(net.line) == 1
     assert net.trafo.at[mapping.line_to_pp[transformer], "hv_bus"] == mapping.bus_to_pp[start]
     assert net.line.at[mapping.line_to_pp[ordinary], "from_bus"] == mapping.bus_to_pp[start]
-    shunt, = net.shunt.itertuples()
+    (shunt,) = net.shunt.itertuples()
     assert shunt.bus == mapping.bus_to_pp[start]
     assert shunt.p_mw == pytest.approx(transformer.g * start.u_nom**2)
     assert shunt.q_mvar == pytest.approx(transformer.b * start.u_nom**2)

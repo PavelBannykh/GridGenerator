@@ -30,10 +30,21 @@ class Bus:
     site_id: int | None = None
 
     def __init__(
-        self, id: int, u_nom: float, bus_type: BusType,
-        p_load: float, q_load: float, p_gen: float, q_gen: float,
-        q_min: float, q_max: float, v_inst: float, g_sh: float, b_sh: float,
-        *, site_id: int | None = None,
+        self,
+        id: int,
+        u_nom: float,
+        bus_type: BusType,
+        p_load: float,
+        q_load: float,
+        p_gen: float,
+        q_gen: float,
+        q_min: float,
+        q_max: float,
+        v_inst: float,
+        g_sh: float,
+        b_sh: float,
+        *,
+        site_id: int | None = None,
     ) -> None:
         self.id = id
         self.u_nom = u_nom

@@ -25,6 +25,7 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.table import Table, TableStyleInfo
     from openpyxl.writer.excel import ExcelWriter
+
     workbook = openpyxl.Workbook()
     workbook.remove(workbook.active)
     workbook.properties.creator = "GridGenerator"
@@ -64,8 +65,13 @@ def export_grid_xlsx(grid: Grid, filename: str | Path) -> Path:
         sheet.print_title_rows = "1:1"
 
     add_sheet("Узлы", "Buses", BUS_COLUMNS, (bus_values(bus) for bus in grid.bus_list), "B2")
-    add_sheet("Ветви", "Branches", BRANCH_COLUMNS,
-              (branch_values(number, line) for number, line in enumerate(grid.line_list, 1)), "D2")
+    add_sheet(
+        "Ветви",
+        "Branches",
+        BRANCH_COLUMNS,
+        (branch_values(number, line) for number, line in enumerate(grid.line_list, 1)),
+        "D2",
+    )
     workbook["Ветви"].column_dimensions["D"].width = 22
 
     with atomic_export(destination) as temporary:

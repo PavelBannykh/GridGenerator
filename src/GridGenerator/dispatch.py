@@ -40,9 +40,7 @@ def _schedule(net: pandapowerNet, stations: tuple[_Station, ...], total_mw: floa
     """Move available stations from their preferred setpoints in proportion to headroom."""
     preferred = math.fsum(station.preferred for station in stations)
     delta = total_mw - preferred
-    bounds = [
-        station.maximum if delta >= 0 else station.minimum for station in stations
-    ]
+    bounds = [station.maximum if delta >= 0 else station.minimum for station in stations]
     headroom = math.fsum(bound - station.preferred for station, bound in zip(stations, bounds))
     fraction = min(1.0, max(0.0, delta / headroom)) if headroom else 0.0
     for station, bound in zip(stations, bounds):
@@ -93,9 +91,8 @@ def solve_dispatch(
     minimum = math.fsum(station.minimum for station in stations)
     maximum = math.fsum(station.maximum for station in stations)
     other_gen = net.gen.loc[
-        net.gen.in_service & net.gen.bus.isin(supplied) & ~net.gen.index.isin(
-            station.index for station in stations
-        ), "p_mw",
+        net.gen.in_service & net.gen.bus.isin(supplied) & ~net.gen.index.isin(station.index for station in stations),
+        "p_mw",
     ].sum()
     sgen = net.sgen.loc[net.sgen.in_service & net.sgen.bus.isin(supplied)]
     other_gen += (sgen.p_mw * sgen.scaling).sum()
@@ -146,11 +143,21 @@ def solve_dispatch(
             best_net, best_external, best_total = net, external, total
 
     achieved = abs(best_external - target) <= tolerance
-    exhausted = dispatch_enabled and not achieved and (
-        (best_external > target and maximum - best_total <= tolerance)
-        or (best_external < target and best_total - minimum <= tolerance)
+    exhausted = (
+        dispatch_enabled
+        and not achieved
+        and (
+            (best_external > target and maximum - best_total <= tolerance)
+            or (best_external < target and best_total - minimum <= tolerance)
+        )
     )
     local_p = float(best_net.res_gen.p_mw.sum() + best_net.res_sgen.p_mw.sum())
     return best_net, DispatchResult(
-        target, best_external, local_p, requested_load, ac_solves, achieved, exhausted,
+        target,
+        best_external,
+        local_p,
+        requested_load,
+        ac_solves,
+        achieved,
+        exhausted,
     )

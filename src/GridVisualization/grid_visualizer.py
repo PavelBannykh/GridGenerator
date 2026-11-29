@@ -47,13 +47,15 @@ class Layout:
     compute: Callable[[nx.Graph], dict]
 
 
-LAYOUTS = MappingProxyType({
-    DEFAULT_LAYOUT: Layout("Камада — Каваи", nx.kamada_kawai_layout),
-    "spring": Layout("Пружинная", nx.spring_layout),
-    "spectral": Layout("Спектральная", nx.spectral_layout),
-    "shell": Layout("По окружностям", nx.shell_layout),
-    "planar": Layout("Планарная", nx.planar_layout),
-})
+LAYOUTS = MappingProxyType(
+    {
+        DEFAULT_LAYOUT: Layout("Камада — Каваи", nx.kamada_kawai_layout),
+        "spring": Layout("Пружинная", nx.spring_layout),
+        "spectral": Layout("Спектральная", nx.spectral_layout),
+        "shell": Layout("По окружностям", nx.shell_layout),
+        "planar": Layout("Планарная", nx.planar_layout),
+    }
+)
 
 
 def network_plot_style(bus_count: int) -> dict[str, int]:
@@ -62,15 +64,16 @@ def network_plot_style(bus_count: int) -> dict[str, int]:
         return {"node_size": GUI_COMPACT_NODE_SIZE, "font_size": GUI_COMPACT_LABEL_FONT_SIZE}
     return {"node_size": GUI_NODE_SIZE, "font_size": GUI_LABEL_FONT_SIZE}
 
+
 # ------------------------------------------------------------------
 # Палитра цветов по номинальному напряжению (кВ)
 # ------------------------------------------------------------------
 
 _VOLTAGE_COLORS: Dict[float, str] = {
-    0.4:  "#8BC34A",   # зелёный
-    6.0:  "#FF9800",   # оранжевый
-    10.0: "#F44336",   # красный
-    35.0: "#9C27B0",   # фиолетовый
+    0.4: "#8BC34A",  # зелёный
+    6.0: "#FF9800",  # оранжевый
+    10.0: "#F44336",  # красный
+    35.0: "#9C27B0",  # фиолетовый
     110.0: "#2196F3",  # синий
     220.0: "#00BCD4",  # голубой
     330.0: "#3F51B5",  # индиго
@@ -96,6 +99,7 @@ def _color_for_voltage(u_nom: float) -> str:
 # ------------------------------------------------------------------
 # Построение подписей и атрибутов
 # ------------------------------------------------------------------
+
 
 def _build_labels(grid: Grid) -> Dict[Bus, str]:
     """Формирует подписи узлов вида ``id (U_ном)``.
@@ -131,6 +135,7 @@ def _format_voltage(u_nom: float) -> str:
 # Группировка узлов по типу (для раздельной отрисовки маркеров)
 # ------------------------------------------------------------------
 
+
 def _group_buses_by_type(
     grid: Grid,
 ) -> Tuple[List[Bus], List[Bus]]:
@@ -155,6 +160,7 @@ def _group_buses_by_type(
 # ------------------------------------------------------------------
 # Формирование легенды
 # ------------------------------------------------------------------
+
 
 def _build_legend_handles(grid: Grid) -> list[Patch | Line2D]:
     """Создаёт элементы легенды по классам напряжения, присутствующим в сети.
@@ -186,6 +192,7 @@ def _build_legend_handles(grid: Grid) -> list[Patch | Line2D]:
 # ------------------------------------------------------------------
 # Главные функции
 # ------------------------------------------------------------------
+
 
 def draw_grid(
     grid: Grid,
@@ -234,12 +241,20 @@ def draw_grid(
     vd_buses, other_buses = _group_buses_by_type(grid)
 
     _draw_bus_group(
-        graph, pos, other_buses, ax=ax,
-        node_shape=NODE_MARKER, node_size=node_size,
+        graph,
+        pos,
+        other_buses,
+        ax=ax,
+        node_shape=NODE_MARKER,
+        node_size=node_size,
     )
     _draw_bus_group(
-        graph, pos, vd_buses, ax=ax,
-        node_shape=BALANCING_NODE_MARKER, node_size=node_size + BALANCING_NODE_SIZE_OFFSET,
+        graph,
+        pos,
+        vd_buses,
+        ax=ax,
+        node_shape=BALANCING_NODE_MARKER,
+        node_size=node_size + BALANCING_NODE_SIZE_OFFSET,
         linewidths=2.5,
     )
 
@@ -437,10 +452,7 @@ def compute_layout(graph: nx.Graph, *, layout: str = DEFAULT_LAYOUT) -> dict:
     """
     entry = LAYOUTS.get(layout)
     if entry is None:
-        raise ValueError(
-            f"Unknown layout '{layout}'. "
-            f"Available: {', '.join(LAYOUTS)}"
-        )
+        raise ValueError(f"Unknown layout '{layout}'. Available: {', '.join(LAYOUTS)}")
     import_optional("numpy", "visualization")
     if layout == DEFAULT_LAYOUT:
         import_optional("scipy", "visualization")

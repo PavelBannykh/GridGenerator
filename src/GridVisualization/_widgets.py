@@ -55,7 +55,9 @@ def _build_controls(app, body, layout_labels):
         if variable is app.profile_var:
             widget.bind("<<ComboboxSelected>>", app._update_profile_info)
         if variable is app.seed_var:
-            ttk.Label(controls, text="Пустое поле — новая случайная сеть.", wraplength=240).pack(anchor="w", pady=(4, 0))
+            ttk.Label(controls, text="Пустое поле — новая случайная сеть.", wraplength=240).pack(
+                anchor="w", pady=(4, 0)
+            )
 
     ttk.Label(controls, textvariable=app.profile_info_var, wraplength=240, justify="left").pack(fill="x", pady=8)
     app.generate_button = ttk.Button(controls, text="Сгенерировать сеть", command=app.generate)
@@ -70,11 +72,17 @@ def _build_controls(app, body, layout_labels):
     app.export_button = ttk.Button(file_exports, text="Экспорт xlsx", command=app.export_xlsx, state="disabled")
     app.export_button.grid(row=0, column=0, sticky="ew", padx=(0, 3))
     app.export_rg2_button = ttk.Button(
-        file_exports, text="Экспорт rg2", command=app.export_rg2, state="disabled",
+        file_exports,
+        text="Экспорт rg2",
+        command=app.export_rg2,
+        state="disabled",
     )
     app.export_rg2_button.grid(row=0, column=1, sticky="ew", padx=(3, 0))
     app.export_pandapower_button = ttk.Button(
-        controls, text="Экспорт pandapower", command=app.export_pandapower, state="disabled",
+        controls,
+        text="Экспорт pandapower",
+        command=app.export_pandapower,
+        state="disabled",
     )
     app.export_pandapower_button.pack(fill="x", pady=(6, 0))
 
@@ -85,7 +93,9 @@ def _build_content(app, body):
 
     content = ttk.Frame(body)
     content.pack(side="left", fill="both", expand=True)
-    ttk.Label(content, textvariable=app.summary_var, style="Summary.TLabel", wraplength=820).pack(anchor="w", pady=(0, 10))
+    ttk.Label(content, textvariable=app.summary_var, style="Summary.TLabel", wraplength=820).pack(
+        anchor="w", pady=(0, 10)
+    )
     app.notebook = ttk.Notebook(content)
     app.notebook.pack(fill="both", expand=True)
     app.plot_frame = ttk.Frame(app.notebook)
@@ -93,8 +103,14 @@ def _build_content(app, body):
     app.figure = Figure(figsize=(9, 6), dpi=100)
     axes = app.figure.add_subplot(111)
     axes.text(
-        0.5, 0.5, "Нажмите «Сгенерировать сеть»", ha="center", va="center",
-        transform=axes.transAxes, fontsize=TITLE_FONT_SIZE, color="#616b78",
+        0.5,
+        0.5,
+        "Нажмите «Сгенерировать сеть»",
+        ha="center",
+        va="center",
+        transform=axes.transAxes,
+        fontsize=TITLE_FONT_SIZE,
+        color="#616b78",
     )
     axes.set_axis_off()
     app.canvas = FigureCanvasTkAgg(app.figure, master=app.plot_frame)
@@ -147,28 +163,79 @@ def _build_power_flow_tab(app):
     app.solve_button.grid(row=0, column=2, rowspan=2, sticky="e", padx=(12, 0))
     controls.columnconfigure(2, weight=1)
     app.input_widgets.extend(((scale, "normal"), (q_limits, "normal")))
-    ttk.Label(app.power_flow_frame,
-              text="Коэффициент 1 — исходные мощности. Масштабируется только расчётная копия сети.",
-              wraplength=780).pack(anchor="w", pady=(0, 10))
-    ttk.Label(app.power_flow_frame, textvariable=app.power_flow_summary_var,
-              style="Summary.TLabel", wraplength=780).pack(anchor="w", pady=(0, 12))
+    ttk.Label(
+        app.power_flow_frame,
+        text="Коэффициент 1 — исходные мощности. Масштабируется только расчётная копия сети.",
+        wraplength=780,
+    ).pack(anchor="w", pady=(0, 10))
+    ttk.Label(
+        app.power_flow_frame, textvariable=app.power_flow_summary_var, style="Summary.TLabel", wraplength=780
+    ).pack(anchor="w", pady=(0, 12))
     results = ttk.Notebook(app.power_flow_frame)
     results.pack(fill="both", expand=True)
-    app.bus_result_table = _make_table(app, "  Напряжения и мощности  ", (
-        "Узел", "Uном, кВ", "U, кВ", "U, о.е.", "Угол, °", "Pпотр, МВт", "Qпотр, Мвар",
-    ), results)
-    app.branch_result_table = _make_table(app, "  Потоки и потери  ", (
-        "№", "Начало", "Конец", "Тип", "Pнач, МВт", "Qнач, Мвар", "Pкон, МВт", "Qкон, Мвар",
-        "Iнач, кА", "Iкон, кА", "ΔP, МВт", "ΔQ, Мвар", "Загрузка, %",
-    ), results)
-    app.source_result_table = _make_table(app, "  Источники  ", (
-        "Узел", "Источник", "P, МВт", "Q, Мвар",
-    ), results)
-    app.violation_table = _make_table(app, "  Нарушения  ", (
-        "Проверка", "Элемент", "Значение", "Предел", "Ед.",
-    ), results)
+    app.bus_result_table = _make_table(
+        app,
+        "  Напряжения и мощности  ",
+        (
+            "Узел",
+            "Uном, кВ",
+            "U, кВ",
+            "U, о.е.",
+            "Угол, °",
+            "Pпотр, МВт",
+            "Qпотр, Мвар",
+        ),
+        results,
+    )
+    app.branch_result_table = _make_table(
+        app,
+        "  Потоки и потери  ",
+        (
+            "№",
+            "Начало",
+            "Конец",
+            "Тип",
+            "Pнач, МВт",
+            "Qнач, Мвар",
+            "Pкон, МВт",
+            "Qкон, Мвар",
+            "Iнач, кА",
+            "Iкон, кА",
+            "ΔP, МВт",
+            "ΔQ, Мвар",
+            "Загрузка, %",
+        ),
+        results,
+    )
+    app.source_result_table = _make_table(
+        app,
+        "  Источники  ",
+        (
+            "Узел",
+            "Источник",
+            "P, МВт",
+            "Q, Мвар",
+        ),
+        results,
+    )
+    app.violation_table = _make_table(
+        app,
+        "  Нарушения  ",
+        (
+            "Проверка",
+            "Элемент",
+            "Значение",
+            "Предел",
+            "Ед.",
+        ),
+        results,
+    )
     app.violation_table.column("Проверка", width=210, minwidth=180)
-    ttk.Label(app.power_flow_frame, wraplength=780, text=(
-        "Узлы: P/Q > 0 — потребление, < 0 — выдача. Ветви: P/Q на обоих концах направлены внутрь ветви. "
-        "Источники: P/Q > 0 — выдача."
-    )).pack(anchor="w", pady=(10, 0))
+    ttk.Label(
+        app.power_flow_frame,
+        wraplength=780,
+        text=(
+            "Узлы: P/Q > 0 — потребление, < 0 — выдача. Ветви: P/Q на обоих концах направлены внутрь ветви. "
+            "Источники: P/Q > 0 — выдача."
+        ),
+    ).pack(anchor="w", pady=(10, 0))

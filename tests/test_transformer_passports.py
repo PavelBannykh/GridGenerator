@@ -52,7 +52,7 @@ def assert_branch_equations(result, line):
 
     start, end = voltage(line.start_bus), voltage(line.end_bus)
     current = (start - end / line.kt) / complex(line.r, line.x)
-    expected_start = start * current.conjugate() + abs(start)**2 * complex(line.g, line.b)
+    expected_start = start * current.conjugate() + abs(start) ** 2 * complex(line.g, line.b)
     expected_end = -end * (current / line.kt).conjugate()
     branch = result.branch(line)
     assert complex(branch.p_start, branch.q_start) == pytest.approx(expected_start, abs=1e-7)
@@ -63,10 +63,12 @@ def assert_no_load_passport_results(net, mapping, equipment_id, line, expected_m
     net.load.loc[:, "in_service"] = False
     result = run_power_flow(net, mapping)
     assert complex(net.res_ext_grid.p_mw.sum(), net.res_ext_grid.q_mvar.sum()) == pytest.approx(
-        expected_mva, abs=1e-9,
+        expected_mva,
+        abs=1e-9,
     )
     assert result.branch(line).i_start == pytest.approx(
-        abs(expected_mva) / (math.sqrt(3) * line.start_bus.u_nom), abs=1e-9,
+        abs(expected_mva) / (math.sqrt(3) * line.start_bus.u_nom),
+        abs=1e-9,
     )
     expected_loading = 100 * abs(expected_mva) / line.rated_mva
     assert result.transformer_loading_percent(equipment_id) == pytest.approx(expected_loading, abs=1e-8)
@@ -100,7 +102,8 @@ def assert_switching_removes_equivalent(grid, equipment_id, lines, high, *, star
     if star_bus is not None:
         assert star_bus not in removed_mapping.bus_to_pp
     assert complex(removed_net.res_ext_grid.p_mw.sum(), removed_net.res_ext_grid.q_mvar.sum()) == pytest.approx(
-        expected, abs=1e-9,
+        expected,
+        abs=1e-9,
     )
 
     mapping.set_transformer_in_service(net, equipment_id, True)
@@ -134,7 +137,7 @@ def test_real_two_winding_passport_reproduces_rating_losses_and_current():
 
 
 def short_circuit_impedance(uk_percent, loss_kw, uk_base, loss_base):
-    resistance = loss_kw / 1000 * (230 / loss_base)**2
+    resistance = loss_kw / 1000 * (230 / loss_base) ** 2
     magnitude = uk_percent / 100 * 230**2 / uk_base
     return complex(resistance, math.sqrt(magnitude**2 - resistance**2))
 
@@ -170,12 +173,12 @@ def test_real_three_winding_sample_reproduces_every_pair_and_switches_the_comple
     ):
         impedance = legs_hv[first] + legs_hv[second]
         assert impedance == pytest.approx(expected, rel=1e-12)
-        assert impedance.real * (loss_base / 230)**2 * 1000 == pytest.approx(pk)
+        assert impedance.real * (loss_base / 230) ** 2 * 1000 == pytest.approx(pk)
 
     shunt = net.shunt.loc[mapping.line_shunt_to_pp[group.branches[0]]]
     assert shunt.bus == mapping.bus_to_pp[high]
     assert shunt.p_mw == pytest.approx(0.065)
-    expected_q0 = math.sqrt((125 * 0.004)**2 - 0.065**2)
+    expected_q0 = math.sqrt((125 * 0.004) ** 2 - 0.065**2)
     assert shunt.q_mvar == pytest.approx(expected_q0)
     assert_no_load_passport_results(net, mapping, 18, group.branches[0], complex(0.065, expected_q0))
     result = run_power_flow(net, mapping)
@@ -221,13 +224,17 @@ def test_nameplate_voltages_and_network_neutral_ratio_are_independent():
 
 def test_generator_builds_complete_catalogue_apparatus_for_a_three_winding_profile():
     profile = GridProfile(
-        voltage_levels=[
-            VoltageLevelConfig(voltage_kv=kv, load_p_mw=(0.3, 0.3)) for kv in (220, 110, 10)
-        ],
+        voltage_levels=[VoltageLevelConfig(voltage_kv=kv, load_p_mw=(0.3, 0.3)) for kv in (220, 110, 10)],
         slack_voltage_kv=220,
-        transformers=[TransformerConfig(
-            220, 110, third_kv=10, fraction=0.5, transformer_passports=(THREE_WINDING_220_110_11,),
-        )],
+        transformers=[
+            TransformerConfig(
+                220,
+                110,
+                third_kv=10,
+                fraction=0.5,
+                transformer_passports=(THREE_WINDING_220_110_11,),
+            )
+        ],
     )
     grid = generate_grid(12, profile, seed=42)
     assert len(grid.transformer_groups) == 2

@@ -23,11 +23,13 @@ def voltage_routes(grid, voltage_kv):
 
 
 def routes_with_role(graph, role):
-    return graph.edge_subgraph([
-        (start, end, route_id)
-        for start, end, route_id, route in graph.edges(keys=True, data="route")
-        if route.role is role
-    ])
+    return graph.edge_subgraph(
+        [
+            (start, end, route_id)
+            for start, end, route_id, route in graph.edges(keys=True, data="route")
+            if route.role is role
+        ]
+    )
 
 
 def assert_all_routes_have_stable_labels(grid, profile, count, seed):
@@ -66,7 +68,7 @@ def test_m1_has_a_fed_110_kv_ring_and_radial_load_ends(count, seed):
     assert all(SiteRole.LOAD in grid.sites[site].roles for site in tail_ends)
     assert all(route.role is RouteRole.SUPPLY for *_, route in upper.edges(data="route"))
 
-    slack, = (bus for bus in grid.bus_list if bus.type is BusType.VD)
+    (slack,) = (bus for bus in grid.bus_list if bus.type is BusType.VD)
     assert slack.u_nom == 220
     feeders = [line for line in grid.line_list if line.is_transformer]
     assert feeders
@@ -88,9 +90,9 @@ def test_m5_has_one_bounded_main_course_and_no_bypass_of_the_receiving_area(coun
     upper, lower = voltage_routes(grid, 220), voltage_routes(grid, 110)
     main = routes_with_role(upper, RouteRole.BACKBONE)
     spurs = routes_with_role(upper, RouteRole.BRANCH)
-    support, = (site for site in grid.sites.values() if SiteRole.SUPPORT in site.roles)
-    terminal, = (site for site in grid.sites.values() if SiteRole.TERMINAL in site.roles)
-    slack, = (bus for bus in grid.bus_list if bus.type is BusType.VD)
+    (support,) = (site for site in grid.sites.values() if SiteRole.SUPPORT in site.roles)
+    (terminal,) = (site for site in grid.sites.values() if SiteRole.TERMINAL in site.roles)
+    (slack,) = (bus for bus in grid.bus_list if bus.type is BusType.VD)
 
     assert slack.u_nom == 220 and slack.site_id == support.site_id
     assert 3 <= upper.number_of_nodes() <= 12
@@ -124,8 +126,8 @@ def test_m5_has_one_bounded_main_course_and_no_bypass_of_the_receiving_area(coun
     if count == 24:
         assert (hv_count, selected) == (8, 4)
 
-    previous_site, = main.neighbors(terminal.site_id)
-    last_route_id, = main[previous_site][terminal.site_id]
+    (previous_site,) = main.neighbors(terminal.site_id)
+    (last_route_id,) = main[previous_site][terminal.site_id]
     assert nx.is_connected(grid.graph)
     reachable = slack_reachable_without_route(grid, slack, last_route_id)
     assert reachable.isdisjoint(bus for bus in grid.bus_list if bus.u_nom == 110)
@@ -146,11 +148,11 @@ def test_m5_full_transformer_fraction_keeps_upstream_outlets_separate_from_serve
     assert len(upper_buses) == 8
     assert {line.start_bus for line in feeds} == upper_buses
 
-    slack, = (bus for bus in grid.bus_list if bus.type is BusType.VD)
-    terminal, = (site.site_id for site in grid.sites.values() if SiteRole.TERMINAL in site.roles)
+    (slack,) = (bus for bus in grid.bus_list if bus.type is BusType.VD)
+    (terminal,) = (site.site_id for site in grid.sites.values() if SiteRole.TERMINAL in site.roles)
     main = routes_with_role(voltage_routes(grid, 220), RouteRole.BACKBONE)
-    previous, = main.neighbors(terminal)
-    last_route_id, = main[previous][terminal]
+    (previous,) = main.neighbors(terminal)
+    (last_route_id,) = main[previous][terminal]
     lower_buses = {bus for bus in grid.bus_list if bus.u_nom == 110}
     assert nx.is_connected(grid.graph)
     reachable = slack_reachable_without_route(grid, slack, last_route_id)

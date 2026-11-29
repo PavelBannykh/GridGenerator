@@ -26,9 +26,15 @@ def bind(library, name, result, *arguments):
 
 class ProcessEntry(win.Structure):
     _fields_ = [
-        ("size", wt.DWORD), ("usage", wt.DWORD), ("pid", wt.DWORD),
-        ("default_heap", win.c_size_t), ("module", wt.DWORD), ("threads", wt.DWORD),
-        ("parent_pid", wt.DWORD), ("priority", wt.LONG), ("flags", wt.DWORD),
+        ("size", wt.DWORD),
+        ("usage", wt.DWORD),
+        ("pid", wt.DWORD),
+        ("default_heap", win.c_size_t),
+        ("module", wt.DWORD),
+        ("threads", wt.DWORD),
+        ("parent_pid", wt.DWORD),
+        ("priority", wt.LONG),
+        ("flags", wt.DWORD),
         ("filename", wt.WCHAR * wt.MAX_PATH),
     ]
 
@@ -48,8 +54,18 @@ class Desktop:
         self.visible = bind(gui, "IsWindowVisible", wt.BOOL, wt.HWND)
         self.owner = bind(gui, "GetWindowThreadProcessId", wt.DWORD, wt.HWND, win.POINTER(wt.DWORD))
         self.window_class = bind(gui, "GetClassNameW", win.c_int, wt.HWND, wt.LPWSTR, win.c_int)
-        self.send = bind(gui, "SendMessageTimeoutW", win.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM,
-                         wt.UINT, wt.UINT, win.POINTER(win.c_size_t))
+        self.send = bind(
+            gui,
+            "SendMessageTimeoutW",
+            win.c_ssize_t,
+            wt.HWND,
+            wt.UINT,
+            wt.WPARAM,
+            wt.LPARAM,
+            wt.UINT,
+            wt.UINT,
+            win.POINTER(win.c_size_t),
+        )
         self.post = bind(gui, "PostMessageW", wt.BOOL, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
 
     def process_tree(self, pid):
@@ -175,8 +191,9 @@ def assert_instruction(message, python):
 def observe(command, python, cwd, desktop, mode):
     # Let pythonw start without redirected console output as it does from Explorer.
     streams = {} if mode == "base" else {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}
-    with subprocess.Popen(command, cwd=cwd, env=clean_environment(cwd), **streams,
-                          text=True, encoding="utf-8") as process:
+    with subprocess.Popen(
+        command, cwd=cwd, env=clean_environment(cwd), **streams, text=True, encoding="utf-8"
+    ) as process:
         try:
             deadline = time.monotonic() + 30
             while time.monotonic() < deadline:
@@ -187,7 +204,7 @@ def observe(command, python, cwd, desktop, mode):
                 if process.poll() is not None:
                     _, error = process.communicate(timeout=5)
                     raise AssertionError(f"Process exited before showing its window: {error}")
-                time.sleep(.05)
+                time.sleep(0.05)
             else:
                 raise AssertionError(f"No GridGenerator window appeared for {command}")
 
@@ -216,14 +233,22 @@ def main():
     python, cwd = args.python.resolve(), args.cwd.resolve()
     source = Path(__file__).resolve().parents[1]
     assert not cwd.is_relative_to(source) and not python.is_relative_to(source)
-    probe = subprocess.run((str(python), "-I", "-c", _IMPORT_PROBE, args.mode), cwd=cwd,
-                           env=clean_environment(cwd), capture_output=True, check=True, text=True, encoding="utf-8")
+    probe = subprocess.run(
+        (str(python), "-I", "-c", _IMPORT_PROBE, args.mode),
+        cwd=cwd,
+        env=clean_environment(cwd),
+        capture_output=True,
+        check=True,
+        text=True,
+        encoding="utf-8",
+    )
     report = json.loads(probe.stdout)
     desktop = Desktop()
     module = (str(python), "-m", "GridVisualization.gui")
     if args.mode == "base":
-        process = subprocess.run(module, cwd=cwd, env=clean_environment(cwd), capture_output=True,
-                                 timeout=20, text=True, encoding="utf-8")
+        process = subprocess.run(
+            module, cwd=cwd, env=clean_environment(cwd), capture_output=True, timeout=20, text=True, encoding="utf-8"
+        )
         assert process.returncode == 1, (process.returncode, process.stderr)
         assert Path(assert_instruction(process.stderr, python)) == python
         report["module"] = dict(installation_interpreter=str(python), exit_code=1)

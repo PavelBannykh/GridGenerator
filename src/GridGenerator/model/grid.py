@@ -44,23 +44,32 @@ class Grid:
     """
 
     _DERIVED_FIELDS = (
-        "_buses_by_id", "_topology", "_branches_by_pair", "_branch_keys", "_route_ends",
-        "_graph_cache", "_route_graph_cache", "_transformer_group_cache",
-        "_star_buses", "_winding_equipment_ids",
+        "_buses_by_id",
+        "_topology",
+        "_branches_by_pair",
+        "_branch_keys",
+        "_route_ends",
+        "_graph_cache",
+        "_route_graph_cache",
+        "_transformer_group_cache",
+        "_star_buses",
+        "_winding_equipment_ids",
     )
 
     def __init__(
-        self, bus_list: Iterable[Bus], line_list: Iterable[Line], *,
-        sites: Iterable[Site] = (), routes: Iterable[Route] = (),
+        self,
+        bus_list: Iterable[Bus],
+        line_list: Iterable[Line],
+        *,
+        sites: Iterable[Site] = (),
+        routes: Iterable[Route] = (),
         operating_scenario: OperatingScenario | None = None,
         reactive_plan: ReactivePlan | None = None,
         contingency_protection: frozenset[tuple[str, int]] | None = None,
     ):
         self.operating_scenario = operating_scenario
         self.reactive_plan = reactive_plan
-        self.contingency_protection = (
-            frozenset(contingency_protection) if contingency_protection is not None else None
-        )
+        self.contingency_protection = frozenset(contingency_protection) if contingency_protection is not None else None
         self._sites: dict[int, Site] = {}
         for site in sites:
             if site.site_id in self._sites:
@@ -104,22 +113,37 @@ class Grid:
             star = first.end_bus
             terminals = tuple(line.start_bus for line in branches)
             if (
-                first.site_id is None or star in terminals or len(set(terminals)) != 3
-                or star.site_id != first.site_id or set(self._topology[star].connected) != set(branches)
+                first.site_id is None
+                or star in terminals
+                or len(set(terminals)) != 3
+                or star.site_id != first.site_id
+                or set(self._topology[star].connected) != set(branches)
                 or any(
-                    line.end_bus is not star or line.start_bus.site_id != first.site_id
-                    or line.site_id != first.site_id or line.transformer_passport != first.transformer_passport
+                    line.end_bus is not star
+                    or line.start_bus.site_id != first.site_id
+                    or line.site_id != first.site_id
+                    or line.transformer_passport != first.transformer_passport
                     for line in branches
                 )
             ):
                 raise ValueError(f"Inconsistent three-winding transformer {group_id}")
             groups[group_id] = ThreeWindingTransformer(
-                group_id, first.site_id, first.transformer_passport, star, terminals, branches,
+                group_id,
+                first.site_id,
+                first.transformer_passport,
+                star,
+                terminals,
+                branches,
             )
         self._transformer_group_cache = groups
 
     def add_three_winding_transformer(
-        self, high: Bus, medium: Bus, low: Bus, passport: TransformerPassport, *,
+        self,
+        high: Bus,
+        medium: Bus,
+        low: Bus,
+        passport: TransformerPassport,
+        *,
         equipment_id: int | None = None,
     ) -> ThreeWindingTransformer:
         """Добавляет аппарат между тремя шинами одной площадки."""
@@ -133,8 +157,12 @@ class Grid:
         if equipment_id in existing_ids:
             raise ValueError(f"Duplicate transformer equipment ID {equipment_id}")
         group = create_three_winding_transformer(
-            high, medium, low, passport,
-            star_bus_id=max(self._buses_by_id, default=0) + 1, equipment_id=equipment_id,
+            high,
+            medium,
+            low,
+            passport,
+            star_bus_id=max(self._buses_by_id, default=0) + 1,
+            equipment_id=equipment_id,
         )
         groups = dict(self.transformer_groups)
         self._register_bus(group.star_bus)
@@ -161,16 +189,22 @@ class Grid:
         if plan is not None:
             from GridGenerator.reactive import ReactivePlan
 
-            plan = ReactivePlan(plan.reactors, tuple(
-                tap for tap in plan.tap_changers if tap.equipment_id != equipment_id
-            ), plan.capacitors)
+            plan = ReactivePlan(
+                plan.reactors,
+                tuple(tap for tap in plan.tap_changers if tap.equipment_id != equipment_id),
+                plan.capacitors,
+            )
         return Grid(
-            buses, remaining, sites=self._sites.values(), routes=self._routes.values(),
+            buses,
+            remaining,
+            sites=self._sites.values(),
+            routes=self._routes.values(),
             operating_scenario=self.operating_scenario,
             reactive_plan=plan,
             contingency_protection=(
                 self.contingency_protection - {("equipment", equipment_id)}
-                if self.contingency_protection is not None else None
+                if self.contingency_protection is not None
+                else None
             ),
         )
 
@@ -292,7 +326,10 @@ class Grid:
         return self._branch_keys[line]
 
     def find_cycle_line(
-        self, start_bus: Bus, end_bus: Bus, key: BranchKey | None = None,
+        self,
+        start_bus: Bus,
+        end_bus: Bus,
+        key: BranchKey | None = None,
     ) -> tuple[int, Line]:
         """Ищет направленную ветвь, без ключа возвращает первую добавленную."""
         branches = self._branches_by_pair.get(self._bus_pair(start_bus, end_bus), {})
@@ -335,8 +372,10 @@ class Grid:
             route = self._routes.get(route_id)
             if route is not None and route_ends != frozenset((route.start_site_id, route.end_site_id)):
                 raise ValueError(f"Route {route_id} does not join the sites of buses {start.id} and {end.id}")
-            if route is not None and line.length_km is not None and not isclose(
-                line.length_km, route.length_km, rel_tol=1e-12, abs_tol=0.0
+            if (
+                route is not None
+                and line.length_km is not None
+                and not isclose(line.length_km, route.length_km, rel_tol=1e-12, abs_tol=0.0)
             ):
                 raise ValueError(f"Branch circuit length does not match route {route_id}")
             existing_ends = self._route_ends.get(route_id)
@@ -358,10 +397,7 @@ class Grid:
 
     def _new_branch_key(self, line: Line, existing: dict[BranchKey, Line]) -> BranchKey:
         ordinal = len(self._line_list) + 1
-        family, number = (
-            ("equipment", line.equipment_id) if line.is_transformer
-            else ("circuit", line.circuit_id)
-        )
+        family, number = ("equipment", line.equipment_id) if line.is_transformer else ("circuit", line.circuit_id)
         if number is None:
             return ("branch", ordinal)
         key = (family, number)
@@ -392,8 +428,12 @@ class Grid:
         for key, (start, end, lines) in circuits.items():
             route_id = lines[0].route_id
             graph.add_edge(
-                start, end, key=key, route_id=route_id,
-                route=self._routes.get(route_id), lines=tuple(lines),
+                start,
+                end,
+                key=key,
+                route_id=route_id,
+                route=self._routes.get(route_id),
+                lines=tuple(lines),
             )
         return nx.freeze(graph)
 
@@ -471,8 +511,7 @@ class Grid:
             Метод оставлен только для обратной совместимости.
         """
         warnings.warn(
-            "transfer_shunt_to_buses is deprecated; "
-            "solver now handles line and bus shunts separately",
+            "transfer_shunt_to_buses is deprecated; solver now handles line and bus shunts separately",
             DeprecationWarning,
             stacklevel=2,
         )
@@ -491,7 +530,6 @@ class Grid:
 
             line.g = 0
             line.b = 0
-
 
 
 class Cycle:

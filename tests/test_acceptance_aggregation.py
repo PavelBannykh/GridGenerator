@@ -1,4 +1,4 @@
-﻿import pytest
+import pytest
 
 pytest.importorskip("pandapower")
 
@@ -8,22 +8,25 @@ from record_acceptance import SEEDS, reasons, summarize_group
 def _record(*codes, error=None, accepted=None, protected=False, isolated=()):
     converged = error is None
     row = dict(
-        converged=converged, admissible=converged and not codes,
+        converged=converged,
+        admissible=converged and not codes,
         violations=[{"code": code} for code in codes],
     )
     if error:
         row["error_type"] = error
     if accepted is not None:
-        row.update(key=("circuit", 1), protected=protected, accepted=accepted,
-                   unserved_buses=isolated, matches_expected=converged)
+        row.update(
+            key=("circuit", 1),
+            protected=protected,
+            accepted=accepted,
+            unserved_buses=isolated,
+            matches_expected=converged,
+        )
     return row
 
 
 def test_acceptance_summary_uses_all_runs_and_counts_reason_once_per_run():
-    screens = [
-        {"seed": seed, "structure": {"connected": True}, "scenarios": {"nominal": _record()}}
-        for seed in SEEDS
-    ]
+    screens = [{"seed": seed, "structure": {"connected": True}, "scenarios": {"nominal": _record()}} for seed in SEEDS]
     screens[2]["scenarios"]["nominal"] = _record("voltage_limit", "voltage_limit", "external_q_limit")
     screens[7]["scenarios"]["nominal"] = _record(error="PowerFlowNonConvergenceError")
 
@@ -34,8 +37,8 @@ def test_acceptance_summary_uses_all_runs_and_counts_reason_once_per_run():
         "admissible": 8,
         "expected_total": 10,
         "pending": 0,
-        "converged_fraction_of_expected": .9,
-        "admissible_fraction_of_expected": .8,
+        "converged_fraction_of_expected": 0.9,
+        "admissible_fraction_of_expected": 0.8,
         "reasons": {"PowerFlowNonConvergenceError": 1, "external_q_limit": 1, "voltage_limit": 1},
         "not_converged_seeds": [SEEDS[7]],
         "not_admissible_seeds": [SEEDS[2], SEEDS[7]],
@@ -44,16 +47,19 @@ def test_acceptance_summary_uses_all_runs_and_counts_reason_once_per_run():
     unfinished = summarize_group(screens[:-1], [])["scenarios"]["nominal"]
     assert unfinished["expected_total"] == 10
     assert unfinished["pending"] == 1
-    assert unfinished["admissible_fraction_of_expected"] == .7
+    assert unfinished["admissible_fraction_of_expected"] == 0.7
 
 
 def test_outage_summary_uses_eligible_catalog_and_leaves_diagnostics_separate():
     contingency = [
-        {"seed": 1, "outages": [
-            _record(accepted=True, protected=True),
-            _record(error="PowerFlowNonConvergenceError", accepted=False, protected=True, isolated=(7,)),
-            _record("unserved_load", accepted=True, isolated=(5,)),
-        ]},
+        {
+            "seed": 1,
+            "outages": [
+                _record(accepted=True, protected=True),
+                _record(error="PowerFlowNonConvergenceError", accepted=False, protected=True, isolated=(7,)),
+                _record("unserved_load", accepted=True, isolated=(5,)),
+            ],
+        },
         {"seed": 42, "outages": None},
     ]
     summary = summarize_group([], contingency)["n1"]
@@ -61,8 +67,13 @@ def test_outage_summary_uses_eligible_catalog_and_leaves_diagnostics_separate():
     assert summary["eligible_seeds"] == [1]
     assert summary["ineligible_seeds"] == [42]
     assert summary["protected"] == {
-        "total": 2, "converged": 1, "admissible": 1, "accepted": 1, "matches_expected": 1,
-        "with_load_loss": 1, "reasons": {"PowerFlowNonConvergenceError": 1},
+        "total": 2,
+        "converged": 1,
+        "admissible": 1,
+        "accepted": 1,
+        "matches_expected": 1,
+        "with_load_loss": 1,
+        "reasons": {"PowerFlowNonConvergenceError": 1},
         "failures": [{"seed": 1, "key": ("circuit", 1), "reasons": {"PowerFlowNonConvergenceError": 1}}],
     }
     assert summary["diagnostic"]["total"] == summary["diagnostic"]["accepted"] == 1
@@ -74,10 +85,10 @@ def test_a_24_seed42_nominal_solves_inside_active_balance_floor():
     from GridGenerator import generate_grid, get_profile
     from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
 
-    result = solve_power_flow(generate_grid(24, get_profile("A"), seed=42),
-                              PowerFlowSettings(enforce_q_limits=True))
+    result = solve_power_flow(generate_grid(24, get_profile("A"), seed=42), PowerFlowSettings(enforce_q_limits=True))
     assert abs(result.power_balance.residual_mw) <= 1e-6
     assert result.admissible
+
 
 def test_stress_requires_the_planned_code_bound_and_numeric_limit(monkeypatch):
     from dataclasses import replace

@@ -18,8 +18,7 @@ from GridGenerator.transformer_catalog import THREE_WINDING_220_110_11
 
 def rated_line(start, end, circuit_id=1, *, limit_ka=1.0):
     passport = LinePassport("Test", "single", 1, 0.2, 1.0, 0.0, limit_ka)
-    return Line(start, end, 2.0, 10.0, 0.0, 0.0, 1.0,
-                circuit_id=circuit_id, length_km=10.0, passport=passport)
+    return Line(start, end, 2.0, 10.0, 0.0, 0.0, 1.0, circuit_id=circuit_id, length_km=10.0, passport=passport)
 
 
 def rated_test_grid():
@@ -51,12 +50,22 @@ def test_fixed_schedule_reports_voltage_station_exchange_and_loading_limit_viola
     station.p_gen, station.v_inst = 3.0, 114.4
     consumer = make_bus(13, 110.0, BusType.PQ, p_load=15, q_load=5)
     scenario = OperatingScenario(
-        source.id, (0, 0.1), (0, 0), 0.05, 0,
-        (GeneratorCapability(station.id, 0, 1, 0, 0.01),), voltage_pu=(1.01, 1.02),
+        source.id,
+        (0, 0.1),
+        (0, 0),
+        0.05,
+        0,
+        (GeneratorCapability(station.id, 0, 1, 0, 0.01),),
+        voltage_pu=(1.01, 1.02),
     )
-    grid = Grid([source, station, consumer], [
-        rated_line(source, station, 41), rated_line(station, consumer, 42, limit_ka=0.02),
-    ], operating_scenario=scenario)
+    grid = Grid(
+        [source, station, consumer],
+        [
+            rated_line(source, station, 41),
+            rated_line(station, consumer, 42, limit_ka=0.02),
+        ],
+        operating_scenario=scenario,
+    )
     result = solve_power_flow(grid, PowerFlowSettings(dispatch_enabled=False))
     assert result.converged and not result.admissible
     violations = {(item.code, item.element_id): item for item in result.violations}
@@ -89,8 +98,9 @@ def test_outage_reports_unserved_load_without_calling_its_island_an_incomplete_s
 
     assert result.converged and not result.admissible
     assert result.branch(line).i_end == 0
-    assert {(item.code, item.element_type, item.element_id, item.value, item.limit, item.unit)
-            for item in result.violations} == {
+    assert {
+        (item.code, item.element_type, item.element_id, item.value, item.limit, item.unit) for item in result.violations
+    } == {
         ("unserved_load", "bus", 12, 10.0, 0.0, "MW"),
         ("unserved_load", "bus", 12, 3.0, 0.0, "Mvar"),
     }
@@ -104,9 +114,13 @@ def test_unrated_branch_stays_solvable_and_reports_a_missing_passport():
     result = solve_power_flow(Grid([start, end], [line]), PowerFlowSettings())
 
     assert result.converged and not result.admissible
-    item, = result.violations
+    (item,) = result.violations
     assert (item.code, item.element_type, item.element_id, item.value, item.limit) == (
-        "unknown_passport", "circuit", 17, None, None,
+        "unknown_passport",
+        "circuit",
+        17,
+        None,
+        None,
     )
     assert result.branch(line).i_start > 0
 
@@ -124,9 +138,13 @@ def test_three_winding_overload_identifies_the_physical_winding():
     result = solve_power_flow(grid, PowerFlowSettings())
 
     assert result.converged and not result.admissible
-    item, = result.violations
+    (item,) = result.violations
     assert (item.code, item.element_type, item.element_id, item.limit, item.unit) == (
-        "loading_limit", "winding", "18/LV", 100.0, "%",
+        "loading_limit",
+        "winding",
+        "18/LV",
+        100.0,
+        "%",
     )
     low_side = result.branch(equipment.branches[-1])
     assert item.value == pytest.approx(100 * math.sqrt(3) * 11 * low_side.i_start / 63)
@@ -144,7 +162,7 @@ def test_active_balance_uses_solver_values_independently_of_its_convergence(monk
     result = solve_power_flow(rated_test_grid(), PowerFlowSettings())
 
     assert result.converged and not result.admissible
-    item, = result.violations
+    (item,) = result.violations
     assert (item.code, item.element_type, item.unit) == ("active_power_balance", "network", "MW")
     assert item.value == pytest.approx(0.25, abs=1e-7)
     assert abs(item.value) > item.limit

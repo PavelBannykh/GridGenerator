@@ -53,9 +53,14 @@ def test_tk_table_and_xlsx_keep_physical_order_orientation_and_formats(generated
         "Трансформатор" if line.is_transformer else "Линия" for line in grid.line_list
     ]
     for row, line in zip(branch_rows, grid.line_list, strict=True):
-        assert row[4:] == tuple(format(value, spec) for value, spec in zip(
-            (line.r, line.x, line.g, line.b, line.kt), (".5g", ".5g", ".5g", ".5g", ".6g"), strict=True,
-        ))
+        assert row[4:] == tuple(
+            format(value, spec)
+            for value, spec in zip(
+                (line.r, line.x, line.g, line.b, line.kt),
+                (".5g", ".5g", ".5g", ".5g", ".6g"),
+                strict=True,
+            )
+        )
 
     out = export_grid_xlsx(grid, tmp_path / "displayed.xlsx")
     workbook = load_workbook(out, read_only=True)
@@ -65,7 +70,11 @@ def test_tk_table_and_xlsx_keep_physical_order_orientation_and_formats(generated
             assert tuple(cell.value for cell in row[:4]) == (*map(int, gui_row[:3]), gui_row[3])
             assert [cell.value for cell in row[4:]] == pytest.approx([line.r, line.x, line.g, line.b, line.kt])
             assert [cell.number_format for cell in row[4:]] == [
-                "0.000000", "0.000000", "0.000000E+00", "0.000000E+00", "0.000000000",
+                "0.000000",
+                "0.000000",
+                "0.000000E+00",
+                "0.000000E+00",
+                "0.000000000",
             ]
     finally:
         workbook.close()

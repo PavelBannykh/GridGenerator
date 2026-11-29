@@ -29,14 +29,18 @@ class ThreeWindingTransformer:
 def winding_voltages_match(model_kv: tuple[float, ...], passport_kv: tuple[float, ...]) -> bool:
     """Допускает отличие номинала сети от паспортного напряжения обмотки."""
     return len(model_kv) == len(passport_kv) and all(
-        math.isclose(actual, rated, rel_tol=0.12)
-        for actual, rated in zip(model_kv, passport_kv, strict=True)
+        math.isclose(actual, rated, rel_tol=0.12) for actual, rated in zip(model_kv, passport_kv, strict=True)
     )
 
 
 def create_three_winding_transformer(
-    high: Bus, medium: Bus, low: Bus, passport: TransformerPassport, *,
-    star_bus_id: int, equipment_id: int,
+    high: Bus,
+    medium: Bus,
+    low: Bus,
+    passport: TransformerPassport,
+    *,
+    star_bus_id: int,
+    equipment_id: int,
 ) -> ThreeWindingTransformer:
     """Воспроизводит все попарные испытания КЗ на общей базе ВН."""
     terminals = high, medium, low
@@ -56,11 +60,19 @@ def create_three_winding_transformer(
     for index, (terminal, impedance_hv) in enumerate(zip(terminals, star_impedances, strict=True)):
         impedance = impedance_hv * (terminal.u_nom / high.u_nom) ** 2
         branch = Line(
-            terminal, star, impedance.real, impedance.imag,
-            shunt_g if index == 0 else 0.0, shunt_b if index == 0 else 0.0,
-            high.u_nom / terminal.u_nom, kind=BranchKind.TRANSFORMER,
-            equipment_id=equipment_id, site_id=high.site_id, transformer_passport=passport,
-            winding_group_id=equipment_id, winding_index=index,
+            terminal,
+            star,
+            impedance.real,
+            impedance.imag,
+            shunt_g if index == 0 else 0.0,
+            shunt_b if index == 0 else 0.0,
+            high.u_nom / terminal.u_nom,
+            kind=BranchKind.TRANSFORMER,
+            equipment_id=equipment_id,
+            site_id=high.site_id,
+            transformer_passport=passport,
+            winding_group_id=equipment_id,
+            winding_index=index,
         )
         branches.append(branch)
     return ThreeWindingTransformer(equipment_id, high.site_id, passport, star, terminals, tuple(branches))

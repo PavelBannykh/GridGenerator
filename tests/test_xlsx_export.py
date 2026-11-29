@@ -23,10 +23,22 @@ def test_export_preserves_all_parameters_parallel_branches_and_numeric_values(tm
         for row, bus in zip(buses.iter_rows(min_row=2), grid.bus_list):
             values = [cell.value for cell in row]
             assert values[:2] == [bus.id, bus.type.name]
-            assert values[2:] == pytest.approx([
-                bus.u_nom, bus.p_load, bus.q_load, bus.p_gen, bus.q_gen,
-                bus.q_min, bus.q_max, bus.v_inst, bus.g_sh, bus.b_sh,
-            ], rel=1e-14, abs=0)
+            assert values[2:] == pytest.approx(
+                [
+                    bus.u_nom,
+                    bus.p_load,
+                    bus.q_load,
+                    bus.p_gen,
+                    bus.q_gen,
+                    bus.q_min,
+                    bus.q_max,
+                    bus.v_inst,
+                    bus.g_sh,
+                    bus.b_sh,
+                ],
+                rel=1e-14,
+                abs=0,
+            )
             assert all(cell.data_type == "n" for cell in row if cell.column != 2)
         for number, (row, line) in enumerate(zip(branches.iter_rows(min_row=2), grid.line_list), 1):
             values = [cell.value for cell in row]
@@ -49,9 +61,11 @@ def test_failed_export_preserves_existing_file_and_removes_temporary_file(tmp_pa
     output = tmp_path / "network.xlsx"
     export_grid_xlsx(grid, output)
     before = output.read_bytes()
+
     def fail(self):
         self._archive.writestr("partial.xml", b"incomplete workbook")
         raise OSError("Disk full")
+
     monkeypatch.setattr(openpyxl.writer.excel.ExcelWriter, "write_data", fail)
     with pytest.raises(OSError, match="Disk full"):
         export_grid_xlsx(grid, output)

@@ -1,4 +1,4 @@
-﻿"""Terminal-frequency equivalents of balanced overhead AC circuits."""
+"""Terminal-frequency equivalents of balanced overhead AC circuits."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 OPEN_END_VOLTAGE_TOLERANCE_PU = 0.01
 TERMINAL_POWER_TOLERANCE = 0.01
-SECTION_LENGTH_KM = 100.
+SECTION_LENGTH_KM = 100.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,18 +44,21 @@ def distributed_pi(series_ohm: complex, shunt_siemens: complex) -> tuple[complex
 
 
 def _terminal_power(
-    start_to_end_kv: tuple[complex, complex], series_ohm: complex, shunt_siemens: complex,
+    start_to_end_kv: tuple[complex, complex],
+    series_ohm: complex,
+    shunt_siemens: complex,
 ) -> tuple[complex, complex]:
     # Line-to-line phasors and per-phase admittances give total three-phase power.
     start, end = start_to_end_kv
     flow = (start - end) / series_ohm
-    return start * (flow + start * shunt_siemens / 2).conjugate(), end * (
-        -flow + end * shunt_siemens / 2
-    ).conjugate()
+    return start * (flow + start * shunt_siemens / 2).conjugate(), end * (-flow + end * shunt_siemens / 2).conjugate()
 
 
 def compare_pi(
-    series_ohm: complex, shunt_siemens: complex, voltage_kv: float, ampacity_ka: float | None,
+    series_ohm: complex,
+    shunt_siemens: complex,
+    voltage_kv: float,
+    ampacity_ka: float | None,
 ) -> PiComparison:
     """Check open-circuit voltage and terminal P/Q at common phasors.
 
@@ -67,8 +70,8 @@ def compare_pi(
     open_exact = 1 / (1 + exact_z * exact_y / 2)
     open_nominal = 1 / (1 + series_ohm * shunt_siemens / 2)
     thermal_mva = math.sqrt(3) * voltage_kv * ampacity_ka if ampacity_ka is not None else math.inf
-    p_start = q_start = p_end = q_end = 0.
-    for end_pu in (open_exact, cmath.rect(.98, math.radians(-5)), cmath.rect(.98, math.radians(5))):
+    p_start = q_start = p_end = q_end = 0.0
+    for end_pu in (open_exact, cmath.rect(0.98, math.radians(-5)), cmath.rect(0.98, math.radians(5))):
         phasors = (voltage_kv, voltage_kv * end_pu)
         nominal_s, nominal_r = _terminal_power(phasors, series_ohm, shunt_siemens)
         exact_s, exact_r = _terminal_power(phasors, exact_z, exact_y)
@@ -81,7 +84,9 @@ def compare_pi(
 
 
 def passport_pi(
-    passport: LinePassport, length_km: float, g0_siemens_per_km: float = 0.,
+    passport: LinePassport,
+    length_km: float,
+    g0_siemens_per_km: float = 0.0,
 ) -> tuple[complex, complex]:
     """Integrated Z (ohm) and Y (siemens) from per-km physical data."""
     return (
@@ -101,9 +106,15 @@ def line_sections_km(line: Line, length_km: float) -> tuple[float, ...]:
         return (length_km,)
     series, shunt = line_pi_parameters(line)
     if (
-        line.is_transformer or line.start_bus.u_nom != line.end_bus.u_nom
-        or not series or not shunt or not (cmath.isfinite(series) and cmath.isfinite(shunt))
-        or series.real < 0 or series.imag < 0 or shunt.real < 0 or shunt.imag < 0
+        line.is_transformer
+        or line.start_bus.u_nom != line.end_bus.u_nom
+        or not series
+        or not shunt
+        or not (cmath.isfinite(series) and cmath.isfinite(shunt))
+        or series.real < 0
+        or series.imag < 0
+        or shunt.real < 0
+        or shunt.imag < 0
     ):
         return (length_km,)
 

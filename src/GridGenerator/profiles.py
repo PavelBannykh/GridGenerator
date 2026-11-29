@@ -14,8 +14,13 @@ from __future__ import annotations
 from typing import Callable, TypedDict
 
 from GridGenerator.operating_scenarios import (
-    DISTRIBUTION_SCENARIO, M1_SCENARIO, M2_SCENARIO, M3_SCENARIO, M4_SCENARIO,
-    M5_SCENARIO, SIMPLE_SCENARIO,
+    DISTRIBUTION_SCENARIO,
+    M1_SCENARIO,
+    M2_SCENARIO,
+    M3_SCENARIO,
+    M4_SCENARIO,
+    M5_SCENARIO,
+    SIMPLE_SCENARIO,
 )
 from GridGenerator.grid_profile import (
     GridArchitecture,
@@ -68,16 +73,24 @@ _OVERHEAD_500_KV = _line_parameters(OVERHEAD_500_KV)
 
 
 def _catalogue_transformer(
-    from_kv: float, to_kv: float, *, fraction: float = 1.0, parallel_count: int = 1,
+    from_kv: float,
+    to_kv: float,
+    *,
+    fraction: float = 1.0,
+    parallel_count: int = 1,
     distribution: str | None = None,
 ) -> TransformerConfig:
     passport = transformer_passport_for(from_kv, to_kv, distribution=distribution)
     assert passport is not None
     impedance = passport.pair_impedance_ohm(reference_kv=from_kv)
     return TransformerConfig(
-        from_kv, to_kv, r_ohm=(impedance.real, impedance.real),
-        x_ohm=(impedance.imag, impedance.imag), fraction=fraction,
-        parallel_count=parallel_count, transformer_passports=(passport,),
+        from_kv,
+        to_kv,
+        r_ohm=(impedance.real, impedance.real),
+        x_ohm=(impedance.imag, impedance.imag),
+        fraction=fraction,
+        parallel_count=parallel_count,
+        transformer_passports=(passport,),
     )
 
 
@@ -601,7 +614,5 @@ def get_profile(name: str) -> GridProfile:
     """
     if name not in PROFILE_CATALOG:
         available = ", ".join(sorted(PROFILE_CATALOG.keys()))
-        raise KeyError(
-            f"Unknown profile '{name}'. Available: {available}"
-        )
+        raise KeyError(f"Unknown profile '{name}'. Available: {available}")
     return PROFILE_CATALOG[name]()

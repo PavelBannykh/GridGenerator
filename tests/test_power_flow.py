@@ -53,7 +53,7 @@ def test_q_limits_are_scaled_and_enforced():
 def test_result_terminals_keep_original_orientation_and_transformer_shunt(start_kv, end_kv):
     start = make_bus(42, start_kv, BusType.VD)
     end = make_bus(99, end_kv, BusType.PQ, p_load=5, q_load=2)
-    scale = (start_kv / 110)**2
+    scale = (start_kv / 110) ** 2
     line = Line(start, end, 2 * scale, 10 * scale, 1e-5 / scale, -1e-4 / scale, end_kv / start_kv)
     result = solve_power_flow(Grid([start, end], [line]), PowerFlowSettings())
     branch = result.branch(line)
@@ -67,10 +67,12 @@ def test_result_terminals_keep_original_orientation_and_transformer_shunt(start_
 def test_nonconvergence_is_reported_without_modifying_source(monkeypatch):
     grid = generate_grid(6, get_profile("simple_110"), seed=42)
     before = snapshot(grid)
+
     def fail(net, **kwargs):
         assert kwargs["max_iteration"] == 7
         net["_ppc"] = {"iterations": 4}
         raise pp.LoadflowNotConverged("test")
+
     monkeypatch.setattr(pp, "runpp", fail)
     with pytest.raises(PowerFlowNonConvergenceError, match="after 4 iterations") as exc:
         solve_power_flow(grid, PowerFlowSettings(max_iterations=7))

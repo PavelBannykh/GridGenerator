@@ -16,7 +16,9 @@ def export_grid_pandapower(grid: Grid, filename: str | Path) -> Path:
     and results. Preserve an existing destination if conversion or writing fails.
     """
     destination = export_destination(
-        filename, ".json", "Для экспорта pandapower выберите файл с расширением .json.",
+        filename,
+        ".json",
+        "Для экспорта pandapower выберите файл с расширением .json.",
     )
     pp = import_optional("pandapower", "pandapower")
     from GridGenerator.pandapower_converter import grid_to_pandapower

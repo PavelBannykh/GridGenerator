@@ -46,9 +46,11 @@ def test_failed_json_write_preserves_destination_and_removes_partial_file(tmp_pa
     grid = generate_grid(6, get_profile("simple_110"), seed=42)
     output = export_grid_pandapower(grid, tmp_path / "network.json")
     original = output.read_bytes()
+
     def fail(net, filename):
         Path(filename).write_text("incomplete", encoding="utf-8")
         raise OSError("Disk full")
+
     monkeypatch.setattr(pp, "to_json", fail)
     with pytest.raises(OSError, match="Disk full"):
         export_grid_pandapower(grid, output)

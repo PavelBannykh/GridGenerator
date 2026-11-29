@@ -6,17 +6,32 @@ from GridGenerator.model import LinePassport
 
 
 def _overhead(
-    conductor: str, phase_count: int, r0: float, x0: float, b_micro: float, wire_limit_a: int,
+    conductor: str,
+    phase_count: int,
+    r0: float,
+    x0: float,
+    b_micro: float,
+    wire_limit_a: int,
 ) -> LinePassport:
     construction = "overhead" if phase_count == 1 else "overhead bundled phase"
     return LinePassport(
-        conductor, construction, phase_count, r0, x0,
-        -b_micro * 1e-6, phase_count * wire_limit_a / 1000,
+        conductor,
+        construction,
+        phase_count,
+        r0,
+        x0,
+        -b_micro * 1e-6,
+        phase_count * wire_limit_a / 1000,
     )
 
 
 def _insulated(
-    conductor: str, construction: str, r0: float, x0: float, capacitance_nf: float, limit_ka: float,
+    conductor: str,
+    construction: str,
+    r0: float,
+    x0: float,
+    capacitance_nf: float,
+    limit_ka: float,
 ) -> LinePassport:
     return LinePassport(conductor, construction, 1, r0, x0, -tau * 50 * capacitance_nf * 1e-9, limit_ka)
 

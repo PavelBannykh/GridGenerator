@@ -27,13 +27,13 @@ def test_regional_backbone_survives_each_protected_circuit_and_apparatus(name, u
             circuit_count[line.route_id] += 1
         else:
             assert route.role in {RouteRole.BRANCH, RouteRole.LOCAL}
-            if name == "M2" and route.role is RouteRole.LOCAL and any(
-                SiteRole.SUBSTATION in grid.sites[bus.site_id].roles
-                for bus in (line.start_bus, line.end_bus)
+            if (
+                name == "M2"
+                and route.role is RouteRole.LOCAL
+                and any(SiteRole.SUBSTATION in grid.sites[bus.site_id].roles for bus in (line.start_bus, line.end_bus))
             ):
-                assert line.ampacity_ka >= .390
-        low, high = next(cfg.line_length_km for cfg in profile.voltage_levels
-                         if cfg.voltage_kv == line.start_bus.u_nom)
+                assert line.ampacity_ka >= 0.390
+        low, high = next(cfg.line_length_km for cfg in profile.voltage_levels if cfg.voltage_kv == line.start_bus.u_nom)
         assert low - 1e-8 <= route.length_km <= high + 1e-8
 
     assert nx.is_connected(physical)
@@ -43,7 +43,7 @@ def test_regional_backbone_survives_each_protected_circuit_and_apparatus(name, u
     assert len(circuit_count) == physical.number_of_edges()
     assert any(count == 1 for count in circuit_count.values())
     if name == "M3":
-        assert .30 <= sum(count > 1 for count in circuit_count.values()) / len(circuit_count) <= .70
+        assert 0.30 <= sum(count > 1 for count in circuit_count.values()) / len(circuit_count) <= 0.70
 
     removals = {}
     for line in grid.line_list:
@@ -81,10 +81,13 @@ def test_protected_assets_survive_serialization_and_equipment_removal_updates_sc
     assert reduced.contingency_protection == grid.contingency_protection - {equipment}
 
 
-@pytest.mark.parametrize(("seed", "circuit", "archived_load_mw"), [
-    (2, 8, 300.19142741229666),
-    (42, 3, 310.3080124746057),
-])
+@pytest.mark.parametrize(
+    ("seed", "circuit", "archived_load_mw"),
+    [
+        (2, 8, 300.19142741229666),
+        (42, 3, 310.3080124746057),
+    ],
+)
 def test_m2_substation_bypass_carries_archived_load_after_loss_of_circuit(seed, circuit, archived_load_mw):
     pytest.importorskip("pandapower")
     from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow

@@ -1,4 +1,4 @@
-﻿from dataclasses import replace
+from dataclasses import replace
 import pickle
 
 import pytest
@@ -11,15 +11,15 @@ from GridGenerator.profiles import get_profile
 @pytest.mark.parametrize(
     ("name", "p_ratio", "q_ratio", "boundary_role"),
     [
-        ("M1", (0., .60), (-.20, .30), SiteRole.SUPPLY),
-        ("M2", (-.25, .40), (-.20, .30), SiteRole.INTERTIE),
-        ("M3", (-.35, .35), (-.25, .25), SiteRole.INTERTIE),
-        ("M4", (-.40, .40), (-.25, .25), SiteRole.INTERTIE),
-        ("M5", (.80, 1.10), (-.20, .45), SiteRole.SUPPORT),
-        ("A", (.80, 1.10), (-.20, .45), SiteRole.INTERTIE),
-        ("B", (.80, 1.10), (-.20, .45), SiteRole.INTERTIE),
-        ("C", (.80, 1.10), (-.20, .45), SiteRole.INTERTIE),
-        ("simple_110", (.80, 1.10), (-.20, .45), SiteRole.INTERTIE),
+        ("M1", (0.0, 0.60), (-0.20, 0.30), SiteRole.SUPPLY),
+        ("M2", (-0.25, 0.40), (-0.20, 0.30), SiteRole.INTERTIE),
+        ("M3", (-0.35, 0.35), (-0.25, 0.25), SiteRole.INTERTIE),
+        ("M4", (-0.40, 0.40), (-0.25, 0.25), SiteRole.INTERTIE),
+        ("M5", (0.80, 1.10), (-0.20, 0.45), SiteRole.SUPPORT),
+        ("A", (0.80, 1.10), (-0.20, 0.45), SiteRole.INTERTIE),
+        ("B", (0.80, 1.10), (-0.20, 0.45), SiteRole.INTERTIE),
+        ("C", (0.80, 1.10), (-0.20, 0.45), SiteRole.INTERTIE),
+        ("simple_110", (0.80, 1.10), (-0.20, 0.45), SiteRole.INTERTIE),
     ],
 )
 def test_generated_nominal_scenario_preserves_load_sites(name, p_ratio, q_ratio, boundary_role):
@@ -55,12 +55,10 @@ def test_scenario_explicit_scaling_and_pickle():
     assert Grid([], []).operating_scenario is None
     profile = get_profile("M1")
     grid = generate_grid(24, profile, seed=13)
-    scaled = generate_grid(24, profile.scaled_powers(.45).scaled_powers(.5), seed=13)
-    assert sum(bus.p_load for bus in scaled.bus_list) == pytest.approx(
-        .225 * sum(bus.p_load for bus in grid.bus_list)
-    )
+    scaled = generate_grid(24, profile.scaled_powers(0.45).scaled_powers(0.5), seed=13)
+    assert sum(bus.p_load for bus in scaled.bus_list) == pytest.approx(0.225 * sum(bus.p_load for bus in grid.bus_list))
     assert sum(item.p_max_mw for item in scaled.operating_scenario.generators) == pytest.approx(
-        .225 * sum(item.p_max_mw for item in grid.operating_scenario.generators)
+        0.225 * sum(item.p_max_mw for item in grid.operating_scenario.generators)
     )
     assert pickle.loads(pickle.dumps(grid)).operating_scenario == grid.operating_scenario
     assert grid.without_equipment(grid.line_list[-1].equipment_id).operating_scenario == grid.operating_scenario

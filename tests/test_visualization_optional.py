@@ -59,7 +59,9 @@ def test_gui_and_visualization_import_without_backend_and_fail_at_use(missing, t
     """)
     result = subprocess.run(
         [sys.executable, "-X", "utf8", "-c", script, missing, str(tmp_path)],
-        capture_output=True, encoding="utf-8", timeout=30,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=30,
     )
     assert result.returncode == 0, result.stderr
     assert result.stderr.count(f"Не установлен пакет {missing}.") == 2

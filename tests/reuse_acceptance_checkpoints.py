@@ -16,7 +16,16 @@ import scipy
 from conftest import snapshot
 from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
 from record_acceptance import (
-    DIAGNOSTIC, NOMINAL, SIZES, checkpoint_path, flow_record, git, outage_record, provenance, run_job, solve,
+    DIAGNOSTIC,
+    NOMINAL,
+    SIZES,
+    checkpoint_path,
+    flow_record,
+    git,
+    outage_record,
+    provenance,
+    run_job,
+    solve,
 )
 from record_baseline import ROOT, SEEDS, write_json
 
@@ -39,7 +48,8 @@ def checkpoint_manifest():
                 inputs.append([profile, size, seed, digest(snapshot(grid))])
     functions = (flow_record, solve, outage_record, run_job)
     return {
-        "origin": provenance(), "inputs": inputs,
+        "origin": provenance(),
+        "inputs": inputs,
         "case_measurement": digest({function.__name__: getsource(function) for function in functions}),
         "input_measurement": hashlib.sha256(Path(__file__).with_name("conftest.py").read_bytes()).hexdigest(),
         "numerics": {"numpy": np.__version__, "scipy": scipy.__version__, "networkx": nx.__version__},
@@ -48,8 +58,16 @@ def checkpoint_manifest():
 
 
 _GENERATION_FILES = {
-    "geography.py", "grid_generator.py", "grid_profile.py", "line_catalog.py", "parameters.py", "profiles.py",
-    "m1_topology.py", "m5_topology.py", "topology.py", "transformer_catalog.py",
+    "geography.py",
+    "grid_generator.py",
+    "grid_profile.py",
+    "line_catalog.py",
+    "parameters.py",
+    "profiles.py",
+    "m1_topology.py",
+    "m5_topology.py",
+    "topology.py",
+    "transformer_catalog.py",
 }
 _REACTIVE = "src/GridGenerator/reactive.py"
 
@@ -57,9 +75,9 @@ _REACTIVE = "src/GridGenerator/reactive.py"
 def _reactive_without_generation(commit):
     source = subprocess.check_output(("git", "show", f"{commit}:{_REACTIVE}"), cwd=ROOT)
     tree = ast.parse(source.decode("utf-8"))
-    tree.body = [item for item in tree.body if not (
-        isinstance(item, ast.FunctionDef) and item.name == "plan_reactive_devices"
-    )]
+    tree.body = [
+        item for item in tree.body if not (isinstance(item, ast.FunctionDef) and item.name == "plan_reactive_devices")
+    ]
     return ast.dump(tree)
 
 

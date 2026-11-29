@@ -1,4 +1,4 @@
-﻿"""Independent single-element contingency studies for synthetic grids."""
+"""Independent single-element contingency studies for synthetic grids."""
 
 from __future__ import annotations
 
@@ -12,8 +12,12 @@ import networkx as nx
 
 from GridGenerator.model import BusType, Grid, Line
 from GridGenerator.power_flow import (
-    BranchPowerFlow, PowerFlowError, PowerFlowResult, PowerFlowSettings,
-    _prepare_power_flow, _solve_prepared_power_flow,
+    BranchPowerFlow,
+    PowerFlowError,
+    PowerFlowResult,
+    PowerFlowSettings,
+    _prepare_power_flow,
+    _solve_prepared_power_flow,
 )
 
 type ContingencyKey = tuple[str, int]
@@ -84,7 +88,8 @@ class ContingencyResult:
             return ()
         result = self.power_flow
         star_buses = {
-            result.mapping.bus_to_pp[line.end_bus] for line in result.mapping.line_to_pp
+            result.mapping.bus_to_pp[line.end_bus]
+            for line in result.mapping.line_to_pp
             if line.winding_group_id is not None
         }
         return tuple(
@@ -128,7 +133,8 @@ def _catalog(grid: Grid) -> tuple[tuple[ContingencyCase, tuple[Line, ...]], ...]
     star_buses = {group.star_bus for group in transformer_groups.values()}
     for key, branches in groups.items():
         if len(branches) > 1 and (
-            key[0] != "equipment" or key[1] not in transformer_groups
+            key[0] != "equipment"
+            or key[1] not in transformer_groups
             or set(branches) != set(transformer_groups[key[1]].branches)
         ):
             raise UnsupportedContingencyGridError(f"Duplicate physical contingency key {key}.")
@@ -144,7 +150,8 @@ def _catalog(grid: Grid) -> tuple[tuple[ContingencyCase, tuple[Line, ...]], ...]
         isolated = base_supplied - nx.node_connected_component(surviving, boundary)
         affected = (isolated | {bus for line in branches for bus in (line.start_bus, line.end_bus)}) - star_buses
         case = ContingencyCase(
-            key, key in protection,
+            key,
+            key in protection,
             tuple(sorted(bus.id for bus in affected)),
             tuple(sorted({bus.site_id for bus in affected if bus.site_id is not None})),
             tuple(sorted(bus.id for bus in isolated if bus.p_load or bus.q_load)),
@@ -159,8 +166,11 @@ def catalog_contingencies(grid: Grid) -> tuple[ContingencyCase, ...]:
 
 
 def study_contingencies(
-    grid: Grid, settings: PowerFlowSettings | None = None, *,
-    on_result: Callable[[ContingencyResult], None] | None = None, retain_results: bool = True,
+    grid: Grid,
+    settings: PowerFlowSettings | None = None,
+    *,
+    on_result: Callable[[ContingencyResult], None] | None = None,
+    retain_results: bool = True,
 ) -> ContingencyStudy:
     """Start each outage from one nominal control state on an independent network.
 
@@ -186,15 +196,18 @@ def study_contingencies(
     outage_settings = replace(settings, contingency=True)
     demand = {
         bus.id: bus.p_load * settings.load_multiplier
-        for bus in grid.bus_list if settings.load_multiplier and (bus.p_load or bus.q_load)
+        for bus in grid.bus_list
+        if settings.load_multiplier and (bus.p_load or bus.q_load)
     }
     requested = fsum(demand.values())
     results = []
     controls = {
         (table, name): base.net[table][name].copy()
         for table, names in (
-            ("gen", ("p_mw", "vm_pu")), ("ext_grid", ("vm_pu",)),
-            ("shunt", ("step",)), ("trafo", ("tap_pos",)),
+            ("gen", ("p_mw", "vm_pu")),
+            ("ext_grid", ("vm_pu",)),
+            ("shunt", ("step",)),
+            ("trafo", ("tap_pos",)),
         )
         for name in names
     }
@@ -214,15 +227,24 @@ def study_contingencies(
         except PowerFlowError as error:
             isolated = case.expected_unserved_bus_ids
             result = ContingencyResult(
-                case, None, error, requested, None, fsum(demand[bus] for bus in isolated), isolated,
+                case,
+                None,
+                error,
+                requested,
+                None,
+                fsum(demand[bus] for bus in isolated),
+                isolated,
             )
         else:
-            isolated = tuple(sorted(
-                bus.id for bus, index in solved.mapping.bus_to_pp.items()
-                if bus.id in demand and not isfinite(solved.net.res_bus.at[index, "vm_pu"])
-            ))
+            isolated = tuple(
+                sorted(
+                    bus.id
+                    for bus, index in solved.mapping.bus_to_pp.items()
+                    if bus.id in demand and not isfinite(solved.net.res_bus.at[index, "vm_pu"])
+                )
+            )
             served = solved.power_balance.served_load_mw
-            result = ContingencyResult(case, solved, None, requested, served, max(0., requested - served), isolated)
+            result = ContingencyResult(case, solved, None, requested, served, max(0.0, requested - served), isolated)
         if on_result is not None:
             on_result(result)
         if retain_results:

@@ -17,7 +17,15 @@ from networkx.utils import UnionFind
 
 from GridGenerator.geography import place_sites, plan_route, space_m3_gateways
 from GridGenerator.model import (
-    Bus, BusType, Grid, Line, Route, RouteRole, Site, SiteRole, create_three_winding_transformer,
+    Bus,
+    BusType,
+    Grid,
+    Line,
+    Route,
+    RouteRole,
+    Site,
+    SiteRole,
+    create_three_winding_transformer,
 )
 
 from GridGenerator.grid_profile import (
@@ -131,8 +139,14 @@ def _plan_level_routes(
         pair = min(start.site_id, end.site_id), max(start.site_id, end.site_id)
         role, target = route_specs.get((start, end), (None, None))
         route = plan_route(
-            len(routes) + 1, sites[start.site_id], sites[end.site_id], cfg.line_length_km,
-            rng, alternative=alternatives[pair], role=role, target_length_km=target,
+            len(routes) + 1,
+            sites[start.site_id],
+            sites[end.site_id],
+            cfg.line_length_km,
+            rng,
+            alternative=alternatives[pair],
+            role=role,
+            target_length_km=target,
         )
         routes[route.route_id] = route
         alternatives[pair] += 1
@@ -183,11 +197,15 @@ def _plan_physical_sites(
         remaining = len(level_buses[cfg.from_kv]) - sum(high)
         required = max(0, selected - available)
         if required > remaining:
-            raise ProfileValidationError([(
-                f"transformers[{index}].site_count",
-                f"Cannot place {selected} selected {cfg.from_kv:g} kV buses at {sites} sites "
-                f"while keeping {len(high)} distinct sites for all pairs at this voltage.",
-            )])
+            raise ProfileValidationError(
+                [
+                    (
+                        f"transformers[{index}].site_count",
+                        f"Cannot place {selected} selected {cfg.from_kv:g} kV buses at {sites} sites "
+                        f"while keeping {len(high)} distinct sites for all pairs at this voltage.",
+                    )
+                ]
+            )
 
         for _ in range(required):
             site = min(
@@ -208,7 +226,7 @@ def _plan_physical_sites(
         start = 0
         groups = []
         for size in sizes:
-            groups.append(buses[start:start + size])
+            groups.append(buses[start : start + size])
             start += size
         members[voltage] = groups
 
@@ -232,22 +250,20 @@ def _plan_physical_sites(
                 units = cfg.units_per_site or hv_count
                 per_bus, remainder = divmod(units, hv_count)
                 edges.extend(
-                    (hv_bus, lv_group[0], third_group[0] if third_group else None,
-                     per_bus + (index < remainder))
+                    (hv_bus, lv_group[0], third_group[0] if third_group else None, per_bus + (index < remainder))
                     for index, hv_bus in enumerate(hv_group[:hv_count])
                 )
             elif third_group is not None:
                 edges.extend(
-                    (hv_bus, lv_group[0], third_group[0], cfg.parallel_count)
-                    for hv_bus in hv_group[:hv_count]
+                    (hv_bus, lv_group[0], third_group[0], cfg.parallel_count) for hv_bus in hv_group[:hv_count]
                 )
             else:
                 available = lv_group.copy()
                 for hv_bus in hv_group[:hv_count]:
                     if not available:
                         available = lv_group.copy()
-                    targets = available[:cfg.count_per_node]
-                    del available[:len(targets)]
+                    targets = available[: cfg.count_per_node]
+                    del available[: len(targets)]
                     edges.extend((hv_bus, lv_bus, None, cfg.parallel_count) for lv_bus in targets)
         connections[cfg.from_kv, cfg.to_kv] = edges
     return connections
@@ -287,22 +303,22 @@ def _assign_transformer_sites(
         lv_count = counts_by_voltage[cfg.to_kv]
         if cfg.third_kv is not None:
             lv_count = min(lv_count, counts_by_voltage[cfg.third_kv])
-        _, expected_sites = cfg._physical_counts(
-            counts_by_voltage[cfg.from_kv], lv_count, profile.radial_overall
-        )
+        _, expected_sites = cfg._physical_counts(counts_by_voltage[cfg.from_kv], lv_count, profile.radial_overall)
         path = f"transformers[{index}]"
         if len(actual) != expected_sites:
-            errors.append((
-                f"{path}.site_count",
-                f"Transformer pairs merge into {len(actual)} sites, expected {expected_sites}.",
-            ))
-        if cfg.units_per_site is not None and any(
-            units != cfg.units_per_site for units in actual.values()
-        ):
-            errors.append((
-                f"{path}.units_per_site",
-                f"Merged sites do not have {cfg.units_per_site} units per site for this pair.",
-            ))
+            errors.append(
+                (
+                    f"{path}.site_count",
+                    f"Transformer pairs merge into {len(actual)} sites, expected {expected_sites}.",
+                )
+            )
+        if cfg.units_per_site is not None and any(units != cfg.units_per_site for units in actual.values()):
+            errors.append(
+                (
+                    f"{path}.units_per_site",
+                    f"Merged sites do not have {cfg.units_per_site} units per site for this pair.",
+                )
+            )
     if errors:
         raise ProfileValidationError(errors)
     return transformer_sites
@@ -401,16 +417,22 @@ def generate_grid(
     receiving = []
     auxiliary_inlets = set()
     transformer_plans = []
-    if not profile.radial_overall and not is_m5 and any(
-        cfg._uses_physical_sites or cfg.third_kv is not None for cfg in profile.transformers
+    if (
+        not profile.radial_overall
+        and not is_m5
+        and any(cfg._uses_physical_sites or cfg.third_kv is not None for cfg in profile.transformers)
     ):
         planned_connections = _plan_physical_sites(level_buses, profile.transformers, rng)
     for cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
         hv, lv = cfg.from_kv, cfg.to_kv
         if is_m5:
             connections = select_m5_connections(
-                level_buses[hv], level_buses[lv], slack, fraction=cfg.fraction,
-                units_per_pair=cfg.units_per_site or cfg.parallel_count, rng=rng,
+                level_buses[hv],
+                level_buses[lv],
+                slack,
+                fraction=cfg.fraction,
+                units_per_pair=cfg.units_per_site or cfg.parallel_count,
+                rng=rng,
             )
             district_count = m5_receiving_count(len(level_buses[hv]), cfg.fraction)
             receiving = [start for start, _, _, _ in connections[:district_count]]
@@ -445,16 +467,22 @@ def generate_grid(
     reach_factors = None
     if profile.architecture == GridArchitecture.M3_INTERREGIONAL_RING:
         gateway_sites = {bus.site_id for bus in level_buses[500]}
-        reach_factors = {
-            bus.site_id: 1.0 if bus.site_id in gateway_sites else 2.07 for bus in all_buses
-        }
+        reach_factors = {bus.site_id: 1.0 if bus.site_id in gateway_sites else 2.07 for bus in all_buses}
     sites = place_sites(
-        level_buses, level_cfg_map, feeder_groups, transformer_sites, profile.radial_overall, rng,
+        level_buses,
+        level_cfg_map,
+        feeder_groups,
+        transformer_sites,
+        profile.radial_overall,
+        rng,
         reach_factors=reach_factors,
     )
     if gateway_sites is not None:
         space_m3_gateways(
-            sites, gateway_sites, level_cfg_map[500].line_length_km[0], level_cfg_map[220].line_length_km[1],
+            sites,
+            gateway_sites,
+            level_cfg_map[500].line_length_km[0],
+            level_cfg_map[220].line_length_km[1],
         )
 
     # Пары шин выбираются на основе расположения площадок.
@@ -462,8 +490,14 @@ def generate_grid(
     route_specs = {}
     if is_m5:
         sites, hv_edges, lv_edges, route_specs = plan_m5(
-            level_buses[220], district_lv, sites, origin=slack, receiving=receiving,
-            hv_cfg=level_cfg_map[220], lv_cfg=level_cfg_map[110], rng=rng,
+            level_buses[220],
+            district_lv,
+            sites,
+            origin=slack,
+            receiving=receiving,
+            hv_cfg=level_cfg_map[220],
+            lv_cfg=level_cfg_map[110],
+            rng=rng,
         )
         planned_edges = {220: hv_edges, 110: lv_edges}
     elif is_m1:
@@ -487,15 +521,17 @@ def generate_grid(
         if edges is None:
             edges = []
             for root, group in feeder_groups.get(kv, [(None, buses)]):
-                edges.extend(build_level_topology(
-                    buses=group,
-                    topology=cfg.topology,
-                    ring_density=ring_density,
-                    rng=rng,
-                    sites=sites,
-                    preferred_root=root,
-                    length_km=cfg.line_length_km,
-                ))
+                edges.extend(
+                    build_level_topology(
+                        buses=group,
+                        topology=cfg.topology,
+                        ring_density=ring_density,
+                        rng=rng,
+                        sites=sites,
+                        preferred_root=root,
+                        length_km=cfg.line_length_km,
+                    )
+                )
         if is_m1 and kv == 220:
             route_specs.update((edge, (RouteRole.SUPPLY, None)) for edge in edges)
         if m4_backbone:
@@ -534,14 +570,22 @@ def generate_grid(
         for start, end, route in connections:
             # The 110 kV path next to a transformation site carries loop transfer after an outage.
             regional_bypass = (
-                regional_backbone == 220 and cfg.voltage_kv == 110 and route.role is RouteRole.LOCAL
+                regional_backbone == 220
+                and cfg.voltage_kv == 110
+                and route.role is RouteRole.LOCAL
                 and any(SiteRole.SUBSTATION in sites[bus.site_id].roles for bus in (start, end))
             )
             urban_backbone = is_m1 and cfg.voltage_kv == 110 and route.role is RouteRole.BACKBONE
-            all_lines.append(create_line_from_edge(
-                start, end, cfg, rng=rng, route=route,
-                min_ampacity_ka=.390 if regional_bypass or urban_backbone else None,
-            ))
+            all_lines.append(
+                create_line_from_edge(
+                    start,
+                    end,
+                    cfg,
+                    rng=rng,
+                    route=route,
+                    min_ampacity_ka=0.390 if regional_bypass or urban_backbone else None,
+                )
+            )
     for index, line in enumerate(all_lines, start=1):
         line.circuit_id = index
 
@@ -559,8 +603,12 @@ def generate_grid(
                     passport = choose_transformer_passport(cfg, rng)
                     assert passport is not None
                     group = create_three_winding_transformer(
-                        start, end, third, passport,
-                        star_bus_id=len(all_buses) + 1, equipment_id=equipment_id,
+                        start,
+                        end,
+                        third,
+                        passport,
+                        star_bus_id=len(all_buses) + 1,
+                        equipment_id=equipment_id,
                     )
                     all_buses.append(group.star_bus)
                     all_lines.extend(group.branches)
@@ -570,10 +618,18 @@ def generate_grid(
     contingency_protection = None
     if profile.operating_scenario is not None:
         scenario = apply_nominal_scenario(
-            profile.operating_scenario, all_buses, all_lines, slack, profile._power_scale,
+            profile.operating_scenario,
+            all_buses,
+            all_lines,
+            slack,
+            profile._power_scale,
         )
         reactive_plan = plan_reactive_devices(
-            all_buses, all_lines, slack, radial_transfer=is_m5, urban_supply=is_m1,
+            all_buses,
+            all_lines,
+            slack,
+            radial_transfer=is_m5,
+            urban_supply=is_m1,
         )
         boundary_role = SiteRole.SUPPLY if is_m1 else SiteRole.SUPPORT if is_m5 else SiteRole.INTERTIE
         site = sites[slack.site_id]
@@ -587,6 +643,11 @@ def generate_grid(
                     protected.add(("circuit", line.circuit_id))
         contingency_protection = frozenset(protected)
     return Grid(
-        all_buses, all_lines, sites=sites.values(), routes=routes.values(), operating_scenario=scenario,
-        reactive_plan=reactive_plan, contingency_protection=contingency_protection,
+        all_buses,
+        all_lines,
+        sites=sites.values(),
+        routes=routes.values(),
+        operating_scenario=scenario,
+        reactive_plan=reactive_plan,
+        contingency_protection=contingency_protection,
     )

@@ -45,10 +45,13 @@ def test_rg2_declares_degrees_for_both_radian_columns(tmp_path):
     source = make_bus(1, 110, BusType.VD)
     generator = make_bus(2, 110, BusType.PV)
     consumer = make_bus(3, 10, BusType.PQ)
-    grid = Grid([source, generator, consumer], [
-        Line(source, generator, 1, 2, 0, 0, 1),
-        Line(generator, consumer, 1, 2, 0, 0, 10 / 110),
-    ])
+    grid = Grid(
+        [source, generator, consumer],
+        [
+            Line(source, generator, 1, 2, 0, 0, 1),
+            Line(generator, consumer, 1, 2, 0, 0, 10 / 110),
+        ],
+    )
     out = export_grid_to_rg2(grid, tmp_path / "angles.RG2")
     tables, descriptors = read_rg2(out)
     assert [row["tip"] for row in tables["node"]] == [0, 2, 1]
@@ -59,7 +62,7 @@ def test_rg2_declares_degrees_for_both_radian_columns(tmp_path):
         assert (pi / 6) * field["mash"] == pytest.approx(30)
 
     assert [row["delta"] for row in tables["node"]] == [0, 0, 0]
-    settings, = tables["com_regim"]
+    (settings,) = tables["com_regim"]
     assert settings["dd_max"] == pytest.approx(pi / 2, abs=2e-8)
     assert settings["dd_max"] * (180 / pi) == pytest.approx(90, abs=1e-6)
     # The imaginary component of a transformer ratio is dimensionless.

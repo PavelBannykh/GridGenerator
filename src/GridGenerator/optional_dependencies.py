@@ -1,4 +1,4 @@
-﻿"""Lazy imports and actionable errors for optional GridGenerator dependencies."""
+"""Lazy imports and actionable errors for optional GridGenerator dependencies."""
 
 from importlib import import_module
 from pathlib import Path

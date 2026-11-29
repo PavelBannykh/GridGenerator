@@ -45,7 +45,7 @@ class MetaKitReader:
             return b""
         position = self.packed(stream)
         assert 8 <= position < position + length <= self.data_end
-        return self.data[position:position + length]
+        return self.data[position : position + length]
 
     @staticmethod
     def integers(data, count):
@@ -101,14 +101,14 @@ class MetaKitReader:
                 fields[name] = next(tokens) if delimiter == ":" else parse_view()
             return fields
 
-        root, = self.rows(self.toc, parse_view())
+        (root,) = self.rows(self.toc, parse_view())
         assert not self.toc.read()
         return root
 
 
 def read_rg2(path):
     tables = MetaKitReader(path.read_bytes()).read()
-    info, = tables["info"]
+    (info,) = tables["info"]
     assert info["siga"] == "Rastr_for_Win"
     descriptors = {table["namv"]: table for table in tables["tabl"]}
     required_tables = ("node", "vetv", "com_regim", "polin")
@@ -123,10 +123,7 @@ def read_rg2(path):
     for name in required_tables:
         field_names = {field["name2"]: field["name"] for field in descriptors[name]["fields"]}
         assert len(field_names) == len(descriptors[name]["fields"])
-        data[name] = [
-            {field_names[key]: value for key, value in row.items()}
-            for row in tables[name]
-        ]
+        data[name] = [{field_names[key]: value for key, value in row.items()} for row in tables[name]]
     return data, descriptors
 
 
@@ -166,7 +163,7 @@ def test_native_rg2_preserves_node_and_branch_parameters(tmp_path, monkeypatch):
         assert export_grid_to_rg2(grid, destination) == destination
 
     tables, descriptors = read_rg2(destination)
-    settings, = tables["com_regim"]
+    (settings,) = tables["com_regim"]
     assert tables["polin"] == []
     assert settings["it_max"] > 0
     assert all(isfinite(settings[epsilon]) and settings[epsilon] > 0 for epsilon in ("neb_p", "neb_q"))
@@ -175,8 +172,7 @@ def test_native_rg2_preserves_node_and_branch_parameters(tmp_path, monkeypatch):
         for name in names:
             assert metadata[name]["mash"] == 1e6
             assert metadata[name]["unit"] == "мкСм"
-    node_columns = ("ny", "tip", "uhom", "pn", "qn", "pg", "qg", "qmin",
-                    "qmax", "vzd", "vras", "gsh", "bsh")
+    node_columns = ("ny", "tip", "uhom", "pn", "qn", "pg", "qg", "qmin", "qmax", "vzd", "vras", "gsh", "bsh")
     assert [tuple(row[column] for column in node_columns) for row in tables["node"]] == [
         (10, 0, 110, 0, 0, 0, 0, 0, 0, 112, 112, 0, 0),
         (20, 2, 110, 7, 3, 30, 2, -10, 20, 113, 0, 0, 0),
@@ -212,17 +208,23 @@ def test_native_rg2_honors_explicit_unity_ratio_transformer(tmp_path):
     assert [(labels[row["tip"]], row["ktr"]) for row in tables["vetv"]] == [("ЛЭП", 0), ("Тр-р", 1)]
 
 
-@pytest.mark.parametrize(("length", "lengths"), [
-    (200, (200,)), (550, (100, 100, 100, 100, 100, 50)), (600, (100,) * 6),
-])
+@pytest.mark.parametrize(
+    ("length", "lengths"),
+    [
+        (200, (200,)),
+        (550, (100, 100, 100, 100, 100, 50)),
+        (600, (100,) * 6),
+    ],
+)
 def test_rg2_exports_nominal_sections_and_unloaded_nodes_per_circuit(tmp_path, length, lengths):
     start = make_bus(1, 750, BusType.VD)
     end = make_bus(2**31 - 1, 750, BusType.PQ)
     passport = OVERHEAD_750_KV[0]
     z, y = passport_pi(passport, length, 2e-8)
     circuits = [
-        Line(start, end, z.real, z.imag, y.real, -y.imag, 1.,
-             passport=passport, length_km=length, circuit_id=identifier)
+        Line(
+            start, end, z.real, z.imag, y.real, -y.imag, 1.0, passport=passport, length_km=length, circuit_id=identifier
+        )
         for identifier in (1, 2)
     ]
     grid = Grid([start, end], circuits)
@@ -243,7 +245,7 @@ def test_rg2_exports_nominal_sections_and_unloaded_nodes_per_circuit(tmp_path, l
     segments = tables["vetv"]
     assert len(segments) == 2 * len(lengths)
     for offset in (0, len(lengths)):
-        rows = segments[offset:offset + len(lengths)]
+        rows = segments[offset : offset + len(lengths)]
         assert rows[0]["ip"] == start.id and rows[-1]["iq"] == end.id
         assert [row["iq"] for row in rows[:-1]] == [row["ip"] for row in rows[1:]]
         assert all(row["tip"] == row["sta"] == row["ktr"] == 0 for row in rows)
@@ -251,8 +253,8 @@ def test_rg2_exports_nominal_sections_and_unloaded_nodes_per_circuit(tmp_path, l
             section_z, section_y = passport_pi(passport, distance, 2e-8)
             assert complex(row["r"], row["x"]) == pytest.approx(section_z)
             assert complex(row["g"], -row["b"]) == pytest.approx(section_y)
-    assert {row["iq"] for row in segments[:len(lengths) - 1]}.isdisjoint(
-        row["iq"] for row in segments[len(lengths):-1]
+    assert {row["iq"] for row in segments[: len(lengths) - 1]}.isdisjoint(
+        row["iq"] for row in segments[len(lengths) : -1]
     )
     assert grid.bus_list == [start, end]
     assert grid.line_list == circuits

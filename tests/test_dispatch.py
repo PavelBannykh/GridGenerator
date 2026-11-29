@@ -13,7 +13,11 @@ def _dispatch_grid(maximum_mw):
     plant = Bus(2, 110, BusType.PV, 20, 1, 3, 0, -10, 10, 110, 0, 0)
     line = Line(boundary, plant, 1.2, 2.0, 0, 0, 1)
     scenario = OperatingScenario(
-        boundary.id, (0, 1), (-1, 1), .5, 0,
+        boundary.id,
+        (0, 1),
+        (-1, 1),
+        0.5,
+        0,
         (GeneratorCapability(plant.id, 0, maximum_mw, -10, 10),),
     )
     return Grid([boundary, plant], [line]), plant, scenario

@@ -42,5 +42,5 @@ def test_m3_overhead_circuit_kilometres_match_prespecified_series_band(bus_count
 
     assert set(circuit_km) == {220, 500}
     assert circuit_km[500] > route_km[500]
-    assert .31 <= circuit_km[500] / (circuit_km[500] + circuit_km[220]) <= .38
-    assert .30 <= double_route_count[500] / route_count[500] <= .70
+    assert 0.31 <= circuit_km[500] / (circuit_km[500] + circuit_km[220]) <= 0.38
+    assert 0.30 <= double_route_count[500] / route_count[500] <= 0.70

@@ -26,10 +26,19 @@ from GridGenerator.power_flow import (
 from GridGenerator.rg2_export import export_grid_to_rg2
 from GridGenerator.xlsx_export import export_grid_xlsx
 from GridVisualization._gui_errors import (
-    EXPORT_FORMATS, _missing_dependency_message, format_operation_error, show_startup_error, write_error_log,
+    EXPORT_FORMATS,
+    _missing_dependency_message,
+    format_operation_error,
+    show_startup_error,
+    write_error_log,
 )
 from GridVisualization._presentation import (
-    branch_result_row, bus_result_rows, grid_summary, power_flow_summary, source_result_rows, violation_rows,
+    branch_result_row,
+    bus_result_rows,
+    grid_summary,
+    power_flow_summary,
+    source_result_rows,
+    violation_rows,
 )
 from GridVisualization._widgets import build_ui, replace_rows
 from GridVisualization.grid_visualizer import LAYOUTS as LAYOUT_REGISTRY, compute_layout, draw_grid, network_plot_style
@@ -109,7 +118,9 @@ def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> Gen
             profile_fields = []
             for field, _ in error.errors:
                 if field == "bus_count":
-                    errors.append(f"Для профиля {profile_name} задайте от {profile.min_bus_count} до {MAX_BUSES} узлов.")
+                    errors.append(
+                        f"Для профиля {profile_name} задайте от {profile.min_bus_count} до {MAX_BUSES} узлов."
+                    )
                 elif field == "seed":
                     errors.append(seed_error)
                 else:
@@ -187,12 +198,20 @@ class GridGeneratorApp:
                 self.q_limits_var.get(),
             )
         except ValueError:
-            messagebox.showerror("Проверьте параметры", "Введите положительный конечный коэффициент нагрузки и генерации.", parent=self.root)
+            messagebox.showerror(
+                "Проверьте параметры",
+                "Введите положительный конечный коэффициент нагрузки и генерации.",
+                parent=self.root,
+            )
             return
         self._clear_power_flow("Выполняется расчёт режима…")
         self.notebook.select(self.power_flow_frame)
         self._start_operation(
-            "power_flow", "Расчёт режима через pandapower…", solve_power_flow, self.grid_model, settings,
+            "power_flow",
+            "Расчёт режима через pandapower…",
+            solve_power_flow,
+            self.grid_model,
+            settings,
         )
 
     def _display_power_flow(self, result):
@@ -226,7 +245,9 @@ class GridGeneratorApp:
         self.generate_button.configure(state="disabled" if busy else "normal")
         self.save_button.configure(state="normal" if not busy and self.grid_model is not None else "disabled")
         self.export_button.configure(state="normal" if not busy and self.grid_model is not None else "disabled")
-        self.export_pandapower_button.configure(state="normal" if not busy and self.grid_model is not None else "disabled")
+        self.export_pandapower_button.configure(
+            state="normal" if not busy and self.grid_model is not None else "disabled"
+        )
         self.export_rg2_button.configure(state="normal" if not busy and self.grid_model is not None else "disabled")
         self.solve_button.configure(state="normal" if not busy and self.grid_model is not None else "disabled")
         if busy:
@@ -238,12 +259,17 @@ class GridGeneratorApp:
         if self._closed or self.busy:
             return
         try:
-            settings = parse_settings(self.profile_var.get(), self.buses_var.get(), self.seed_var.get(), self.layout_var.get())
+            settings = parse_settings(
+                self.profile_var.get(), self.buses_var.get(), self.seed_var.get(), self.layout_var.get()
+            )
         except ValueError as error:
             messagebox.showerror("Проверьте параметры", str(error), parent=self.root)
             return
         self._start_operation(
-            "generation", "Генерация сети и расчёт расположения узлов…", self._prepare_grid, settings,
+            "generation",
+            "Генерация сети и расчёт расположения узлов…",
+            self._prepare_grid,
+            settings,
         )
 
     @staticmethod
@@ -331,9 +357,13 @@ class GridGeneratorApp:
 
         # Draw a fresh figure first, preserving the previous result on failure.
         figure = Figure(figsize=self.figure.get_size_inches(), dpi=self.figure.dpi)
-        draw_grid(grid, ax=figure.add_subplot(111), pos=positions,
-                  title=f"{settings.profile_name} · {len(grid.bus_list)} узлов · seed {settings.seed}",
-                  **network_plot_style(len(grid.bus_list)))
+        draw_grid(
+            grid,
+            ax=figure.add_subplot(111),
+            pos=positions,
+            title=f"{settings.profile_name} · {len(grid.bus_list)} узлов · seed {settings.seed}",
+            **network_plot_style(len(grid.bus_list)),
+        )
         # Each toolbar registers callbacks with its figure. Recreate the pair
         # together so pan/zoom still work after subsequent generations.
         canvas = FigureCanvasTkAgg(figure, master=self.plot_frame)
@@ -355,19 +385,23 @@ class GridGeneratorApp:
         self.settings = settings
         self._clear_power_flow()
         replace_rows(self.bus_table, (gui_values(BUS_COLUMNS, bus_values(bus)) for bus in grid.bus_list))
-        replace_rows(self.line_table, (
-            gui_values(BRANCH_COLUMNS, branch_values(number, line))
-            for number, line in enumerate(grid.line_list, 1)
-        ))
+        replace_rows(
+            self.line_table,
+            (gui_values(BRANCH_COLUMNS, branch_values(number, line)) for number, line in enumerate(grid.line_list, 1)),
+        )
         self.summary_var.set(grid_summary(grid))
-        self.status_var.set(f"Сеть {settings.profile_name} создана. Seed: {settings.seed}. Для расчёта откройте вкладку «Расчёт режима».")
+        self.status_var.set(
+            f"Сеть {settings.profile_name} создана. Seed: {settings.seed}. Для расчёта откройте вкладку «Расчёт режима»."
+        )
         self.notebook.select(self.plot_frame)
 
     def save_figure(self):
         if self._closed or self.grid_model is None or self.busy:
             return
         filename = filedialog.asksaveasfilename(
-            parent=self.root, title="Сохранить схему сети", defaultextension=".png",
+            parent=self.root,
+            title="Сохранить схему сети",
+            defaultextension=".png",
             initialfile=f"grid_{self.settings.profile_name}_{self.settings.seed}.png",
             filetypes=[("PNG", "*.png"), ("SVG", "*.svg"), ("PDF", "*.pdf")],
         )
@@ -375,19 +409,29 @@ class GridGeneratorApp:
             return
         axes = self.figure.axes[0]
         view = _FigureView(
-            tuple(self.figure.get_size_inches()), axes.get_position(original=True).bounds,
-            axes.get_xlim(), axes.get_ylim(), axes.get_title(),
+            tuple(self.figure.get_size_inches()),
+            axes.get_position(original=True).bounds,
+            axes.get_xlim(),
+            axes.get_ylim(),
+            axes.get_title(),
         )
         self._start_operation(
-            "figure_export", "Сохранение схемы сети…", _save_figure_snapshot,
-            self.grid_model, self.plot_positions, view, filename,
+            "figure_export",
+            "Сохранение схемы сети…",
+            _save_figure_snapshot,
+            self.grid_model,
+            self.plot_positions,
+            view,
+            filename,
         )
 
     def export_xlsx(self):
         if self._closed or self.grid_model is None or self.busy:
             return
         filename = filedialog.asksaveasfilename(
-            parent=self.root, title="Экспорт узлов и ветвей сети", defaultextension=".xlsx",
+            parent=self.root,
+            title="Экспорт узлов и ветвей сети",
+            defaultextension=".xlsx",
             initialfile=f"grid_{self.settings.profile_name}_{self.settings.seed}.xlsx",
             filetypes=[("Excel (*.xlsx)", "*.xlsx")],
         )
@@ -398,7 +442,9 @@ class GridGeneratorApp:
         if self._closed or self.grid_model is None or self.busy:
             return
         filename = filedialog.asksaveasfilename(
-            parent=self.root, title="Экспорт сети в pandapower JSON", defaultextension=".json",
+            parent=self.root,
+            title="Экспорт сети в pandapower JSON",
+            defaultextension=".json",
             initialfile=f"grid_{self.settings.profile_name}_{self.settings.seed}_pandapower.json",
             filetypes=[("pandapower JSON (*.json)", "*.json")],
         )
@@ -410,7 +456,9 @@ class GridGeneratorApp:
         if self._closed or self.grid_model is None or self.busy:
             return
         filename = filedialog.asksaveasfilename(
-            parent=self.root, title="Экспорт сети в RastrWin", defaultextension=".rg2",
+            parent=self.root,
+            title="Экспорт сети в RastrWin",
+            defaultextension=".rg2",
             initialfile=f"grid_{self.settings.profile_name}_{self.settings.seed}.rg2",
             filetypes=[("RastrWin (*.rg2)", "*.rg2")],
         )
@@ -420,8 +468,11 @@ class GridGeneratorApp:
 
     def _start_export(self, operation, exporter, filename):
         self._start_operation(
-            operation, f"Экспорт исходной сети в {EXPORT_FORMATS[operation]}…",
-            exporter, self.grid_model, filename,
+            operation,
+            f"Экспорт исходной сети в {EXPORT_FORMATS[operation]}…",
+            exporter,
+            self.grid_model,
+            filename,
         )
 
     def close(self):

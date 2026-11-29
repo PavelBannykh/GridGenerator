@@ -56,7 +56,9 @@ def show_startup_error(error, *, log_path=None, message=None):
 def _power_flow_message(error):
     from GridGenerator.optional_dependencies import MissingDependencyError
     from GridGenerator.power_flow import (
-        PowerFlowIncompleteResultError, PowerFlowInvalidVoltageError, PowerFlowNonConvergenceError,
+        PowerFlowIncompleteResultError,
+        PowerFlowInvalidVoltageError,
+        PowerFlowNonConvergenceError,
     )
 
     if isinstance(error, MissingDependencyError):
@@ -74,10 +76,18 @@ def _power_flow_message(error):
     return f"Не удалось рассчитать режим.\n{error}"
 
 
-EXPORT_FORMATS = {"xlsx_export": "XLSX", "pandapower_export": "pandapower JSON", "rg2_export": "RastrWin RG2",
-                  "figure_export": "изображение"}
-_EXPORT_TITLES = {"xlsx_export": "Ошибка экспорта", "pandapower_export": "Ошибка экспорта pandapower",
-                  "rg2_export": "Ошибка экспорта RG2", "figure_export": "Ошибка сохранения"}
+EXPORT_FORMATS = {
+    "xlsx_export": "XLSX",
+    "pandapower_export": "pandapower JSON",
+    "rg2_export": "RastrWin RG2",
+    "figure_export": "изображение",
+}
+_EXPORT_TITLES = {
+    "xlsx_export": "Ошибка экспорта",
+    "pandapower_export": "Ошибка экспорта pandapower",
+    "rg2_export": "Ошибка экспорта RG2",
+    "figure_export": "Ошибка сохранения",
+}
 
 
 def format_operation_error(operation, error):
@@ -85,7 +95,8 @@ def format_operation_error(operation, error):
 
     if operation == "power_flow":
         return (
-            "Ошибка расчёта режима", _power_flow_message(error),
+            "Ошибка расчёта режима",
+            _power_flow_message(error),
             "Ошибка расчёта режима. Исходная сеть сохранена.",
         )
     if operation not in EXPORT_FORMATS:
@@ -97,6 +108,9 @@ def format_operation_error(operation, error):
         message = _missing_dependency_message(error)
     else:
         message = str(error)
-    status = ("Не удалось сохранить XLSX." if operation == "xlsx_export"
-              else f"Не удалось экспортировать сеть в {EXPORT_FORMATS[operation]}.")
+    status = (
+        "Не удалось сохранить XLSX."
+        if operation == "xlsx_export"
+        else f"Не удалось экспортировать сеть в {EXPORT_FORMATS[operation]}."
+    )
     return _EXPORT_TITLES[operation], message, status

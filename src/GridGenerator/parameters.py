@@ -97,7 +97,8 @@ def create_line_from_edge(
 
 
 def choose_transformer_passport(
-    cfg: TransformerConfig, rng: random.Random,
+    cfg: TransformerConfig,
+    rng: random.Random,
 ) -> TransformerPassport | None:
     candidates = cfg.transformer_passports
     if not candidates:
@@ -234,10 +235,7 @@ def assign_generation(
 
     exclude = exclude_ids or set()
 
-    candidates = [
-        b for b in buses
-        if b.type == BusType.PQ and b.id not in exclude
-    ]
+    candidates = [b for b in buses if b.type == BusType.PQ and b.id not in exclude]
     n_gen = max(1, round(level_cfg.gen_fraction * len(buses)))
     n_gen = min(n_gen, len(candidates))
     if n_gen == 0:

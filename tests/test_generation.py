@@ -28,9 +28,7 @@ def test_profiles_produce_connected_electrical_grids(profile_name):
     assert len(grid.bus_list) == 24
     assert len({bus.id for bus in grid.bus_list}) == 24
     assert nx.is_connected(grid.graph)
-    assert {bus.u_nom for bus in grid.bus_list} == {
-        level.voltage_kv for level in profile.voltage_levels
-    }
+    assert {bus.u_nom for bus in grid.bus_list} == {level.voltage_kv for level in profile.voltage_levels}
     assert sum(bus.type is BusType.VD for bus in grid.bus_list) == 1
     for bus in grid.bus_list:
         assert isinstance(bus, Bus)
@@ -74,9 +72,7 @@ def test_generate_grid_preserves_module_random_state(seed):
 def test_concurrent_generation_preserves_seeded_results(monkeypatch):
     profile = get_profile("M4")
     seeds = (42, 101, 42, 101)
-    expected = {
-        seed: snapshot(generate_grid(24, profile, seed=seed)) for seed in (42, 101)
-    }
+    expected = {seed: snapshot(generate_grid(24, profile, seed=seed)) for seed in (42, 101)}
 
     # Every call must reach topology generation before any call draws from its RNG.
     barrier = Barrier(len(seeds), timeout=10)

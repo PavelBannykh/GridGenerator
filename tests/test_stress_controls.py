@@ -16,7 +16,7 @@ def test_fixed_dispatch_exceeds_the_planned_external_p_ceiling(name):
     assert case["passed"], case
     assert case["base"]["admissible"] and case["actual"]["converged"]
     assert case["observed_excess_mw"] > 0
-    assert case["expectation"]["ceiling_reduction_fraction_of_demand"] == .05
+    assert case["expectation"]["ceiling_reduction_fraction_of_demand"] == 0.05
 
 
 @pytest.mark.parametrize("name", ["M4", "M5"])

@@ -175,7 +175,6 @@ class VoltageLevelConfig:
     gen_v_set_pu: Tuple[float, float] = (1.00, 1.05)
     gen_q_limits_pu: Tuple[float, float] = (-0.5, 0.5)
 
-
     line_passports: tuple[LinePassport, ...] = field(default=(), kw_only=True)
 
     def __setstate__(self, state) -> None:
@@ -245,8 +244,11 @@ class TransformerConfig:
         # В сериализованной конфигурации до пункта 13 площадок не было.
         _, values = state
         values = {
-            "site_count": None, "units_per_site": None,
-            "transformer_passports": (), "third_kv": None, **values,
+            "site_count": None,
+            "units_per_site": None,
+            "transformer_passports": (),
+            "third_kv": None,
+            **values,
         }
         for name, value in values.items():
             setattr(self, name, value)
@@ -494,8 +496,10 @@ class GridProfile:
             add(f"{path}.ring_density", _topology_density_error(level.topology, level.ring_density))
 
             for field_name in (
-                "bus_fraction", "parallel_line_fraction",
-                "load_fraction", "gen_fraction",
+                "bus_fraction",
+                "parallel_line_fraction",
+                "load_fraction",
+                "gen_fraction",
             ):
                 value = getattr(level, field_name)
                 reason = _number_error(value, minimum=0, maximum=1)
@@ -507,9 +511,7 @@ class GridProfile:
                         fractions.append(value)
 
             for field_name in ("line_length_km", "line_r0", "gen_v_set_pu"):
-                add(f"{path}.{field_name}", _range_error(
-                    getattr(level, field_name), minimum=0, strict_minimum=True
-                ))
+                add(f"{path}.{field_name}", _range_error(getattr(level, field_name), minimum=0, strict_minimum=True))
             for field_name in ("load_p_mw", "gen_p_mw"):
                 add(f"{path}.{field_name}", _range_error(getattr(level, field_name), minimum=0))
             for field_name in ("line_x0", "line_b0", "gen_q_limits_pu"):
@@ -518,9 +520,7 @@ class GridProfile:
                 isinstance(passport, LinePassport) for passport in level.line_passports
             ):
                 add(f"{path}.line_passports", "Must be a list or tuple of LinePassport records.")
-            add(f"{path}.load_cos_phi", _range_error(
-                level.load_cos_phi, minimum=0, maximum=1, strict_minimum=True
-            ))
+            add(f"{path}.load_cos_phi", _range_error(level.load_cos_phi, minimum=0, maximum=1, strict_minimum=True))
 
         if fractions_are_valid and not any(fractions):
             add("voltage_levels", "The sum of bus_fraction values must be positive.")
@@ -545,22 +545,28 @@ class GridProfile:
         source_kv = max(required_voltages)
         m4_lower_share_valid = True
         if is_m4 and levels_are_valid and voltages == required_voltages and fractions_are_valid:
-            m4_lower_share_valid = any(
-                level.bus_fraction > 0 for level in levels if level.voltage_kv != 750
-            )
+            m4_lower_share_valid = any(level.bus_fraction > 0 for level in levels if level.voltage_kv != 750)
             if not m4_lower_share_valid:
                 add("voltage_levels", "M4 requires a positive bus_fraction at 500 or 330 kV.")
 
         bus_counts = {}
         if (
-            levels_are_valid and fractions_are_valid and any(fractions)
-            and isinstance(bus_count, int) and not isinstance(bus_count, bool)
+            levels_are_valid
+            and fractions_are_valid
+            and any(fractions)
+            and isinstance(bus_count, int)
+            and not isinstance(bus_count, bool)
             and bus_count >= self.min_bus_count
             and m4_lower_share_valid
         ):
-            if self.architecture not in (
-                GridArchitecture.M4_EHV_INTERCONNECT, GridArchitecture.M5_LONG_RADIAL,
-            ) or voltages == required_voltages:
+            if (
+                self.architecture
+                not in (
+                    GridArchitecture.M4_EHV_INTERCONNECT,
+                    GridArchitecture.M5_LONG_RADIAL,
+                )
+                or voltages == required_voltages
+            ):
                 bus_counts = self._bus_counts(bus_count)
 
         if self.architecture is not None:
@@ -647,9 +653,7 @@ class GridProfile:
                     if transformer.count_per_node != 1:
                         add(f"{path}.count_per_node", "A complete transformer connects one bus per winding.")
 
-                add(f"{path}.r_ohm", _range_error(
-                    transformer.r_ohm, minimum=0, strict_minimum=True
-                ))
+                add(f"{path}.r_ohm", _range_error(transformer.r_ohm, minimum=0, strict_minimum=True))
                 add(f"{path}.x_ohm", _range_error(transformer.x_ohm))
                 fraction_error = _number_error(transformer.fraction, minimum=0, maximum=1)
                 add(f"{path}.fraction", fraction_error)
@@ -681,9 +685,7 @@ class GridProfile:
                         lv_count = bus_counts[transformer.to_kv]
                         if has_third:
                             lv_count = min(lv_count, bus_counts[transformer.third_kv])
-                        selected, sites = transformer._physical_counts(
-                            hv_count, lv_count, self.radial_overall
-                        )
+                        selected, sites = transformer._physical_counts(hv_count, lv_count, self.radial_overall)
                         if self.radial_overall and sites != selected:
                             add(f"{path}.site_count", f"Radial profile requires {selected} sites.")
                         elif sites > min(selected, lv_count):
@@ -692,10 +694,7 @@ class GridProfile:
                                 f"At most {min(selected, lv_count)} sites are possible with "
                                 f"{selected} selected high-side buses and {lv_count} low-side buses.",
                             )
-                        elif (
-                            transformer.units_per_site is not None
-                            and transformer.units_per_site * sites < selected
-                        ):
+                        elif transformer.units_per_site is not None and transformer.units_per_site * sites < selected:
                             minimum = (selected + sites - 1) // sites
                             add(
                                 f"{path}.units_per_site",
@@ -714,9 +713,7 @@ class GridProfile:
                         names = ", ".join(f"{voltage:g} kV" for voltage in isolated)
                         add("transformers", f"Isolated voltage levels: {names}.")
                     else:
-                        groups = " | ".join(
-                            "/".join(f"{voltage:g}" for voltage in group) for group in components
-                        )
+                        groups = " | ".join("/".join(f"{voltage:g}" for voltage in group) for group in components)
                         add(
                             "transformers",
                             f"Voltage levels must be connected. Separate groups (kV): {groups}.",

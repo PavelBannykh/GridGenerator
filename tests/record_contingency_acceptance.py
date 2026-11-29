@@ -50,20 +50,31 @@ def record_flow(result, voltages):
     currents = []
     for line in mapping.line_to_pp:
         flow = result.branch(line)
-        currents.append(dict(
-            circuit_id=line.circuit_id, equipment_id=line.equipment_id, winding_index=line.winding_index,
-            terminal_current_ka=[flow.i_start, flow.i_end], section_peak_ka=flow.i_section_max,
-            loading_percent=flow.loading_percent,
-        ))
+        currents.append(
+            dict(
+                circuit_id=line.circuit_id,
+                equipment_id=line.equipment_id,
+                winding_index=line.winding_index,
+                terminal_current_ka=[flow.i_start, flow.i_end],
+                section_peak_ka=flow.i_section_max,
+                loading_percent=flow.loading_percent,
+            )
+        )
     return {
         "admissible": result.admissible,
         "iterations": result.iterations,
         "requested_load_mw": float((net.load.p_mw * net.load.scaling).sum()),
         "requested_load_mvar": float((net.load.q_mvar * net.load.scaling).sum()),
         "voltage_pu": voltages,
-        "boundary": [dict(bus_id=mapping.pp_to_bus[row.bus].id, p_mw=float(net.res_ext_grid.at[i, "p_mw"]),
-                          q_mvar=float(net.res_ext_grid.at[i, "q_mvar"]))
-                     for i, row in net.ext_grid.iterrows() if row.in_service],
+        "boundary": [
+            dict(
+                bus_id=mapping.pp_to_bus[row.bus].id,
+                p_mw=float(net.res_ext_grid.at[i, "p_mw"]),
+                q_mvar=float(net.res_ext_grid.at[i, "q_mvar"]),
+            )
+            for i, row in net.ext_grid.iterrows()
+            if row.in_service
+        ],
         "active_balance": {**asdict(balance), "residual_mw": balance.residual_mw},
         "reactive_controls": asdict(result.reactive) if result.reactive is not None else None,
         "worst_loading": thermal_extents(result),
@@ -75,13 +86,18 @@ def record_flow(result, voltages):
 def record_outage(outage):
     case = outage.case
     data = {
-        "key": case.key, "protected": case.protected,
+        "key": case.key,
+        "protected": case.protected,
         "expected_unserved_bus_ids": case.expected_unserved_bus_ids,
-        "affected_bus_ids": case.affected_bus_ids, "affected_site_ids": case.affected_site_ids,
-        "requested_load_mw": outage.requested_load_mw, "served_load_mw": outage.served_load_mw,
-        "unserved_load_mw": outage.unserved_load_mw, "unserved_bus_ids": outage.unserved_bus_ids,
+        "affected_bus_ids": case.affected_bus_ids,
+        "affected_site_ids": case.affected_site_ids,
+        "requested_load_mw": outage.requested_load_mw,
+        "served_load_mw": outage.served_load_mw,
+        "unserved_load_mw": outage.unserved_load_mw,
+        "unserved_bus_ids": outage.unserved_bus_ids,
         "matches_expected_outage": outage.matches_expected_outage,
-        "accepted": outage.accepted, "converged": outage.converged,
+        "accepted": outage.accepted,
+        "converged": outage.converged,
     }
     if outage.error is not None:
         return {**data, "error_type": type(outage.error).__name__, "detail": str(outage.error)}
@@ -91,25 +107,30 @@ def record_outage(outage):
 def record_study(grid, settings):
     study = study_contingencies(grid, settings)
     rows = [record_outage(outage) for outage in study.results]
-    groups = {"protected": [c for c in rows if c["protected"]],
-              "diagnostic": [c for c in rows if not c["protected"]]}
+    groups = {"protected": [c for c in rows if c["protected"]], "diagnostic": [c for c in rows if not c["protected"]]}
     counts = {
-        label: dict(total=len(cases), converged=sum(c["converged"] for c in cases),
-                    accepted=sum(c["accepted"] for c in cases),
-                    matches_expected=sum(c["matches_expected_outage"] for c in cases),
-                    by_violation_code=dict(Counter(
-                        code for c in cases for code in sorted({issue["code"] for issue in c.get("violations", ())})
-                    )))
+        label: dict(
+            total=len(cases),
+            converged=sum(c["converged"] for c in cases),
+            accepted=sum(c["accepted"] for c in cases),
+            matches_expected=sum(c["matches_expected_outage"] for c in cases),
+            by_violation_code=dict(
+                Counter(code for c in cases for code in sorted({issue["code"] for issue in c.get("violations", ())}))
+            ),
+        )
         for label, cases in groups.items()
     }
     star_buses = {group.star_bus for group in grid.transformer_groups.values()}
     nominal_voltage = [
         (bus.id, float(study.base.net.res_bus.at[i, "vm_pu"]))
-        for i, bus in study.base.mapping.pp_to_bus.items() if bus not in star_buses
+        for i, bus in study.base.mapping.pp_to_bus.items()
+        if bus not in star_buses
     ]
     return {
-        "base": record_flow(study.base, nominal_voltage), "settings": asdict(settings),
-        "counts": counts, "outages": rows,
+        "base": record_flow(study.base, nominal_voltage),
+        "settings": asdict(settings),
+        "counts": counts,
+        "outages": rows,
     }
 
 
@@ -124,8 +145,15 @@ def record_regional(job):
     )
     result = record_study(grid, settings)
     print(name, count, seed, result["counts"], flush=True)
-    return dict(profile=name, bus_count=count, seed=seed, raw_load_mw=installed_demand_mw,
-                reference_load_mw=reference_mw, scenario=asdict(grid.operating_scenario), **result)
+    return dict(
+        profile=name,
+        bus_count=count,
+        seed=seed,
+        raw_load_mw=installed_demand_mw,
+        reference_load_mw=reference_mw,
+        scenario=asdict(grid.operating_scenario),
+        **result,
+    )
 
 
 def diagnostic_grid():
@@ -137,16 +165,29 @@ def diagnostic_grid():
     for bus, site in ((source, 1), (high, 2), (middle, 2), (low, 2), (tail, 3)):
         bus.site_id = site
     passport = OVERHEAD_220_KV[0]
-    length_km = 12.
+    length_km = 12.0
     z, y = passport_pi(passport, length_km)
     lines = [
-        Line(source, end, z.real, z.imag, y.real, -y.imag, 1., circuit_id=circuit_id,
-             route_id=route_id, length_km=length_km, passport=passport)
+        Line(
+            source,
+            end,
+            z.real,
+            z.imag,
+            y.real,
+            -y.imag,
+            1.0,
+            circuit_id=circuit_id,
+            route_id=route_id,
+            length_km=length_km,
+            passport=passport,
+        )
         for end, circuit_id, route_id in ((high, 1, 10), (high, 2, 10), (tail, 3, 11))
     ]
-    scenario = OperatingScenario(source.id, (0., 1.10), (-1., 1.), 1., 0.)
+    scenario = OperatingScenario(source.id, (0.0, 1.10), (-1.0, 1.0), 1.0, 0.0)
     grid = Grid(
-        [source, high, middle, low, tail], lines, operating_scenario=scenario,
+        [source, high, middle, low, tail],
+        lines,
+        operating_scenario=scenario,
         contingency_protection=frozenset({("circuit", 1), ("circuit", 2)}),
     )
     grid.add_three_winding_transformer(high, middle, low, THREE_WINDING_220_110_11, equipment_id=1)
@@ -157,11 +198,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--case", action="append", nargs=3, metavar=("PROFILE", "BUSES", "SEED"),
-                        help="Run only specified cases. Repeat for several networks.")
-    parser.add_argument("--output", type=Path, default=ROOT / "tests" / "baselines" / "contingency_acceptance_22.json.gz")
-    parser.add_argument("--reference-load", type=Path, metavar="POINT_21_JSON",
-                        help="Use each matching nominal case's absolute requested load in MW")
+    parser.add_argument(
+        "--case",
+        action="append",
+        nargs=3,
+        metavar=("PROFILE", "BUSES", "SEED"),
+        help="Run only specified cases. Repeat for several networks.",
+    )
+    parser.add_argument(
+        "--output", type=Path, default=ROOT / "tests" / "baselines" / "contingency_acceptance_22.json.gz"
+    )
+    parser.add_argument(
+        "--reference-load",
+        type=Path,
+        metavar="POINT_21_JSON",
+        help="Use each matching nominal case's absolute requested load in MW",
+    )
     args = parser.parse_args()
     scope = ("src", "tests/record_contingency_acceptance.py")
     report = {
@@ -171,8 +223,13 @@ def main():
             "dirty": bool(subprocess.check_output(("git", "status", "--porcelain", "--", *scope), cwd=ROOT)),
             "dirty_scope": scope,
         },
-        "environment": dict(platform=platform.platform(), python=platform.python_version(),
-                            pandapower=pp.__version__, numpy=np.__version__, scipy=scipy.__version__),
+        "environment": dict(
+            platform=platform.platform(),
+            python=platform.python_version(),
+            pandapower=pp.__version__,
+            numpy=np.__version__,
+            scipy=scipy.__version__,
+        ),
     }
     reference_loads = {}
     if args.reference_load is not None:
@@ -180,12 +237,17 @@ def main():
             prior = json.load(source)
         reference_loads = {
             (series["profile"], series["bus_count"], case["seed"]): case["dispatch"]["requested_load_mw"]
-            for series in prior["series"] if series["load_scale"] == 1
-            for case in series["cases"] if "dispatch" in case
+            for series in prior["series"]
+            if series["load_scale"] == 1
+            for case in series["cases"]
+            if "dispatch" in case
         }
         report["reference_load"] = dict(report=args.reference_load.name, source=prior["source"])
-    job_keys = ([(name, int(count), int(seed)) for name, count, seed in args.case] if args.case else
-                [(name, count, args.seed) for name in ("M2", "M3") for count in (24, 48)])
+    job_keys = (
+        [(name, int(count), int(seed)) for name, count, seed in args.case]
+        if args.case
+        else [(name, count, args.seed) for name in ("M2", "M3") for count in (24, 48)]
+    )
     jobs = [(*key, reference_loads[key] if args.reference_load is not None else None) for key in job_keys]
     with ProcessPoolExecutor(max_workers=args.workers) as workers:
         report["regional_studies"] = list(workers.map(record_regional, jobs))

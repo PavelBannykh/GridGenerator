@@ -43,8 +43,18 @@ BRANCH_COLUMNS = (
 
 def bus_values(bus: Bus) -> tuple:
     return (
-        bus.id, bus.type.name, bus.u_nom, bus.p_load, bus.q_load, bus.p_gen, bus.q_gen,
-        bus.q_min, bus.q_max, bus.v_inst, bus.g_sh, bus.b_sh,
+        bus.id,
+        bus.type.name,
+        bus.u_nom,
+        bus.p_load,
+        bus.q_load,
+        bus.p_gen,
+        bus.q_gen,
+        bus.q_min,
+        bus.q_max,
+        bus.v_inst,
+        bus.g_sh,
+        bus.b_sh,
     )
 
 

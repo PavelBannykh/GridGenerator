@@ -14,21 +14,23 @@ def test_bus_preserves_positional_input_and_snapshots_slot_fields():
 
     assert is_dataclass(bus)
     assert not hasattr(bus, "__dict__")
-    assert snapshot(Grid([bus], []))["buses"] == [{
-        "id": 1,
-        "u_nom": 110.0,
-        "type": "PQ",
-        "p_load": 3.0,
-        "q_load": 4.0,
-        "p_gen": 0.0,
-        "q_gen": 0.0,
-        "q_min": -1.0,
-        "q_max": 1.0,
-        "v_inst": 110.0,
-        "g_sh": 0.0,
-        "b_sh": 0.0,
-        "site_id": 17,
-    }]
+    assert snapshot(Grid([bus], []))["buses"] == [
+        {
+            "id": 1,
+            "u_nom": 110.0,
+            "type": "PQ",
+            "p_load": 3.0,
+            "q_load": 4.0,
+            "p_gen": 0.0,
+            "q_gen": 0.0,
+            "q_min": -1.0,
+            "q_max": 1.0,
+            "v_inst": 110.0,
+            "g_sh": 0.0,
+            "b_sh": 0.0,
+            "site_id": 17,
+        }
+    ]
 
 
 def test_two_routes_between_the_same_endpoints_keep_independent_circuits():
@@ -42,7 +44,9 @@ def test_two_routes_between_the_same_endpoints_keep_independent_circuits():
     grid = Grid([start, end], lines)
 
     assert [(row["route_id"], row["circuit_id"]) for row in snapshot(grid)["lines"]] == [
-        (11, 101), (11, 102), (12, 103),
+        (11, 101),
+        (11, 102),
+        (12, 103),
     ]
     assert grid.connected_lines(start) == lines
     assert grid.connected_lines(end) == lines
@@ -50,9 +54,11 @@ def test_two_routes_between_the_same_endpoints_keep_independent_circuits():
 
 
 def test_generated_parallel_circuits_share_routes_but_keep_unique_ids():
-    profile = GridProfile(voltage_levels=[
-        VoltageLevelConfig(voltage_kv=110, topology=Topology.RING, parallel_line_fraction=1.0),
-    ])
+    profile = GridProfile(
+        voltage_levels=[
+            VoltageLevelConfig(voltage_kv=110, topology=Topology.RING, parallel_line_fraction=1.0),
+        ]
+    )
     grid = generate_grid(6, profile, seed=42)
 
     assert len({bus.site_id for bus in grid.bus_list}) == 6

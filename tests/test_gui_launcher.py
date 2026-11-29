@@ -45,8 +45,10 @@ def test_launcher_reports_startup_failure(monkeypatch):
     monkeypatch.setattr(launcher, "_preferred_python", lambda: Path(sys.executable))
     monkeypatch.setattr(sys, "path", list(sys.path))
     gui = ModuleType("GridVisualization.gui")
+
     def fail(*, log_path):
         raise ImportError("Missing GUI dependency")
+
     gui.main = fail
     monkeypatch.setitem(sys.modules, "GridVisualization.gui", gui)
     errors = []

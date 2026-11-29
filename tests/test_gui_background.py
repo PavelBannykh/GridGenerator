@@ -15,8 +15,14 @@ from test_gui import app, finish_generation, generated_app, tk_root
 from test_rg2_export import read_rg2
 
 
-_BUTTONS = ("generate_button", "save_button", "export_button", "export_rg2_button",
-            "export_pandapower_button", "solve_button")
+_BUTTONS = (
+    "generate_button",
+    "save_button",
+    "export_button",
+    "export_rg2_button",
+    "export_pandapower_button",
+    "solve_button",
+)
 
 
 def assert_buttons(app, state):
@@ -27,7 +33,7 @@ def wait_for(root, predicate):
     deadline = time.monotonic() + 12
     while not predicate() and time.monotonic() < deadline:
         root.update()
-        time.sleep(.005)
+        time.sleep(0.005)
     assert predicate(), "The expected Tk event did not arrive"
 
 
@@ -82,15 +88,19 @@ def test_tk_stays_responsive_during_real_xlsx_write(generated_app, monkeypatch, 
         workbook.close()
 
 
-@pytest.mark.parametrize(("operation", "backend", "suffix"), [
-    ("generate", "generate_grid", None),
-    ("calculate_power_flow", "solve_power_flow", None),
-    ("save_figure", "_save_figure_snapshot", ".png"),
-    ("export_rg2", "export_grid_to_rg2", ".rg2"),
-    ("export_pandapower", "export_grid_pandapower", ".json"),
-])
-def test_other_background_operations_share_buttons_and_tk_dispatch(generated_app, monkeypatch, tmp_path,
-                                                                operation, backend, suffix):
+@pytest.mark.parametrize(
+    ("operation", "backend", "suffix"),
+    [
+        ("generate", "generate_grid", None),
+        ("calculate_power_flow", "solve_power_flow", None),
+        ("save_figure", "_save_figure_snapshot", ".png"),
+        ("export_rg2", "export_grid_to_rg2", ".rg2"),
+        ("export_pandapower", "export_grid_pandapower", ".json"),
+    ],
+)
+def test_other_background_operations_share_buttons_and_tk_dispatch(
+    generated_app, monkeypatch, tmp_path, operation, backend, suffix
+):
     app = generated_app
     app.profile_var.set("simple_110")
     app.generate()

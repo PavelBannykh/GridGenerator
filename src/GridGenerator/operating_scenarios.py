@@ -1,4 +1,4 @@
-﻿"""Profile-level operating rules and generated physical boundary metadata."""
+"""Profile-level operating rules and generated physical boundary metadata."""
 
 from __future__ import annotations
 
@@ -64,21 +64,25 @@ class OperatingScenario:
     contingency_voltage_pu: tuple[float, float] = (0.90, 1.10)
 
 
-M1_SCENARIO = ScenarioConfig((0., .60), (-.20, .30), .35, .05, .56, .042, .96)
-M2_SCENARIO = ScenarioConfig((-.25, .40), (-.20, .30), .16, .02, .56, .041, .96)
-M3_SCENARIO = ScenarioConfig((-.35, .35), (-.25, .25), .13, .01, .58, .044, .96)
-M4_SCENARIO = ScenarioConfig((-.40, .40), (-.25, .25), .10, .01, .57, .044, .96)
-M5_SCENARIO = ScenarioConfig((.80, 1.10), (-.20, .45), 1., .05, .56, .095, .96)
-DISTRIBUTION_SCENARIO = ScenarioConfig((.80, 1.10), (-.20, .45), .97, .10, .66, .048, .97)
-SIMPLE_SCENARIO = ScenarioConfig((.80, 1.10), (-.20, .45), .96, .06, .57, .048, .97)
+M1_SCENARIO = ScenarioConfig((0.0, 0.60), (-0.20, 0.30), 0.35, 0.05, 0.56, 0.042, 0.96)
+M2_SCENARIO = ScenarioConfig((-0.25, 0.40), (-0.20, 0.30), 0.16, 0.02, 0.56, 0.041, 0.96)
+M3_SCENARIO = ScenarioConfig((-0.35, 0.35), (-0.25, 0.25), 0.13, 0.01, 0.58, 0.044, 0.96)
+M4_SCENARIO = ScenarioConfig((-0.40, 0.40), (-0.25, 0.25), 0.10, 0.01, 0.57, 0.044, 0.96)
+M5_SCENARIO = ScenarioConfig((0.80, 1.10), (-0.20, 0.45), 1.0, 0.05, 0.56, 0.095, 0.96)
+DISTRIBUTION_SCENARIO = ScenarioConfig((0.80, 1.10), (-0.20, 0.45), 0.97, 0.10, 0.66, 0.048, 0.97)
+SIMPLE_SCENARIO = ScenarioConfig((0.80, 1.10), (-0.20, 0.45), 0.96, 0.06, 0.57, 0.048, 0.97)
 
 
 def _parallel(left: float, right: float) -> float:
-    return left * (right / (left + right)) if left + right else 0.
+    return left * (right / (left + right)) if left + right else 0.0
 
 
 def _nominal_load_multiplier(
-    config: ScenarioConfig, buses: Sequence[Bus], lines: Sequence[Line], boundary: Bus, scale: float,
+    config: ScenarioConfig,
+    buses: Sequence[Bus],
+    lines: Sequence[Line],
+    boundary: Bus,
+    scale: float,
 ) -> float:
     """Derate regional demand against the coincident equipment and drop budget."""
     path_graph = nx.Graph()
@@ -101,7 +105,9 @@ def _nominal_load_multiplier(
 
     tan_phi = sqrt(1 / config.nominal_power_factor**2 - 1)
     predecessors, distance = nx.dijkstra_predecessor_and_distance(
-        path_graph, boundary, weight=lambda _, __, edge: max(edge["x"], 1e-15),
+        path_graph,
+        boundary,
+        weight=lambda _, __, edge: max(edge["x"], 1e-15),
     )
     by_distance = sorted(distance, key=distance.__getitem__)
     parent = {bus: predecessors[bus][0] for bus in by_distance[1:]}
@@ -109,25 +115,31 @@ def _nominal_load_multiplier(
     for bus in reversed(by_distance[1:]):
         transfer[parent[bus]] += transfer[bus]
 
-    asset_limit = 1.
-    drop = {boundary: 0.}
+    asset_limit = 1.0
+    drop = {boundary: 0.0}
     for bus in by_distance[1:]:
         start = parent[bus]
         edge = path_graph[start][bus]
         mw = transfer[bus]
         if mw:
-            asset_limit = min(asset_limit, config.equipment_utilization * config.nominal_power_factor * edge["rating"] / mw)
+            asset_limit = min(
+                asset_limit, config.equipment_utilization * config.nominal_power_factor * edge["rating"] / mw
+            )
         drop[bus] = drop[start] + (edge["r"] + tan_phi * edge["x"]) * mw
-    max_drop = max((drop[bus] for bus in by_distance if bus.p_load > 0), default=0.)
-    voltage_limit = config.voltage_drop_budget / max_drop if max_drop else 1.
-    return min(1., asset_limit, voltage_limit)
+    max_drop = max((drop[bus] for bus in by_distance if bus.p_load > 0), default=0.0)
+    voltage_limit = config.voltage_drop_budget / max_drop if max_drop else 1.0
+    return min(1.0, asset_limit, voltage_limit)
 
 
 def apply_nominal_scenario(
-    config: ScenarioConfig, buses: Sequence[Bus], lines: Sequence[Line], boundary: Bus, scale: float,
+    config: ScenarioConfig,
+    buses: Sequence[Bus],
+    lines: Sequence[Line],
+    boundary: Bus,
+    scale: float,
 ) -> OperatingScenario:
     """Size scheduled demand before solving and set the local station dispatch."""
-    load_multiplier = _nominal_load_multiplier(config, buses, lines, boundary, scale) if scale else 1.
+    load_multiplier = _nominal_load_multiplier(config, buses, lines, boundary, scale) if scale else 1.0
     tan_phi = sqrt(1 / config.nominal_power_factor**2 - 1)
     for bus in buses:
         bus.p_load *= load_multiplier
@@ -136,14 +148,18 @@ def apply_nominal_scenario(
     total_load = sum(bus.p_load for bus in buses)
     participants = [bus for bus in buses if bus.p_gen > 0]
     available = sum(bus.p_gen for bus in participants)
-    local_target = min(available, max(0., (1. - config.target_external_p_ratio) * total_load))
+    local_target = min(available, max(0.0, (1.0 - config.target_external_p_ratio) * total_load))
     generators = []
     for bus in participants:
         p_max = bus.p_gen
         bus.p_gen = local_target * p_max / available
-        generators.append(GeneratorCapability(bus.id, 0., p_max, bus.q_min, bus.q_max))
+        generators.append(GeneratorCapability(bus.id, 0.0, p_max, bus.q_min, bus.q_max))
 
     return OperatingScenario(
-        boundary.id, config.external_p_ratio, config.external_q_ratio,
-        config.target_external_p_ratio, config.target_external_q_ratio, tuple(generators),
+        boundary.id,
+        config.external_p_ratio,
+        config.external_q_ratio,
+        config.target_external_p_ratio,
+        config.target_external_q_ratio,
+        tuple(generators),
     )

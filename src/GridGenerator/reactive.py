@@ -26,8 +26,10 @@ class ReactorBank:
         if not isfinite(self.step_mvar) or self.step_mvar <= 0:
             raise ValueError("A reactor step must have a positive finite Mvar rating")
         if not (
-            type(self.max_steps) is int and type(self.initial_steps) is int
-            and 0 <= self.initial_steps <= self.max_steps and self.max_steps > 0
+            type(self.max_steps) is int
+            and type(self.initial_steps) is int
+            and 0 <= self.initial_steps <= self.max_steps
+            and self.max_steps > 0
         ):
             raise ValueError("Invalid reactor step limits or initial step")
 
@@ -45,8 +47,10 @@ class CapacitorBank:
         if not isfinite(self.step_mvar) or self.step_mvar <= 0:
             raise ValueError("A capacitor step must have a positive finite Mvar rating")
         if not (
-            type(self.max_steps) is int and type(self.initial_steps) is int
-            and 0 <= self.initial_steps <= self.max_steps and self.max_steps > 0
+            type(self.max_steps) is int
+            and type(self.initial_steps) is int
+            and 0 <= self.initial_steps <= self.max_steps
+            and self.max_steps > 0
         ):
             raise ValueError("Invalid capacitor step limits or initial step")
 
@@ -75,7 +79,8 @@ class TapChanger:
         if not (
             self.min_position <= self.neutral <= self.max_position
             and self.min_position <= self.initial_position <= self.max_position
-            and isfinite(self.step_percent) and 0 < self.step_percent
+            and isfinite(self.step_percent)
+            and 0 < self.step_percent
             and (self.neutral - self.min_position) * self.step_percent < 100
         ):
             raise ValueError("Invalid tap changer range or initial position")
@@ -89,7 +94,9 @@ class ReactivePlan:
 
     def __post_init__(self):
         for name, identifying_field in (
-            ("reactors", "bus_id"), ("tap_changers", "equipment_id"), ("capacitors", "bus_id"),
+            ("reactors", "bus_id"),
+            ("tap_changers", "equipment_id"),
+            ("capacitors", "bus_id"),
         ):
             devices = tuple(getattr(self, name))
             if len({getattr(device, identifying_field) for device in devices}) != len(devices):
@@ -97,12 +104,16 @@ class ReactivePlan:
             object.__setattr__(self, name, devices)
 
 
-_BANK_STEPS_MVAR = {110: 2.5, 220: 5., 330: 10., 500: 15., 750: 22.}
+_BANK_STEPS_MVAR = {110: 2.5, 220: 5.0, 330: 10.0, 500: 15.0, 750: 22.0}
 
 
 def plan_reactive_devices(
-    buses: Sequence[Bus], lines: Sequence[Line], boundary: Bus, *,
-    radial_transfer: bool = False, urban_supply: bool = False,
+    buses: Sequence[Bus],
+    lines: Sequence[Line],
+    boundary: Bus,
+    *,
+    radial_transfer: bool = False,
+    urban_supply: bool = False,
 ) -> ReactivePlan:
     """Size sectionalized shunts from each circuit's local charging contribution."""
     from GridGenerator.line_equivalents import line_pi_parameters
@@ -119,14 +130,21 @@ def plan_reactive_devices(
                 if nominal >= 110 and line.winding_index in (None, 1):
                     step = 1.25 if nominal >= 330 else 1.5
                     taps[line.equipment_id] = TapChanger(
-                        line.equipment_id, "lv", 0, -8, 8, step, 0, line.winding_index,
+                        line.equipment_id,
+                        "lv",
+                        0,
+                        -8,
+                        8,
+                        step,
+                        0,
+                        line.winding_index,
                     )
             continue
         nominal = line.start_bus.u_nom
         if nominal not in _BANK_STEPS_MVAR:
             continue
         _, shunt = line_pi_parameters(line)
-        terminal_charge = max(0., shunt.imag) * nominal**2 / 2
+        terminal_charge = max(0.0, shunt.imag) * nominal**2 / 2
         charging[line.start_bus] += terminal_charge
         charging[line.end_bus] += terminal_charge
 
@@ -143,17 +161,17 @@ def plan_reactive_devices(
         if step is None or (charge < step / 2 and bus is not boundary):
             continue
         # Spare steps allow correction of local voltage and cumulative Q errors.
-        reserve = max(3 * step, charge * .28)
+        reserve = max(3 * step, charge * 0.28)
         if bus is boundary:
-            reserve += total_charging * .06
+            reserve += total_charging * 0.06
         maximum = ceil((charge + reserve) / step)
-        participation = .96 if not radial_transfer or bus is boundary else .67
-        nominal = max(0., participation * charge - bus.q_load)
+        participation = 0.96 if not radial_transfer or bus is boundary else 0.67
+        nominal = max(0.0, participation * charge - bus.q_load)
         reactors.append(ReactorBank(bus.id, step, maximum, min(maximum, round(nominal / step))))
     if urban_supply:
         # The 220 kV inlet provides sectionalized capacitive reserve when the
         # urban ring transfers power through a longer path after an outage.
-        available_q = max(15., .12 * sum(bus.p_load for bus in buses))
-        steps = ceil(available_q / 5.)
-        capacitors.append(CapacitorBank(boundary.id, 5., steps, steps))
+        available_q = max(15.0, 0.12 * sum(bus.p_load for bus in buses))
+        steps = ceil(available_q / 5.0)
+        capacitors.append(CapacitorBank(boundary.id, 5.0, steps, steps))
     return ReactivePlan(tuple(reactors), tuple(taps.values()), tuple(capacitors))

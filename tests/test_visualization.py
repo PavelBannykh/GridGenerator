@@ -32,8 +32,10 @@ def test_precomputed_positions_skip_layout(monkeypatch):
     profile = GridProfile(voltage_levels=[VoltageLevelConfig(voltage_kv=110)])
     grid = generate_grid(4, profile, seed=42)
     positions = {bus: (index % 2, index // 2) for index, bus in enumerate(grid.bus_list)}
+
     def fail_if_called(*args, **kwargs):
         raise AssertionError("Layout should not be recomputed")
+
     monkeypatch.setattr("GridVisualization.grid_visualizer._compute_layout", fail_if_called)
     fig, ax = draw_grid(grid, pos=positions)
     try:

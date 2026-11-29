@@ -11,16 +11,19 @@ from GridGenerator import (
 
 
 def _pair_branches(grid, hv_kv, lv_kv):
-    return [
-        line for line in grid.line_list
-        if (line.start_bus.u_nom, line.end_bus.u_nom) == (hv_kv, lv_kv)
-    ]
+    return [line for line in grid.line_list if (line.start_bus.u_nom, line.end_bus.u_nom) == (hv_kv, lv_kv)]
 
 
 @pytest.mark.parametrize("radial_overall", [False, True])
-@pytest.mark.parametrize(("fraction", "selected"), [
-    (0.0, 1), (0.25, 2), (0.35, 4), (0.5, 5),
-])
+@pytest.mark.parametrize(
+    ("fraction", "selected"),
+    [
+        (0.0, 1),
+        (0.25, 2),
+        (0.35, 4),
+        (0.5, 5),
+    ],
+)
 def test_fraction_selects_hv_buses_and_preserves_connectivity(radial_overall, fraction, selected):
     profile = GridProfile(
         voltage_levels=[
@@ -43,11 +46,14 @@ def test_fraction_selects_hv_buses_and_preserves_connectivity(radial_overall, fr
 
 
 @pytest.mark.parametrize("seed", [42, 1, 7])
-@pytest.mark.parametrize(("name", "hv", "lv", "total_hv", "selected"), [
-    ("M2", 220, 110, 6, 5),
-    ("M4", 500, 330, 9, 6),
-    ("M5", 220, 110, 8, 4),
-])
+@pytest.mark.parametrize(
+    ("name", "hv", "lv", "total_hv", "selected"),
+    [
+        ("M2", 220, 110, 6, 5),
+        ("M4", 500, 330, 9, 6),
+        ("M5", 220, 110, 8, 4),
+    ],
+)
 def test_catalog_selects_the_expected_number_of_hv_buses(name, hv, lv, total_hv, selected, seed):
     grid = generate_grid(24, get_profile(name), seed=seed)
     branches = _pair_branches(grid, hv, lv)
@@ -68,13 +74,14 @@ def test_m5_transformer_fraction_is_applied(fraction, selected):
     assert len(branches) == 2 * selected
 
 
-@pytest.mark.parametrize(("radial_overall", "selected", "pair_count", "equipment_count"), [
-    (False, 8, 16, 48),
-    (True, 4, 4, 4),
-])
-def test_hv_buses_are_distinct_from_transformer_counts(
-    radial_overall, selected, pair_count, equipment_count
-):
+@pytest.mark.parametrize(
+    ("radial_overall", "selected", "pair_count", "equipment_count"),
+    [
+        (False, 8, 16, 48),
+        (True, 4, 4, 4),
+    ],
+)
+def test_hv_buses_are_distinct_from_transformer_counts(radial_overall, selected, pair_count, equipment_count):
     profile = GridProfile(
         voltage_levels=[
             VoltageLevelConfig(110, bus_fraction=0.8),

@@ -1,4 +1,4 @@
-﻿from dataclasses import replace
+from dataclasses import replace
 
 import pytest
 
@@ -6,7 +6,10 @@ from conftest import make_bus
 from GridGenerator import OperatingScenario
 from GridGenerator import contingencies
 from GridGenerator.contingencies import (
-    InadmissibleBaseCaseError, UnsupportedContingencyGridError, catalog_contingencies, study_contingencies,
+    InadmissibleBaseCaseError,
+    UnsupportedContingencyGridError,
+    catalog_contingencies,
+    study_contingencies,
 )
 from GridGenerator.line_catalog import OVERHEAD_110_KV
 from GridGenerator.model import BusType, Grid, Line
@@ -21,15 +24,21 @@ def _radial_case():
     passport = OVERHEAD_110_KV[0]
     branches = [
         Line(
-            start, stop, passport.r0_ohm_per_km * 10, passport.x0_ohm_per_km * 10,
-            0, passport.b0_siemens_per_km * 10, 1, circuit_id=index,
-            passport=passport, length_km=10,
+            start,
+            stop,
+            passport.r0_ohm_per_km * 10,
+            passport.x0_ohm_per_km * 10,
+            0,
+            passport.b0_siemens_per_km * 10,
+            1,
+            circuit_id=index,
+            passport=passport,
+            length_km=10,
         )
         for index, (start, stop) in enumerate(((source, midpoint), (midpoint, end)), 1)
     ]
-    scenario = OperatingScenario(source.id, (0., 1.1), (-1., 1.), 1., 0.)
-    return Grid([source, midpoint, end], branches, operating_scenario=scenario,
-                contingency_protection=frozenset())
+    scenario = OperatingScenario(source.id, (0.0, 1.1), (-1.0, 1.0), 1.0, 0.0)
+    return Grid([source, midpoint, end], branches, operating_scenario=scenario, contingency_protection=frozenset())
 
 
 def test_contingency_catalog_rejects_unmarked_grid_and_predicts_distinct_islands():
@@ -78,7 +87,7 @@ def test_contingency_study_retains_structural_loss_on_typed_solver_error(monkeyp
 def test_contingency_study_requires_admissible_nominal_solution():
     pytest.importorskip("pandapower")
     grid = _radial_case()
-    grid.operating_scenario = replace(grid.operating_scenario, external_p_ratio=(0., .5))
+    grid.operating_scenario = replace(grid.operating_scenario, external_p_ratio=(0.0, 0.5))
     with pytest.raises(InadmissibleBaseCaseError) as caught:
         study_contingencies(grid, PowerFlowSettings(contingency=True))
     result = caught.value.result
@@ -100,13 +109,14 @@ def test_streaming_study_converts_once_and_matches_independent_public_solves(mon
 
     monkeypatch.setattr(pandapower_converter, "grid_to_pandapower", count_conversion)
     events = []
-    settings = PowerFlowSettings(load_scale=.8, enforce_q_limits=True)
+    settings = PowerFlowSettings(load_scale=0.8, enforce_q_limits=True)
     study = study_contingencies(grid, settings, on_result=events.append, retain_results=False)
     assert calls == [grid]
     assert study.results == ()
     assert [event.case.key for event in events] == [("circuit", 1), ("circuit", 2)]
 
     for branch, event in zip(grid.line_list, events, strict=True):
+
         def configure(net, mapping):
             mapping.set_line_in_service(net, branch, False)
 
@@ -115,8 +125,10 @@ def test_streaming_study_converts_once_and_matches_independent_public_solves(mon
         assert event.power_flow.mapping is not reference.mapping
         assert event.power_flow.violations == reference.violations
         assert event.power_flow.power_balance == reference.power_balance
-        assert dict(event.voltage_pu) == pytest.approx({
-            reference.mapping.pp_to_bus[index].id: value
-            for index, value in reference.physical_bus_voltages_pu.dropna().items()
-        })
+        assert dict(event.voltage_pu) == pytest.approx(
+            {
+                reference.mapping.pp_to_bus[index].id: value
+                for index, value in reference.physical_bus_voltages_pu.dropna().items()
+            }
+        )
         assert [flow for _, flow in event.branch_flows] == [reference.branch(line) for line in grid.line_list]
