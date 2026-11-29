@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import random
-from typing import List, Optional, Set, Tuple
+from typing import TYPE_CHECKING, List, Optional, Set, Tuple
 
 from GridGenerator.model import BranchKind, Bus, BusType, Line, Route
 
@@ -17,6 +17,10 @@ from GridGenerator.grid_profile import (
     TransformerConfig,
     VoltageLevelConfig,
 )
+
+
+if TYPE_CHECKING:
+    from GridGenerator.transformer_catalog import TransformerPassport
 
 
 def _uniform(bounds: Tuple[float, float], *, rng: random.Random) -> float:
@@ -86,6 +90,17 @@ def create_line_from_edge(
     )
 
 
+def choose_transformer_passport(
+    cfg: TransformerConfig, rng: random.Random,
+) -> TransformerPassport | None:
+    candidates = cfg.transformer_passports
+    if not candidates:
+        return None
+    if len(candidates) == 1:
+        return candidates[0]
+    return rng.choice(candidates)
+
+
 def create_transformer_line(
     hv_bus: Bus,
     lv_bus: Bus,
@@ -99,7 +114,10 @@ def create_transformer_line(
     Коэффициент трансформации ``kt = lv_bus.u_nom / hv_bus.u_nom``;
     например, для 110 → 10 кВ ``kt = 10 / 110``.
     Сопротивления ``r_ohm`` и ``x_ohm`` приведены к стороне начала (ВН).
-    Шунтовые проводимости создаваемого трансформатора равны нулю.
+    Паспортные испытания КЗ переводятся в Омы на базе выбранной шины ВН,
+    сохраняя проценты от номинальной мощности аппарата. Нейтральное
+    отношение напряжений задают номиналы шин сети. Потери холостого хода
+    учитываются шунтом ВН, рассчитанным на той же номинальной базе.
 
     Args:
         hv_bus: Узел высшего напряжения.
@@ -110,8 +128,17 @@ def create_transformer_line(
     Returns:
         Объект :class:`Line` с ``kt != 1``.
     """
-    r = _uniform(tr_cfg.r_ohm, rng=rng)
-    x = _uniform(tr_cfg.x_ohm, rng=rng)
+    passport = choose_transformer_passport(tr_cfg, rng)
+    if passport is None:
+        r = _uniform(tr_cfg.r_ohm, rng=rng)
+        x = _uniform(tr_cfg.x_ohm, rng=rng)
+        g = b = 0.0
+    else:
+        # Перенос паспортного Uk на номинальную базу шины ВН.
+        # Номинальная передача соответствует уровням сети в нейтрали РПН.
+        impedance = passport.pair_impedance_ohm(reference_kv=hv_bus.u_nom)
+        r, x = impedance.real, impedance.imag
+        g, b = passport.shunt_siemens(reference_kv=hv_bus.u_nom)
 
     kt = lv_bus.u_nom / hv_bus.u_nom
 
@@ -120,10 +147,11 @@ def create_transformer_line(
         end_bus=lv_bus,
         r=r,
         x=x,
-        g=0.0,
-        b=0.0,
+        g=g,
+        b=b,
         kt=kt,
         kind=BranchKind.TRANSFORMER,
+        transformer_passport=passport,
     )
 
 

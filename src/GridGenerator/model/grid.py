@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from math import isclose
 from types import MappingProxyType
 import warnings
+from typing import TYPE_CHECKING
 
 import networkx as nx
 from networkx.utils import UnionFind
@@ -12,6 +13,10 @@ from networkx.utils import UnionFind
 from GridGenerator.model.bus import Bus
 from GridGenerator.model.geography import Route, Site
 from GridGenerator.model.line import Line
+from GridGenerator.model.transformer import ThreeWindingTransformer, create_three_winding_transformer
+
+if TYPE_CHECKING:
+    from GridGenerator.transformer_catalog import TransformerPassport
 
 
 type BranchKey = tuple[str, int] | tuple[str, int, int]
@@ -38,7 +43,8 @@ class Grid:
 
     _DERIVED_FIELDS = (
         "_buses_by_id", "_topology", "_branches_by_pair", "_branch_keys", "_route_ends",
-        "_graph_cache", "_route_graph_cache",
+        "_graph_cache", "_route_graph_cache", "_transformer_group_cache",
+        "_star_buses", "_winding_equipment_ids",
     )
 
     def __init__(
@@ -65,6 +71,85 @@ class Grid:
         self._install_structure(bus_list, line_list)
 
     @property
+    def transformer_groups(self) -> Mapping[int, ThreeWindingTransformer]:
+        """Полные трёхобмоточные аппараты по номеру оборудования."""
+        if self._transformer_group_cache is None:
+            self._collect_transformer_groups()
+        return MappingProxyType(self._transformer_group_cache)
+
+    def _collect_transformer_groups(self) -> None:
+        grouped: dict[int, list[Line]] = {}
+        for line in self._line_list:
+            if line.winding_group_id is not None:
+                grouped.setdefault(line.winding_group_id, []).append(line)
+        for line in self._line_list:
+            if line.equipment_id in grouped and line.winding_group_id != line.equipment_id:
+                raise ValueError(f"Equipment ID {line.equipment_id} is shared by another branch")
+        groups = {}
+        for group_id, lines in grouped.items():
+            branches = tuple(sorted(lines, key=lambda line: line.winding_index))
+            if [line.winding_index for line in branches] != [0, 1, 2]:
+                raise ValueError(f"Incomplete three-winding transformer {group_id}")
+            first = branches[0]
+            star = first.end_bus
+            terminals = tuple(line.start_bus for line in branches)
+            if (
+                first.site_id is None or star in terminals or len(set(terminals)) != 3
+                or star.site_id != first.site_id or set(self._topology[star].connected) != set(branches)
+                or any(
+                    line.end_bus is not star or line.start_bus.site_id != first.site_id
+                    or line.site_id != first.site_id or line.transformer_passport != first.transformer_passport
+                    for line in branches
+                )
+            ):
+                raise ValueError(f"Inconsistent three-winding transformer {group_id}")
+            groups[group_id] = ThreeWindingTransformer(
+                group_id, first.site_id, first.transformer_passport, star, terminals, branches,
+            )
+        self._transformer_group_cache = groups
+
+    def add_three_winding_transformer(
+        self, high: Bus, medium: Bus, low: Bus, passport: TransformerPassport, *,
+        equipment_id: int | None = None,
+    ) -> ThreeWindingTransformer:
+        """Добавляет аппарат между тремя шинами одной площадки."""
+        if any(bus not in self._topology for bus in (high, medium, low)):
+            raise ValueError("Three-winding terminals must belong to the grid")
+        existing_ids = {line.equipment_id for line in self._line_list if line.equipment_id is not None}
+        if equipment_id is None:
+            equipment_id = max(existing_ids, default=0) + 1
+        elif not isinstance(equipment_id, int) or isinstance(equipment_id, bool) or equipment_id <= 0:
+            raise ValueError("Transformer equipment ID must be a positive integer")
+        if equipment_id in existing_ids:
+            raise ValueError(f"Duplicate transformer equipment ID {equipment_id}")
+        group = create_three_winding_transformer(
+            high, medium, low, passport,
+            star_bus_id=max(self._buses_by_id, default=0) + 1, equipment_id=equipment_id,
+        )
+        groups = dict(self.transformer_groups)
+        self._register_bus(group.star_bus)
+        for line in group.branches:
+            self._register_line(line)
+        self._invalidate_views()
+        groups[equipment_id] = group
+        self._transformer_group_cache = groups
+        return group
+
+    def without_equipment(self, equipment_id: int) -> Grid:
+        """Копирует топологию без указанных аппарата и его внутренней звезды."""
+        removed = {line for line in self._line_list if line.is_transformer and line.equipment_id == equipment_id}
+        if not removed:
+            raise ValueError(f"Unknown transformer equipment ID {equipment_id}")
+        group = self.transformer_groups.get(equipment_id)
+        buses = self._bus_list
+        if group is not None:
+            if any(line not in removed for line in self._topology[group.star_bus].connected):
+                raise ValueError(f"Unexpected connections to transformer star bus {group.star_bus.id}")
+            buses = [bus for bus in buses if bus is not group.star_bus]
+        remaining = [line for line in self._line_list if line not in removed]
+        return Grid(buses, remaining, sites=self._sites.values(), routes=self._routes.values())
+
+    @property
     def sites(self) -> Mapping[int, Site]:
         """Физические площадки по идентификатору."""
         return MappingProxyType(self._sites)
@@ -82,11 +167,15 @@ class Grid:
         self._branches_by_pair: dict[_BusPair, dict[BranchKey, Line]] = {}
         self._branch_keys: dict[Line, BranchKey] = {}
         self._route_ends: dict[int, frozenset[_RouteNode]] = {}
+        self._star_buses: set[Bus] = set()
+        self._winding_equipment_ids: set[int] = set()
         self._invalidate_views()
         for bus in buses:
             self._register_bus(bus)
         for line in lines:
             self._register_line(line)
+        if self._winding_equipment_ids:
+            self._collect_transformer_groups()
 
     def __getstate__(self):
         # Графы и индексы производны. Контуры подклассов могут содержать
@@ -115,6 +204,7 @@ class Grid:
         self._graph_cache: nx.MultiGraph | None = None
         self._route_graph_cache: nx.MultiGraph | None = None
         self._cycle_cache: tuple[Cycle, ...] | None = None
+        self._transformer_group_cache: dict[int, ThreeWindingTransformer] | None = None
 
     @property
     def bus_list(self) -> list[Bus]:
@@ -234,6 +324,9 @@ class Grid:
         if end is not start:
             self._topology[end].connected.append(line)
         self._topology[end].end.append(line)
+        if line.winding_group_id is not None:
+            self._star_buses.add(end)
+            self._winding_equipment_ids.add(line.winding_group_id)
 
     def _new_branch_key(self, line: Line, existing: dict[BranchKey, Line]) -> BranchKey:
         ordinal = len(self._line_list) + 1

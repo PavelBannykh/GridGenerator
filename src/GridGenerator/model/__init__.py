@@ -8,6 +8,7 @@ from GridGenerator.model.enum_set import BusType
 from GridGenerator.model.geography import Route, Site, SiteRole
 from GridGenerator.model.grid import BusConnections, Cycle, Grid
 from GridGenerator.model.line import BranchKind, Line, LinePassport
+from GridGenerator.model.transformer import ThreeWindingTransformer, create_three_winding_transformer
 
 # Совместимость путей импорта и сохранённых объектов. Отдельные
 # файлы с разным регистром не могут сосуществовать на Windows.
@@ -17,4 +18,4 @@ sys.modules[f"{__name__}.Grid"] = grid
 sys.modules[f"{__name__}.InterfaceSet"] = interface_set
 sys.modules[f"{__name__}.Line"] = line
 
-__all__ = ["BranchKind", "Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line", "LinePassport", "Route", "Site", "SiteRole"]
+__all__ = ["BranchKind", "Bus", "BusType", "BusConnections", "Cycle", "Grid", "Line", "LinePassport", "Route", "Site", "SiteRole", "ThreeWindingTransformer", "create_three_winding_transformer"]

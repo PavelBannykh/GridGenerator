@@ -35,7 +35,13 @@ from GridGenerator.grid_profile import (
     TransformerConfig,
     VoltageLevelConfig,
 )
-from GridGenerator.model import BranchKind, LinePassport, Route, Site, SiteRole
+from GridGenerator.model import (
+    BranchKind, LinePassport, Route, Site, SiteRole, ThreeWindingTransformer,
+    create_three_winding_transformer,
+)
+from GridGenerator.transformer_catalog import (
+    ShortCircuitTest, TransformerPassport, transformer_passport_for,
+)
 from GridGenerator.profiles import (
     PROFILE_CATALOG,
     get_profile,
@@ -60,6 +66,11 @@ __all__ = [
     "TransformerConfig",
     "BranchKind",
     "LinePassport",
+    "ShortCircuitTest",
+    "TransformerPassport",
+    "ThreeWindingTransformer",
+    "create_three_winding_transformer",
+    "transformer_passport_for",
     "Route",
     "Site",
     "SiteRole",

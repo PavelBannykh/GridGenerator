@@ -12,11 +12,15 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 import math
 from numbers import Real
-from typing import List, Sequence, Tuple
+from typing import TYPE_CHECKING, List, Sequence, Tuple
 
 import networkx as nx
 
 from GridGenerator.model.line import LinePassport
+from GridGenerator.model.transformer import winding_voltages_match
+
+if TYPE_CHECKING:
+    from GridGenerator.transformer_catalog import TransformerPassport
 
 MIN_BUSES_PER_LEVEL = 2
 _UNSPECIFIED = object()
@@ -190,6 +194,10 @@ class TransformerConfig:
         site_count: Точное число площадок пары уровней. В обычном режиме
             одна шина НН может делить площадку с несколькими выбранными
             шинами ВН. В радиальном режиме площадка имеет одну шину ВН.
+        transformer_passports: Паспорта аппаратов для заданных напряжений.
+            Пустой список оставляет прежние диапазоны сопротивлений.
+        third_kv: Напряжение НН полной трёхобмоточной модели. При задании
+            поле to_kv относится к СН, а bus_count — к внешним шинам.
         units_per_site: Точное число трансформаторов на каждой площадке
             этой пары уровней. На площадке нужен минимум один аппарат
             на каждую выбранную шину ВН.
@@ -214,11 +222,16 @@ class TransformerConfig:
     fraction: float = 1.0
     site_count: int | None = field(default=None, kw_only=True)
     units_per_site: int | None = field(default=None, kw_only=True)
+    transformer_passports: tuple[TransformerPassport, ...] = field(default=(), kw_only=True)
+    third_kv: float | None = field(default=None, kw_only=True)
 
     def __setstate__(self, state) -> None:
         # В сериализованной конфигурации до пункта 13 площадок не было.
         _, values = state
-        values = {"site_count": None, "units_per_site": None, **values}
+        values = {
+            "site_count": None, "units_per_site": None,
+            "transformer_passports": (), "third_kv": None, **values,
+        }
         for name, value in values.items():
             setattr(self, name, value)
 
@@ -444,6 +457,7 @@ class GridProfile:
             level_graph = nx.DiGraph()
             level_graph.add_nodes_from(voltages)
             pairs_are_valid = True
+            declared_pairs = set()
             for index, transformer in enumerate(transformers):
                 path = f"transformers[{index}]"
                 if not isinstance(transformer, TransformerConfig):
@@ -451,7 +465,9 @@ class GridProfile:
                     pairs_are_valid = False
                     continue
                 endpoints_are_valid = True
-                for field_name in ("from_kv", "to_kv"):
+                has_third = transformer.third_kv is not None
+                terminal_fields = ("from_kv", "to_kv", "third_kv") if has_third else ("from_kv", "to_kv")
+                for field_name in terminal_fields:
                     voltage = getattr(transformer, field_name)
                     reason = _number_error(voltage, minimum=0, strict_minimum=True)
                     if reason is None and levels_are_valid and voltage not in voltages:
@@ -468,7 +484,10 @@ class GridProfile:
                             "High-side voltage must be greater than low-side voltage.",
                         )
                         pairs_are_valid = False
-                    elif level_graph.has_edge(high, low):
+                    elif has_third and transformer.third_kv >= low:
+                        add(f"{path}.third_kv", "Third winding voltage must be below middle-side voltage.")
+                        pairs_are_valid = False
+                    elif (high, low) in declared_pairs:
                         add(path, f"Duplicate transformer pair {high:g}/{low:g} kV.")
                         pairs_are_valid = False
                     else:
@@ -479,9 +498,34 @@ class GridProfile:
                                 f"{path}.to_kv",
                                 f"Radial profile requires a single parent for voltage level {low:g} kV.",
                             )
+                        declared_pairs.add((high, low))
                         level_graph.add_edge(high, low)
+                        if has_third:
+                            level_graph.add_edge(high, transformer.third_kv)
                 else:
                     pairs_are_valid = False
+                passport_path = f"{path}.transformer_passports"
+                passports = transformer.transformer_passports
+                if not isinstance(passports, (tuple, list)):
+                    add(passport_path, "Must be a list or tuple of TransformerPassport records.")
+                elif not passports and has_third:
+                    add(passport_path, "A complete three-winding transformer requires a passport.")
+                elif passports:
+                    from GridGenerator.transformer_catalog import TransformerPassport
+
+                    model_kv = tuple(getattr(transformer, name) for name in terminal_fields)
+                    for item, passport in enumerate(passports):
+                        field_path = f"{passport_path}[{item}]"
+                        if not isinstance(passport, TransformerPassport):
+                            add(field_path, "Must be a TransformerPassport.")
+                        elif endpoints_are_valid and not winding_voltages_match(model_kv, passport.nominal_kv):
+                            add(field_path, "Winding voltage classes must match the declared terminals.")
+                if has_third:
+                    if self.radial_overall:
+                        add(f"{path}.third_kv", "Complete three-winding apparatus requires a non-radial profile.")
+                    if transformer.count_per_node != 1:
+                        add(f"{path}.count_per_node", "A complete transformer connects one bus per winding.")
+
                 add(f"{path}.r_ohm", _range_error(
                     transformer.r_ohm, minimum=0, strict_minimum=True
                 ))
@@ -506,6 +550,8 @@ class GridProfile:
                     if endpoints_are_valid and not fraction_error and bus_counts:
                         hv_count = bus_counts[transformer.from_kv]
                         lv_count = bus_counts[transformer.to_kv]
+                        if has_third:
+                            lv_count = min(lv_count, bus_counts[transformer.third_kv])
                         selected, sites = transformer._physical_counts(
                             hv_count, lv_count, self.radial_overall
                         )

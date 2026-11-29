@@ -14,7 +14,9 @@ from typing import Dict, Iterable, List, Optional
 from networkx.utils import UnionFind
 
 from GridGenerator.geography import place_sites, plan_route
-from GridGenerator.model import Bus, BusType, Grid, Line, Route, Site, SiteRole
+from GridGenerator.model import (
+    Bus, BusType, Grid, Line, Route, Site, SiteRole, create_three_winding_transformer,
+)
 
 from GridGenerator.grid_profile import (
     GridProfile,
@@ -26,6 +28,7 @@ from GridGenerator.grid_profile import (
 from GridGenerator.parameters import (
     assign_generation,
     assign_loads,
+    choose_transformer_passport,
     create_line_from_edge,
     create_transformer_line,
 )
@@ -34,6 +37,9 @@ from GridGenerator.topology import (
     connect_voltage_levels,
     plan_radial_feeders,
 )
+
+
+type _TransformerConnection = tuple[Bus, Bus, Bus | None, int]
 
 
 def _create_buses_for_level(
@@ -139,7 +145,7 @@ def _plan_physical_sites(
     level_buses: Dict[float, List[Bus]],
     transformers: List[TransformerConfig],
     rng: random.Random,
-) -> dict[tuple[float, float], list[tuple[Bus, Bus, int]]]:
+) -> dict[tuple[float, float], list[_TransformerConnection]]:
     """Согласует площадки разных пар уровней до выбора конкретных шин.
 
     Метки площадок образуют общий порядок. Пара с меньшим числом
@@ -149,11 +155,13 @@ def _plan_physical_sites(
     plans = []
     site_counts = Counter()
     for index, cfg in enumerate(transformers):
-        selected, sites = cfg._physical_counts(
-            len(level_buses[cfg.from_kv]), len(level_buses[cfg.to_kv]), radial=False
-        )
+        terminal_levels = (cfg.from_kv, cfg.to_kv)
+        if cfg.third_kv is not None:
+            terminal_levels += (cfg.third_kv,)
+        lv_count = min(len(level_buses[voltage]) for voltage in terminal_levels[1:])
+        selected, sites = cfg._physical_counts(len(level_buses[cfg.from_kv]), lv_count, radial=False)
         plans.append((index, cfg, selected, sites))
-        for voltage in (cfg.from_kv, cfg.to_kv):
+        for voltage in terminal_levels:
             site_counts[voltage] = max(site_counts[voltage], sites)
 
     capacities = {voltage: [1] * size for voltage, size in site_counts.items()}
@@ -206,14 +214,21 @@ def _plan_physical_sites(
             )
             selected_at_site[site] += 1
 
-        edges = []
-        for hv_group, lv_group, hv_count in zip(high, low, selected_at_site, strict=True):
+        third = members[cfg.third_kv][:sites] if cfg.third_kv is not None else [None] * sites
+        edges: list[_TransformerConnection] = []
+        for hv_group, lv_group, third_group, hv_count in zip(high, low, third, selected_at_site, strict=True):
             if cfg._uses_physical_sites:
                 units = cfg.units_per_site or hv_count
                 per_bus, remainder = divmod(units, hv_count)
                 edges.extend(
-                    (hv_bus, lv_group[0], per_bus + (index < remainder))
+                    (hv_bus, lv_group[0], third_group[0] if third_group else None,
+                     per_bus + (index < remainder))
                     for index, hv_bus in enumerate(hv_group[:hv_count])
+                )
+            elif third_group is not None:
+                edges.extend(
+                    (hv_bus, lv_group[0], third_group[0], cfg.parallel_count)
+                    for hv_bus in hv_group[:hv_count]
                 )
             else:
                 available = lv_group.copy()
@@ -222,21 +237,24 @@ def _plan_physical_sites(
                         available = lv_group.copy()
                     targets = available[:cfg.count_per_node]
                     del available[:len(targets)]
-                    edges.extend((hv_bus, lv_bus, cfg.parallel_count) for lv_bus in targets)
+                    edges.extend((hv_bus, lv_bus, None, cfg.parallel_count) for lv_bus in targets)
         connections[cfg.from_kv, cfg.to_kv] = edges
     return connections
 
 
 def _assign_transformer_sites(
     buses: List[Bus],
-    transformer_plans: list[tuple[TransformerConfig, list[tuple[Bus, Bus, int]]]],
+    transformer_plans: list[tuple[TransformerConfig, list[_TransformerConnection]]],
     profile: GridProfile,
 ) -> set[int]:
     """Связывает концы будущих аппаратов до размещения площадок."""
     sites = UnionFind(buses)
     for _, connections in transformer_plans:
-        for high, low, _ in connections:
-            sites.union(high, low)
+        for high, low, third, _ in connections:
+            if third is None:
+                sites.union(high, low)
+            else:
+                sites.union(high, low, third)
     for group in sites.to_sets():
         site_id = min(bus.id for bus in group)
         for bus in group:
@@ -245,7 +263,7 @@ def _assign_transformer_sites(
     transformer_sites = set()
     equipment_by_pair = defaultdict(Counter)
     for cfg, connections in transformer_plans:
-        for high, _, units in connections:
+        for high, _, _, units in connections:
             transformer_sites.add(high.site_id)
             equipment_by_pair[cfg.from_kv, cfg.to_kv][high.site_id] += units
 
@@ -255,8 +273,11 @@ def _assign_transformer_sites(
         if not cfg._uses_physical_sites:
             continue
         actual = equipment_by_pair[cfg.from_kv, cfg.to_kv]
+        lv_count = counts_by_voltage[cfg.to_kv]
+        if cfg.third_kv is not None:
+            lv_count = min(lv_count, counts_by_voltage[cfg.third_kv])
         _, expected_sites = cfg._physical_counts(
-            counts_by_voltage[cfg.from_kv], counts_by_voltage[cfg.to_kv], profile.radial_overall
+            counts_by_voltage[cfg.from_kv], lv_count, profile.radial_overall
         )
         path = f"transformers[{index}]"
         if len(actual) != expected_sites:
@@ -291,7 +312,8 @@ def generate_grid(
     прокладывает физические трассы и рассчитывает параметры цепей.
 
     Args:
-        bus_count: Общее число узлов сети (>= 2 на уровень).
+        bus_count: Число внешних шин сети (>= 2 на уровень).
+            Полный трёхобмоточный аппарат добавляет внутреннюю шину звезды.
         profile: Профиль параметров сети (:class:`GridProfile`).
         seed: Зерно для генератора случайных чисел
             (``None`` — недетерминированная генерация).
@@ -352,14 +374,16 @@ def generate_grid(
     feeder_groups = {}
     planned_connections = {}
     transformer_plans = []
-    if not profile.radial_overall and any(cfg._uses_physical_sites for cfg in profile.transformers):
+    if not profile.radial_overall and any(
+        cfg._uses_physical_sites or cfg.third_kv is not None for cfg in profile.transformers
+    ):
         planned_connections = _plan_physical_sites(level_buses, profile.transformers, rng)
     for cfg in sorted(profile.transformers, key=lambda cfg: (cfg.from_kv, cfg.to_kv), reverse=True):
         hv, lv = cfg.from_kv, cfg.to_kv
         if profile.radial_overall:
             feeders = plan_radial_feeders(level_buses[hv], level_buses[lv], cfg.fraction, rng=rng)
             feeder_groups[lv] = [(root, group) for _, root, group in feeders]
-            connections = [(start, root, cfg.units_per_site or 1) for start, root, _ in feeders]
+            connections = [(start, root, None, cfg.units_per_site or 1) for start, root, _ in feeders]
         elif planned_connections:
             connections = planned_connections[hv, lv]
         else:
@@ -370,7 +394,7 @@ def generate_grid(
                 count_per_node=cfg.count_per_node,
                 rng=rng,
             )
-            connections = [(start, end, cfg.parallel_count) for start, end in pairs]
+            connections = [(start, end, None, cfg.parallel_count) for start, end in pairs]
         transformer_plans.append((cfg, connections))
 
     transformer_sites = _assign_transformer_sites(all_buses, transformer_plans, profile)
@@ -413,11 +437,22 @@ def generate_grid(
 
     equipment_ids = count(1)
     for cfg, connections in transformer_plans:
-        for start, end, unit_count in connections:
+        for start, end, third, unit_count in connections:
             for _ in range(unit_count):
-                line = create_transformer_line(start, end, cfg, rng=rng)
-                line.equipment_id = next(equipment_ids)
-                line.site_id = start.site_id
-                all_lines.append(line)
+                equipment_id = next(equipment_ids)
+                if third is None:
+                    line = create_transformer_line(start, end, cfg, rng=rng)
+                    line.equipment_id = equipment_id
+                    line.site_id = start.site_id
+                    all_lines.append(line)
+                else:
+                    passport = choose_transformer_passport(cfg, rng)
+                    assert passport is not None
+                    group = create_three_winding_transformer(
+                        start, end, third, passport,
+                        star_bus_id=len(all_buses) + 1, equipment_id=equipment_id,
+                    )
+                    all_buses.append(group.star_bus)
+                    all_lines.extend(group.branches)
 
     return Grid(all_buses, all_lines, sites=sites.values(), routes=routes.values())

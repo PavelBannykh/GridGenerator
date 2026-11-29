@@ -31,6 +31,7 @@ from GridGenerator.line_catalog import (
     OVERHEAD_750_KV,
 )
 from GridGenerator.model import LinePassport
+from GridGenerator.transformer_catalog import transformer_passport_for
 
 
 class _LineParameters(TypedDict):
@@ -59,6 +60,20 @@ _TRANSMISSION_GEN_Q_LIMITS_PU = (-0.4, 0.6)
 _OVERHEAD_110_KV = _line_parameters(OVERHEAD_110_KV)
 _OVERHEAD_220_KV = _line_parameters(OVERHEAD_220_KV)
 _OVERHEAD_500_KV = _line_parameters(OVERHEAD_500_KV)
+
+
+def _catalogue_transformer(
+    from_kv: float, to_kv: float, *, fraction: float = 1.0, parallel_count: int = 1,
+    distribution: str | None = None,
+) -> TransformerConfig:
+    passport = transformer_passport_for(from_kv, to_kv, distribution=distribution)
+    assert passport is not None
+    impedance = passport.pair_impedance_ohm(reference_kv=from_kv)
+    return TransformerConfig(
+        from_kv, to_kv, r_ohm=(impedance.real, impedance.real),
+        x_ohm=(impedance.imag, impedance.imag), fraction=fraction,
+        parallel_count=parallel_count, transformer_passports=(passport,),
+    )
 
 
 # ======================================================================
@@ -104,11 +119,9 @@ def profile_m1_110kv_urban_ring() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=220,
                 to_kv=110,
-                r_ohm=(1.4, 4.38),
-                x_ohm=(34.7, 86.7),
                 parallel_count=2,
             ),
         ],
@@ -154,11 +167,9 @@ def profile_m2_220_110_regional() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=220,
                 to_kv=110,
-                r_ohm=(0.87, 4.38),
-                x_ohm=(22.0, 86.7),
                 parallel_count=2,
                 fraction=0.8,
             ),
@@ -208,11 +219,9 @@ def profile_m3_500_220_backbone() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=500,
                 to_kv=220,
-                r_ohm=(0.55, 2.65),
-                x_ohm=(40.0, 143.0),
                 parallel_count=2,
             ),
         ],
@@ -276,18 +285,14 @@ def profile_m4_750_intersystem() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=750,
                 to_kv=500,
-                r_ohm=(0.55, 2.65),
-                x_ohm=(40.0, 143.0),
                 parallel_count=2,
             ),
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=500,
                 to_kv=330,
-                r_ohm=(0.60, 2.78),
-                x_ohm=(34.7, 106.0),
                 parallel_count=2,
                 fraction=0.7,
             ),
@@ -334,11 +339,9 @@ def profile_m5_220_long_radial() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=220,
                 to_kv=110,
-                r_ohm=(1.4, 4.38),
-                x_ohm=(34.7, 86.7),
                 parallel_count=2,
                 fraction=0.5,
             ),
@@ -390,12 +393,10 @@ def profile_a_urban_10kv() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=10,
                 to_kv=0.4,
-                # ТМ-250…1000/10
-                r_ohm=(1.22, 5.92),
-                x_ohm=(5.36, 17.0),
+                distribution="A",
                 fraction=0.8,
             ),
         ],
@@ -442,12 +443,10 @@ def profile_b_rural_10kv() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=10,
                 to_kv=0.4,
-                # КТП 25…250/10
-                r_ohm=(5.92, 96.0),
-                x_ohm=(17.0, 152.3),
+                distribution="B",
                 fraction=0.7,
             ),
         ],
@@ -495,12 +494,10 @@ def profile_c_mixed_10kv() -> GridProfile:
             ),
         ],
         transformers=[
-            TransformerConfig(
+            _catalogue_transformer(
                 from_kv=10,
                 to_kv=0.4,
-                # ТМ-100…630/10
-                r_ohm=(1.91, 19.7),
-                x_ohm=(8.73, 40.7),
+                distribution="C",
                 fraction=0.75,
             ),
         ],

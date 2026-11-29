@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from GridGenerator.model.bus import Bus
+    from GridGenerator.transformer_catalog import TransformerPassport
 
 
 def _is_finite_real(value: object) -> bool:
@@ -87,11 +88,15 @@ class Line:
         site_id: Площадка трансформатора, общая для обоих его концов.
         length_km: Физическая длина цепи в километрах, если известна.
         passport: Паспорт цепи, если известен.
+        transformer_passport: Паспорт аппарата, включая испытания КЗ.
+        winding_group_id: Идентификатор полного трёхобмоточного аппарата.
+        winding_index: Номер обмотки в паспорте (ВН, СН, НН).
     """
 
     __slots__ = (
         "start_bus", "end_bus", "r", "x", "g", "b", "kt",
-        "kind", "circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport", "__dict__",
+        "kind", "circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport",
+        "transformer_passport", "winding_group_id", "winding_index", "__dict__",
     )
 
     def __init__(
@@ -104,6 +109,9 @@ class Line:
         site_id: int | None = None,
         length_km: float | None = None,
         passport: LinePassport | None = None,
+        transformer_passport: TransformerPassport | None = None,
+        winding_group_id: int | None = None,
+        winding_index: int | None = None,
     ) -> None:
         self.start_bus = start_bus
         self.end_bus = end_bus
@@ -123,6 +131,18 @@ class Line:
             raise ValueError("A line passport must be a LinePassport for an ordinary branch")
         self.length_km = length_km
         self.passport = passport
+        if transformer_passport is not None and not self.is_transformer:
+            raise ValueError("A transformer passport requires a transformer branch")
+        if winding_group_id is not None or winding_index is not None:
+            if (
+                transformer_passport is None or len(transformer_passport.nominal_kv) != 3
+                or winding_group_id is None or winding_group_id != equipment_id
+                or type(winding_index) is not int or winding_index not in (0, 1, 2)
+            ):
+                raise ValueError("A winding branch requires a three-winding passport, group and index")
+        self.transformer_passport = transformer_passport
+        self.winding_group_id = winding_group_id
+        self.winding_index = winding_index
 
     @staticmethod
     def _kind_from_ratio(kt: float) -> BranchKind:
@@ -135,7 +155,10 @@ class Line:
         values = dict(state) if isinstance(state, dict) else {**(state[0] or {}), **state[1]}
         if "kind" not in values:
             values["kind"] = self._kind_from_ratio(values["kt"])
-        for name in ("circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport"):
+        for name in (
+            "circuit_id", "route_id", "equipment_id", "site_id", "length_km", "passport",
+            "transformer_passport", "winding_group_id", "winding_index",
+        ):
             values.setdefault(name, None)
         for name, value in values.items():
             setattr(self, name, value)
@@ -154,6 +177,14 @@ class Line:
     def ampacity_ka(self) -> float | None:
         """Допустимый ток фазы одной цепи, кА."""
         return self.passport.ampacity_ka if self.passport is not None else None
+
+    @property
+    def rated_mva(self) -> float | None:
+        """Номинал обмотки или двухобмоточного аппарата в МВА."""
+        if self.transformer_passport is None:
+            return None
+        ratings = self.transformer_passport.rated_mva
+        return min(ratings) if self.winding_index is None else ratings[self.winding_index]
 
     @property
     def square_z(self) ->float:
