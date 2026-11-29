@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 import pandapower as pp
 
-from GridGenerator.line_equivalents import line_pi_parameters
+from GridGenerator.line_equivalents import line_sections_km
 from GridGenerator.model import Bus, BusType, Grid, Line
 
 if TYPE_CHECKING:
@@ -33,7 +33,9 @@ class ConversionMap:
     """Indices linking the original objects to pandapower tables.
 
     ``line_to_pp`` contains indices in ``net.trafo`` for branches with
-    ``is_transformer`` and in ``net.line`` for ordinary lines. Parallel
+    ``is_transformer`` and in ``net.line`` for ordinary lines. For a split
+    circuit it points to the first section. ``line_to_pp_sections`` lists
+    every ordinary section in the original branch orientation. Parallel
     branches each retain their own row. Original branch orientation is
     preserved in the model objects, even if pandapower orders a transformer
     from HV to LV.
@@ -47,6 +49,17 @@ class ConversionMap:
     reactor_to_pp: dict[int, int] = field(default_factory=dict)
     capacitor_to_pp: dict[int, int] = field(default_factory=dict)
     tap_changer_to_pp: dict[int, tuple[int, ...]] = field(default_factory=dict)
+    line_to_pp_sections: dict[Line, tuple[int, ...]] = field(default_factory=dict)
+    pp_line_to_line: dict[int, Line] = field(default_factory=dict)
+    section_bus_indices: set[int] = field(default_factory=set)
+
+    def set_line_in_service(self, net: pp.pandapowerNet, line: Line, in_service: bool) -> None:
+        """Switch an ordinary circuit and its dedicated intermediate buses."""
+        sections = self.line_to_pp_sections[line]
+        net.line.loc[list(sections), "in_service"] = in_service
+        if len(sections) > 1:
+            internal_buses = net.line.loc[list(sections[1:]), "from_bus"]
+            net.bus.loc[internal_buses, "in_service"] = in_service
 
     def transformer_branches(self, equipment_id: int) -> tuple[Line, ...]:
         """Return all source branches of one apparatus."""
@@ -76,7 +89,10 @@ def grid_to_pandapower(
     Ordinary lines use their physical length when available. Dividing branch
     totals by this length preserves their electrical parameters in
     pandapower's per-kilometre line data. Geometry-free models use a 1 km
-    electrical equivalent. Each circuit has its own row and rated current.
+    electrical equivalent. Long circuits that exceed the nominal pi error
+    limits use nominal 100 km sections and one final remainder if needed.
+    Every section uses the physical circuit's per-kilometre parameters and
+    rated current. Intermediate buses exist only in the converted network.
 
     Args:
         grid: Source electrical grid, before any per-unit conversion.
@@ -191,23 +207,52 @@ def grid_to_pandapower(
                 length_km = route.length_km if route is not None else 1.0
             if not math.isfinite(length_km) or length_km <= 0:
                 raise ValueError("Line length must be finite and positive")
-            max_i_ka = line.ampacity_ka
-            series_ohm, shunt_siemens = line_pi_parameters(line)
-            index = pp.create_line_from_parameters(
-                net, from_bus=start, to_bus=end, length_km=length_km,
-                r_ohm_per_km=series_ohm.real / length_km,
-                x_ohm_per_km=series_ohm.imag / length_km,
-                c_nf_per_km=shunt_siemens.imag * 1e9 / (2 * math.pi * f_hz * length_km),
-                g_us_per_km=shunt_siemens.real * 1e6 / length_km,
-                max_i_ka=max_i_ka if max_i_ka is not None else math.nan,
-                name=f"Line {line.start_bus.id}-{line.end_bus.id}",
-            )
+            index = _create_line_sections(net, mapping, line, start, end, length_km, f_hz)
         mapping.line_to_pp[line] = index
 
     for equipment_id, group in grid.transformer_groups.items():
         mapping._transformers[equipment_id].star_bus = mapping.bus_to_pp[group.star_bus]
 
     return net, mapping
+
+
+def _create_line_sections(
+    net: pp.pandapowerNet, mapping: ConversionMap, line: Line, start: int, end: int,
+    length_km: float, f_hz: float,
+) -> int:
+    lengths = line_sections_km(line, length_km)
+    base_name = f"Line {line.start_bus.id}-{line.end_bus.id}"
+    identifiers = {}
+    if line.circuit_id is not None:
+        identifiers["circuit_id"] = line.circuit_id
+    if line.route_id is not None:
+        identifiers["route_id"] = line.route_id
+    per_km = dict(
+        r_ohm_per_km=line.r / length_km, x_ohm_per_km=line.x / length_km,
+        c_nf_per_km=-line.b * 1e9 / (2 * math.pi * f_hz * length_km),
+        g_us_per_km=line.g * 1e6 / length_km,
+        max_i_ka=line.ampacity_ka if line.ampacity_ka is not None else math.nan,
+    )
+    sections = []
+    segment_start = start
+    for segment, length in enumerate(lengths, start=1):
+        segment_end, name = end, base_name
+        metadata = identifiers
+        if len(lengths) > 1:
+            name = f"{base_name} section {segment}/{len(lengths)}"
+            metadata = dict(identifiers, section_index=segment, section_count=len(lengths))
+            if segment < len(lengths):
+                segment_end = pp.create_bus(net, vn_kv=line.start_bus.u_nom, name=f"{name} end")
+                mapping.section_bus_indices.add(segment_end)
+        index = pp.create_line_from_parameters(
+            net, from_bus=segment_start, to_bus=segment_end, length_km=length,
+            name=name, **per_km, **metadata,
+        )
+        sections.append(index)
+        mapping.pp_line_to_line[index] = line
+        segment_start = segment_end
+    mapping.line_to_pp_sections[line] = tuple(sections)
+    return sections[0]
 
 
 def _create_shunt(

@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
 OPEN_END_VOLTAGE_TOLERANCE_PU = 0.01
 TERMINAL_POWER_TOLERANCE = 0.01
+SECTION_LENGTH_KM = 100.
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,7 +55,7 @@ def _terminal_power(
 
 
 def compare_pi(
-    series_ohm: complex, shunt_siemens: complex, voltage_kv: float, ampacity_ka: float,
+    series_ohm: complex, shunt_siemens: complex, voltage_kv: float, ampacity_ka: float | None,
 ) -> PiComparison:
     """Check open-circuit voltage and terminal P/Q at common phasors.
 
@@ -65,7 +66,7 @@ def compare_pi(
     exact_z, exact_y = distributed_pi(series_ohm, shunt_siemens)
     open_exact = 1 / (1 + exact_z * exact_y / 2)
     open_nominal = 1 / (1 + series_ohm * shunt_siemens / 2)
-    thermal_mva = math.sqrt(3) * voltage_kv * ampacity_ka
+    thermal_mva = math.sqrt(3) * voltage_kv * ampacity_ka if ampacity_ka is not None else math.inf
     p_start = q_start = p_end = q_end = 0.
     for end_pu in (open_exact, cmath.rect(.98, math.radians(-5)), cmath.rect(.98, math.radians(5))):
         phasors = (voltage_kv, voltage_kv * end_pu)
@@ -90,25 +91,24 @@ def passport_pi(
 
 
 def line_pi_parameters(line: Line) -> tuple[complex, complex]:
-    """Select the effective AC pi without altering physical data or manual parameters."""
-    series, shunt = complex(line.r, line.x), complex(line.g, -line.b)
-    passport, length_km = line.passport, line.length_km
+    """Return the nominal totals before any subdivision in the converter."""
+    return complex(line.r, line.x), complex(line.g, -line.b)
+
+
+def line_sections_km(line: Line, length_km: float) -> tuple[float, ...]:
+    """Split an out-of-tolerance physical circuit into nominal 100 km pi sections."""
+    if length_km <= SECTION_LENGTH_KM:
+        return (length_km,)
+    series, shunt = line_pi_parameters(line)
     if (
-        passport is None or length_km is None
-        or passport.construction not in ("overhead", "overhead bundled phase")
-        or line.start_bus.u_nom < 220
-        or line.start_bus.u_nom != line.end_bus.u_nom
-        or series.imag < 0 or shunt.real < 0 or shunt.imag < 0
+        line.is_transformer or line.start_bus.u_nom != line.end_bus.u_nom
+        or not series or not shunt or not (cmath.isfinite(series) and cmath.isfinite(shunt))
+        or series.real < 0 or series.imag < 0 or shunt.real < 0 or shunt.imag < 0
     ):
-        return series, shunt
+        return (length_km,)
 
-    passport_z, passport_y = passport_pi(passport, length_km, line.g / length_km)
-    if not cmath.isclose(series, passport_z, rel_tol=1e-9) or not math.isclose(
-        shunt.imag, passport_y.imag, rel_tol=1e-9,
-    ):
-        return series, shunt
-
-    comparison = compare_pi(passport_z, passport_y, line.start_bus.u_nom, passport.ampacity_ka)
+    comparison = compare_pi(series, shunt, line.start_bus.u_nom, line.ampacity_ka)
     if comparison.nominal_applicable:
-        return series, shunt
-    return distributed_pi(passport_z, passport_y)
+        return (length_km,)
+    full_sections, remainder = divmod(length_km, SECTION_LENGTH_KM)
+    return (SECTION_LENGTH_KM,) * int(full_sections) + ((remainder,) if remainder else ())
