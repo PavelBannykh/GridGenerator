@@ -15,7 +15,7 @@ from typing import Dict, Iterable, List, Optional
 import networkx as nx
 from networkx.utils import UnionFind
 
-from GridGenerator.geography import place_sites, plan_route
+from GridGenerator.geography import place_sites, plan_route, space_m3_gateways
 from GridGenerator.model import (
     Bus, BusType, Grid, Line, Route, RouteRole, Site, SiteRole, create_three_winding_transformer,
 )
@@ -441,9 +441,21 @@ def generate_grid(
         assign_generation(district_lv, cfg, exclude_ids={slack.id}, rng=rng)
 
     transformer_sites = _assign_transformer_sites(all_buses, transformer_plans, profile)
+    gateway_sites = None
+    reach_factors = None
+    if profile.architecture == GridArchitecture.M3_INTERREGIONAL_RING:
+        gateway_sites = {bus.site_id for bus in level_buses[500]}
+        reach_factors = {
+            bus.site_id: 1.0 if bus.site_id in gateway_sites else 2.07 for bus in all_buses
+        }
     sites = place_sites(
         level_buses, level_cfg_map, feeder_groups, transformer_sites, profile.radial_overall, rng,
+        reach_factors=reach_factors,
     )
+    if gateway_sites is not None:
+        space_m3_gateways(
+            sites, gateway_sites, level_cfg_map[500].line_length_km[0], level_cfg_map[220].line_length_km[1],
+        )
 
     # Пары шин выбираются на основе расположения площадок.
     planned_edges = {}

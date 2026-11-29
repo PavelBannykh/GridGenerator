@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 import math
 import random
 from typing import TYPE_CHECKING
@@ -20,6 +21,8 @@ def place_sites(
     transformer_sites: set[int],
     radial: bool,
     rng: random.Random,
+    *,
+    reach_factors: dict[int, float] | None = None,
 ) -> dict[int, Site]:
     """Размещает центры нагрузки, источники и вводы в километрах."""
     roles = defaultdict(set)
@@ -47,6 +50,8 @@ def place_sites(
                     continue
                 site_roles = roles[site_id] or {SiteRole.TRANSIT}
                 reach = radial_reach if radial else extents[site_id]
+                if reach_factors is not None:
+                    reach *= reach_factors[site_id]
                 if SiteRole.SOURCE in site_roles:
                     distance = reach * rng.uniform(0.62, 1.0)
                 elif SiteRole.LOAD in site_roles:
@@ -60,6 +65,34 @@ def place_sites(
                     frozenset(site_roles),
                 )
     return sites
+
+
+def space_m3_gateways(
+    sites: dict[int, Site],
+    gateway_ids: set[int],
+    backbone_min_km: float,
+    district_max_km: float,
+) -> None:
+    """Distribute joint 500/220 kV stations around the served district."""
+    def bearing(site: Site) -> float:
+        return math.atan2(site.y_km, site.x_km)
+
+    gateways = sorted((sites[site_id] for site_id in gateway_ids), key=bearing)
+    count = len(gateways)
+    interval = math.tau / count
+    phase = bearing(gateways[0])
+    # Derive the radius from the intended adjacent separation rather than
+    # lengthening routes between accidentally coincident gateway sites.
+    corridor_fraction = .92 + .014 * min(5, max(0, count - 6))
+    radius = min(.72 * district_max_km, corridor_fraction * backbone_min_km / (2 * math.sin(interval / 2)))
+    reference_radius = .43 * district_max_km
+    for offset, site in enumerate(gateways):
+        bearing_offset = (bearing(site) - phase) / interval
+        angular_jitter = min(.10, max(-.10, .035 * (bearing_offset - offset)))
+        angle = phase + (offset + angular_jitter) * interval
+        relative_distance = min(1., math.hypot(site.x_km, site.y_km) / reference_radius)
+        distance = radius * (.90 + .20 * relative_distance)
+        sites[site.site_id] = replace(site, x_km=distance * math.cos(angle), y_km=distance * math.sin(angle))
 
 
 def plan_route(
