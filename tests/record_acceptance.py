@@ -225,7 +225,10 @@ def main():
         for size in sizes:
             screens = [row for seed in seeds if (row := load("screen", (profile, size, seed))) is not None]
             contingency = [row for seed in seeds if (row := load("n1", (profile, size, seed))) is not None]
-            summary["series"].append(dict(profile=profile, bus_count=size, **summarize_group(screens, contingency)))
+            reused = {phase: Counter(row["reused_from"]["source"]["commit"] for row in records if "reused_from" in row)
+                      for phase, records in (("screen", screens), ("n1", contingency))}
+            summary["series"].append(dict(profile=profile, bus_count=size, reused=reused,
+                                          **summarize_group(screens, contingency)))
             if args.raw:
                 raw.append(dict(profile=profile, bus_count=size, screens=screens, contingencies=contingency))
     summary["complete"] = len(summary["series"]) == 18 and all(
