@@ -133,19 +133,19 @@ def read_rg2(path):
 def test_native_rg2_preserves_node_and_branch_parameters(tmp_path, monkeypatch):
     slack = Bus(10, 110, BusType.VD, 0, 0, 0, 0, 0, 0, 112, 0, 0)
     pv = Bus(20, 110, BusType.PV, 7, 3, 30, 2, -10, 20, 113, 0, 0)
-    limited = Bus(30, 10, BusType.PVMIN, 8, 4, 5, -3, -3, 7, 10.5, 2e-6, -3e-6)
+    fixed_min = Bus(30, 10, BusType.PQ, 8, 4, 5, -3, -3, 7, 10.5, 2e-6, -3e-6)
     max_id = 2**31 - 1
     pq = Bus(max_id, 10, BusType.PQ, 2.25, 1.75, 0, 0, 0, 0, 10, 0, 0)
-    limited_max = Bus(50, 10, BusType.PVMAX, 3, 1, 5, 7, -3, 7, 10.5, 0, 0)
+    fixed_max = Bus(50, 10, BusType.PQ, 3, 1, 5, 7, -3, 7, 10.5, 0, 0)
     grid = Grid(
-        [slack, pv, limited, pq, limited_max],
+        [slack, pv, fixed_min, pq, fixed_max],
         [
             Line(slack, pv, 1, 2, 4e-6, -5e-6, 1),
             Line(pv, slack, 3, 4, 0, 0, 1),
-            Line(pv, limited, 5, 6, 2e-6, 3e-6, 10 / 110),
-            Line(limited, pv, 7, 8, 1e-6, -2e-6, 11),
-            Line(limited, pq, 1.25, 3.75, 0, 0, 1),
-            Line(limited_max, pq, 3, 8, 0, 0, 1),
+            Line(pv, fixed_min, 5, 6, 2e-6, 3e-6, 10 / 110),
+            Line(fixed_min, pv, 7, 8, 1e-6, -2e-6, 11),
+            Line(fixed_min, pq, 1.25, 3.75, 0, 0, 1),
+            Line(fixed_max, pq, 3, 8, 0, 0, 1),
         ],
     )
     destination = tmp_path / "Схема.RG2"
@@ -195,7 +195,7 @@ def test_native_rg2_preserves_node_and_branch_parameters(tmp_path, monkeypatch):
     ]
     assert [row["tip"] for row in tables["vetv"]] == [0, 0, 1, 1, 0, 0]
     assert all(row["sta"] == 0 for name in ("node", "vetv") for row in tables[name])
-    assert limited.v_inst == 10.5
+    assert fixed_min.v_inst == 10.5
     assert list(tmp_path.iterdir()) == [destination]
 
 
