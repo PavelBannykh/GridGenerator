@@ -29,19 +29,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m pip install "ruff>=0.15,<0.16" "mypy>=1.19,<2" "types-networkx>=3.5"
-      - name: Check lint
-        run: python -m ruff check .
-      - name: Check formatting
-        run: python -m ruff format --check .
-      - name: Check library types and launcher
-        run: python -m mypy src run_gui.py
       - uses: actions/download-artifact@v4
         with:
           name: gridgenerator-distributions
           path: dist
 
-      - name: Test the installed wheel with coverage
+      - name: Install the built wheel in a fresh environment
         run: |
           $wheels = @(Get-ChildItem dist\*.whl)
           if ($wheels.Count -ne 1) { throw 'Expected one built wheel.' }
@@ -54,8 +47,21 @@ jobs:
           $python = Join-Path $testRoot '.venv\Scripts\python.exe'
           & $python -m pip install "$($wheel.FullName)[gui,dev]"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "GRIDGENERATOR_TEST_ROOT=$testRoot" >> $env:GITHUB_ENV
+          "GRIDGENERATOR_TEST_PYTHON=$python" >> $env:GITHUB_ENV
+
+      - name: Check lint
+        run: '& $env:GRIDGENERATOR_TEST_PYTHON -m ruff check .'
+      - name: Check formatting
+        run: '& $env:GRIDGENERATOR_TEST_PYTHON -m ruff format --check .'
+      - name: Check library types and launcher
+        run: '& $env:GRIDGENERATOR_TEST_PYTHON -m mypy src run_gui.py'
+
+      - name: Test the installed wheel with coverage
+        run: |
+          $python = $env:GRIDGENERATOR_TEST_PYTHON
           Remove-Item Env:PYTHONPATH -ErrorAction SilentlyContinue
-          Set-Location $testRoot
+          Set-Location $env:GRIDGENERATOR_TEST_ROOT
           & $python -I -c "from pathlib import Path; import GridGenerator, GridVisualization, sys; assert all(Path(mod.__file__).resolve().is_relative_to(Path(sys.prefix).resolve()) for mod in (GridGenerator, GridVisualization))"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $python -m pytest -q --cov=GridGenerator --cov=GridVisualization --cov=run_gui --cov-report=term-missing --junitxml="$env:GITHUB_WORKSPACE\pytest-results.xml"
