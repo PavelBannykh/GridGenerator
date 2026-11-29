@@ -4,11 +4,13 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
+import gzip
 import json
 from math import fsum
 from pathlib import Path
 import platform
 import subprocess
+from tempfile import NamedTemporaryFile
 
 import numpy as np
 import pandapower as pp
@@ -25,6 +27,21 @@ from GridGenerator.transformer_catalog import THREE_WINDING_220_110_11
 from conftest import make_bus
 from record_baseline import ROOT, write_json
 from record_reactive_acceptance import thermal_extents
+
+
+def write_report(path, data):
+    if path.suffix != ".gz":
+        write_json(path, data)
+        return
+    plain = (json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n").encode("utf-8")
+    compressed = gzip.compress(plain, mtime=0)
+    with NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        target = Path(stream.name)
+        stream.write(compressed)
+    try:
+        target.replace(path)
+    finally:
+        target.unlink(missing_ok=True)
 
 
 def record_flow(result, voltages):
@@ -142,7 +159,7 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--case", action="append", nargs=3, metavar=("PROFILE", "BUSES", "SEED"),
                         help="Run only specified cases. Repeat for several networks.")
-    parser.add_argument("--output", type=Path, default=ROOT / "tests" / "baselines" / "contingency_acceptance_22.json")
+    parser.add_argument("--output", type=Path, default=ROOT / "tests" / "baselines" / "contingency_acceptance_22.json.gz")
     parser.add_argument("--reference-load", type=Path, metavar="POINT_21_JSON",
                         help="Use each matching nominal case's absolute requested load in MW")
     args = parser.parse_args()
@@ -178,7 +195,7 @@ def main():
         scenario=asdict(manual_grid.operating_scenario),
         **record_study(manual_grid, PowerFlowSettings(enforce_q_limits=True)),
     )
-    write_json(args.output, report)
+    write_report(args.output, report)
 
 
 if __name__ == "__main__":
