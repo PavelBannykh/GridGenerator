@@ -139,16 +139,22 @@ assert "PYTHONPATH" not in os.environ
 assert Path(GridGenerator.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
 assert Path(gui.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
 assert "matplotlib" not in sys.modules
+assert all(importlib.util.find_spec(name) is None for name in ("Model", "PyGridAnalysis"))
 distribution = metadata.distribution("GridGenerator")
 origin = json.loads(distribution.read_text("direct_url.json") or "{}")
 assert not origin.get("dir_info", {}).get("editable", False)
 versions = {"GridGenerator": metadata.version("GridGenerator"), "networkx": metadata.version("networkx")}
 mode = sys.argv[1]
 names = ("matplotlib", "openpyxl", "pandapower", "scipy")
+grid = generate_grid(24, get_profile("simple_110"), seed=42)
+assert len(grid.bus_list) == 24 and len(grid.line_list) > 0
+from GridGenerator.rg2_export import export_grid_to_rg2
+rg2 = export_grid_to_rg2(grid, "grid.rg2")
+assert rg2.stat().st_size > 0
+smoke = {"buses": len(grid.bus_list), "branches": len(grid.line_list), "rg2_bytes": rg2.stat().st_size}
 if mode == "base":
     assert all(importlib.util.find_spec(name) is None for name in names)
     from GridVisualization import draw_grid, show_grid
-    grid = generate_grid(4, get_profile("simple_110"), seed=42)
     for visualizer in (draw_grid, show_grid):
         try:
             visualizer(grid)
@@ -161,9 +167,22 @@ else:
     import openpyxl
     import pandapower
     import scipy
+    from GridGenerator.pandapower_export import export_grid_pandapower
+    from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
+    from GridGenerator.xlsx_export import export_grid_xlsx
+    result = solve_power_flow(grid, PowerFlowSettings(enforce_q_limits=True))
+    assert result.net.converged and result.admissible
+    network = pandapower.from_json(export_grid_pandapower(grid, "grid.json"))
+    assert len(network.bus) == len(grid.bus_list) and len(network.line) == len(grid.line_list)
+    workbook = openpyxl.load_workbook(export_grid_xlsx(grid, "grid.xlsx"), read_only=True)
+    try:
+        assert [sheet.max_row for sheet in workbook.worksheets] == [len(grid.bus_list) + 1, len(grid.line_list) + 1]
+    finally:
+        workbook.close()
+    smoke.update(converged=True, admissible=result.admissible, json_buses=len(network.bus), xlsx_sheets=2)
     versions.update((name, metadata.version(name)) for name in names)
 print(json.dumps({"interpreter": sys.executable, "gui_module": gui.__file__,
-                  "versions": versions, "distribution_origin": origin}))
+                  "versions": versions, "distribution_origin": origin, "smoke": smoke}))
 """
 
 
@@ -237,10 +256,11 @@ def main():
         cwd=cwd,
         env=clean_environment(cwd),
         capture_output=True,
-        check=True,
+        timeout=90,
         text=True,
         encoding="utf-8",
     )
+    assert probe.returncode == 0, (probe.returncode, probe.stderr)
     report = json.loads(probe.stdout)
     desktop = Desktop()
     module = (str(python), "-m", "GridVisualization.gui")
