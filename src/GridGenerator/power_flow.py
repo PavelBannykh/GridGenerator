@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     import pandapower as pp
     from GridGenerator.dispatch import DispatchResult
     from GridGenerator.pandapower_converter import ConversionMap
+    from GridGenerator.reactive_control import ReactiveControlResult
 
 
 class PowerFlowError(RuntimeError):
@@ -58,6 +59,7 @@ class PowerFlowSettings:
     contingency: bool = False
     load_scale: float | None = None
     generation_scale: float | None = None
+    reactive_control: bool = True
 
     def __post_init__(self):
         if not math.isfinite(self.power_scale) or self.power_scale <= 0:
@@ -105,6 +107,7 @@ class PowerFlowResult:
     violations: tuple[OperatingViolation, ...] = ()
     power_balance: PowerBalance | None = None
     dispatch: DispatchResult | None = None
+    reactive: ReactiveControlResult | None = None
 
     @property
     def converged(self) -> bool:
@@ -237,20 +240,32 @@ def solve_power_flow(
         if not candidate.converged:
             raise PowerFlowNonConvergenceError(settings.max_iterations, _solver_iterations(candidate))
 
-    dispatch = None
-    if grid.operating_scenario is None:
-        run_ac(net)
-    else:
+    def solve_candidate(candidate):
+        if grid.operating_scenario is None:
+            run_ac(candidate)
+            return candidate, None
         from GridGenerator.dispatch import solve_dispatch
 
-        net, dispatch = solve_dispatch(
-            net, mapping, grid.operating_scenario, run_ac,
+        return solve_dispatch(
+            candidate, mapping, grid.operating_scenario, run_ac,
             generation_scale=settings.generation_multiplier,
             dispatch_enabled=settings.dispatch_enabled,
             nonconvergence_error=PowerFlowNonConvergenceError,
         )
+
+    reactive = None
+    if grid.reactive_plan is not None and grid.operating_scenario is not None and settings.reactive_control:
+        from GridGenerator.reactive_control import solve_with_reactive_controls
+
+        net, dispatch, reactive = solve_with_reactive_controls(net, mapping, grid, settings, solve_candidate)
+    else:
+        net, dispatch = solve_candidate(net)
+        if grid.reactive_plan is not None:
+            from GridGenerator.reactive_control import read_reactive_controls
+
+            reactive = read_reactive_controls(net, mapping, attempts=1)
     energized = set(net.bus.index[net.bus.in_service]) - unsupplied_buses(net)
     _validate_solved_tables(net, energized, mapping)
-    result = PowerFlowResult(net, mapping, settings, dispatch=dispatch)
+    result = PowerFlowResult(net, mapping, settings, dispatch=dispatch, reactive=reactive)
     balance, violations = check_operating_point(grid, result, energized)
     return replace(result, power_balance=balance, violations=violations)

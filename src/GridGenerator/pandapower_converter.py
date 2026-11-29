@@ -158,7 +158,10 @@ def grid_to_pandapower(
             tap_side = tap.side if tap is not None else None
             if tap is not None and line.winding_group_id is not None:
                 # Star-equivalent windings are ordered from their terminal to the star.
-                if line.winding_index != (0 if tap.side == "hv" else 2):
+                winding = tap.winding_index
+                if winding is None:
+                    winding = 0 if tap.side == "hv" else 2
+                if line.winding_index != winding:
                     tap = None
                 else:
                     tap_side = "hv" if line.start_bus.u_nom >= line.end_bus.u_nom else "lv"
