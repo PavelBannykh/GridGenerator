@@ -537,8 +537,10 @@ def generate_grid(
                 regional_backbone == 220 and cfg.voltage_kv == 110 and route.role is RouteRole.LOCAL
                 and any(SiteRole.SUBSTATION in sites[bus.site_id].roles for bus in (start, end))
             )
+            urban_backbone = is_m1 and cfg.voltage_kv == 110 and route.role is RouteRole.BACKBONE
             all_lines.append(create_line_from_edge(
-                start, end, cfg, rng=rng, route=route, min_ampacity_ka=.390 if regional_bypass else None,
+                start, end, cfg, rng=rng, route=route,
+                min_ampacity_ka=.390 if regional_bypass or urban_backbone else None,
             ))
     for index, line in enumerate(all_lines, start=1):
         line.circuit_id = index
@@ -570,7 +572,9 @@ def generate_grid(
         scenario = apply_nominal_scenario(
             profile.operating_scenario, all_buses, all_lines, slack, profile._power_scale,
         )
-        reactive_plan = plan_reactive_devices(all_buses, all_lines, slack, radial_transfer=is_m5)
+        reactive_plan = plan_reactive_devices(
+            all_buses, all_lines, slack, radial_transfer=is_m5, urban_supply=is_m1,
+        )
         boundary_role = SiteRole.SUPPLY if is_m1 else SiteRole.SUPPORT if is_m5 else SiteRole.INTERTIE
         site = sites[slack.site_id]
         sites[slack.site_id] = replace(site, roles=site.roles | {boundary_role, SiteRole.SOURCE})

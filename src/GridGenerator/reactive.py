@@ -101,7 +101,8 @@ _BANK_STEPS_MVAR = {110: 2.5, 220: 5., 330: 10., 500: 15., 750: 22.}
 
 
 def plan_reactive_devices(
-    buses: Sequence[Bus], lines: Sequence[Line], boundary: Bus, *, radial_transfer: bool = False,
+    buses: Sequence[Bus], lines: Sequence[Line], boundary: Bus, *,
+    radial_transfer: bool = False, urban_supply: bool = False,
 ) -> ReactivePlan:
     """Size sectionalized shunts from each circuit's local charging contribution."""
     from GridGenerator.line_equivalents import line_pi_parameters
@@ -149,4 +150,10 @@ def plan_reactive_devices(
         participation = .96 if not radial_transfer or bus is boundary else .67
         nominal = max(0., participation * charge - bus.q_load)
         reactors.append(ReactorBank(bus.id, step, maximum, min(maximum, round(nominal / step))))
+    if urban_supply:
+        # The 220 kV inlet provides sectionalized capacitive reserve when the
+        # urban ring transfers power through a longer path after an outage.
+        available_q = max(15., .12 * sum(bus.p_load for bus in buses))
+        steps = ceil(available_q / 5.)
+        capacitors.append(CapacitorBank(boundary.id, 5., steps, steps))
     return ReactivePlan(tuple(reactors), tuple(taps.values()), tuple(capacitors))
