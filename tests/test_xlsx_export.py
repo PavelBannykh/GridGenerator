@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 openpyxl = pytest.importorskip("openpyxl")
@@ -51,10 +49,10 @@ def test_failed_export_preserves_existing_file_and_removes_temporary_file(tmp_pa
     output = tmp_path / "network.xlsx"
     export_grid_xlsx(grid, output)
     before = output.read_bytes()
-    def fail(self, filename):
-        Path(filename).write_bytes(b"incomplete workbook")
+    def fail(self):
+        self._archive.writestr("partial.xml", b"incomplete workbook")
         raise OSError("Disk full")
-    monkeypatch.setattr(openpyxl.Workbook, "save", fail)
+    monkeypatch.setattr(openpyxl.writer.excel.ExcelWriter, "write_data", fail)
     with pytest.raises(OSError, match="Disk full"):
         export_grid_xlsx(grid, output)
     assert output.read_bytes() == before

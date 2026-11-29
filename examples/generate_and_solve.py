@@ -1,7 +1,8 @@
 """Generate a grid, convert it to pandapower, and solve its AC power flow."""
 
 import argparse
-from GridGenerator import PROFILE_CATALOG, generate_grid, get_profile
+
+from GridGenerator import PROFILE_CATALOG, MissingDependencyError, generate_grid, get_profile
 from GridGenerator.power_flow import PowerFlowError, PowerFlowSettings, solve_power_flow
 
 
@@ -27,7 +28,7 @@ def main() -> None:
 
     try:
         result = solve_power_flow(grid, settings)
-    except PowerFlowError as error:
+    except (MissingDependencyError, PowerFlowError) as error:
         parser.exit(1, f"{error}\n")
     voltages = result.physical_bus_voltages_pu
     print(f"Profile: {args.profile}, seed: {args.seed}")
