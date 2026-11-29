@@ -7,7 +7,7 @@ from conftest import make_bus
 from GridGenerator import Topology, get_profile
 from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import BusType
-from GridGenerator.topology import build_level_topology
+from GridGenerator.topology import build_level_topology, connect_voltage_levels, plan_radial_feeders
 
 
 def level_graph(bus_count, topology, density):
@@ -22,6 +22,33 @@ def level_graph(bus_count, topology, density):
 
 def test_radial_level_is_a_tree():
     assert nx.is_tree(level_graph(20, Topology.RADIAL, 0.0))
+
+
+@pytest.mark.parametrize("num_buses", [0, 1])
+@pytest.mark.parametrize(("topology", "density"), [(Topology.RADIAL, 0.0), (Topology.RING, 0.0), (Topology.MESH, 0.3)])
+def test_empty_or_single_bus_level_has_no_edges(num_buses, topology, density):
+    buses = [make_bus(1, 110.0, BusType.PQ)] if num_buses else []
+    random_source = random.Random(42)
+    state = random_source.getstate()
+    assert build_level_topology(buses, topology, density, rng=random_source) == []
+    assert random_source.getstate() == state
+
+
+def test_build_level_topology_rejects_unknown_kind():
+    buses = [make_bus(number, 110.0, BusType.PQ) for number in (1, 2)]
+    with pytest.raises(ValueError, match="unrecognized"):
+        build_level_topology(buses, "unrecognized", 0.0, rng=random.Random(42))
+
+
+@pytest.mark.parametrize(("has_high", "has_low"), [(False, False), (True, False), (False, True)])
+def test_empty_voltage_level_cannot_supply_a_connection(has_high, has_low):
+    high = [make_bus(1, 110.0, BusType.VD)] if has_high else []
+    low = [make_bus(2, 10.0, BusType.PQ)] if has_low else []
+    random_source = random.Random(42)
+    state = random_source.getstate()
+    assert connect_voltage_levels(high, low, 0.5, 1, rng=random_source) == []
+    assert plan_radial_feeders(high, low, 0.5, rng=random_source) == []
+    assert random_source.getstate() == state
 
 
 @pytest.mark.parametrize("bus_count, density, ties", [(3, 1.0, 1), (20, 0.5, 10), (20, 0.05, 1)])

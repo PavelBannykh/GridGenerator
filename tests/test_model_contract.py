@@ -33,10 +33,10 @@ def test_bus_and_branch_keep_network_parameters():
 
     assert start.s_load == 3 + 4j
     assert start.s_load_abs == 5
-    assert str(start) == repr(start)
+    assert str(start) == repr(start) == "Узел = 1"
     assert line.square_z == 25
     assert line.is_transformer
-    assert str(line) == repr(line)
+    assert str(line) == repr(line) == "Ветвь = 1 - 2"
     assert not hasattr(start, "v_varn")
     assert not hasattr(start, "tg_fi_fix")
     assert not hasattr(line, "i_sq")
@@ -71,6 +71,17 @@ def test_grid_registers_lines_by_endpoint_and_exposes_cycle_orientation():
     assert grid.end_connected_lines(fourth) == [branch]
     with pytest.raises(ValueError, match="Line not found in cycle"):
         cycle.get_sign_by_line(branch)
+
+
+def test_isolated_registered_bus_has_no_incident_or_directed_lines():
+    isolated = make_bus(15, 110.0, BusType.PQ)
+    grid = Grid([isolated], [])
+
+    assert grid.connected_lines(isolated) == []
+    assert grid.start_connected_lines(isolated) == []
+    assert grid.end_connected_lines(isolated) == []
+    assert grid.cycle_list == []
+    assert list(grid.graph.nodes) == [isolated]
 
 
 def test_legacy_shunt_transfer_preserves_branch_placement():
