@@ -11,15 +11,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import TypedDict
 
 from GridGenerator.grid_profile import (
     GridArchitecture,
     GridProfile,
+    ProfileValidationError,
     Topology,
     TransformerConfig,
     VoltageLevelConfig,
+    _number_error,
 )
 from GridGenerator.line_catalog import (
     AERIAL_04_KV,
@@ -603,20 +605,59 @@ PROFILE_CATALOG: dict[str, Callable[[], GridProfile]] = {
 }
 
 
-def get_profile(name: str) -> GridProfile:
+def get_profile(name: str, *, voltage_classes: Iterable[float] | None = None) -> GridProfile:
     """Возвращает предустановленный профиль по имени.
 
     Args:
         name: Ключ профиля (``"M1"``, ``"M2"``, …, ``"A"``,
             ``"B"``, ``"C"``, ``"simple_110"``).
+        voltage_classes: Выбранные классы напряжения в кВ. По умолчанию
+            используются все уровни и исходная архитектура профиля.
 
     Returns:
         Готовый :class:`GridProfile`.
 
     Raises:
         KeyError: Если профиль с таким именем не зарегистрирован.
+        ProfileValidationError: Если выбор пуст или содержит недопустимый
+            для профиля класс напряжения.
     """
     if name not in PROFILE_CATALOG:
         available = ", ".join(sorted(PROFILE_CATALOG.keys()))
         raise KeyError(f"Unknown profile '{name}'. Available: {available}")
-    return PROFILE_CATALOG[name]()
+    profile = PROFILE_CATALOG[name]()
+    if voltage_classes is None:
+        return profile
+
+    available_classes = {level.voltage_kv for level in profile.voltage_levels}
+    selected_classes: set[float] = set()
+    if not isinstance(voltage_classes, Iterable) or isinstance(voltage_classes, (str, bytes)):
+        raise ProfileValidationError([("voltage_classes", "Select voltage classes in kV.")])
+    for voltage in voltage_classes:
+        reason = _number_error(voltage, minimum=0, strict_minimum=True)
+        if reason is not None:
+            raise ProfileValidationError([("voltage_classes", reason)])
+        if voltage not in available_classes:
+            raise ProfileValidationError(
+                [("voltage_classes", f"Voltage class {voltage:g} kV is unavailable for profile {name}.")]
+            )
+        selected_classes.add(voltage)
+    if not selected_classes:
+        raise ProfileValidationError([("voltage_classes", "Select at least one voltage class.")])
+    if selected_classes == available_classes:
+        return profile
+
+    profile.voltage_levels = [level for level in profile.voltage_levels if level.voltage_kv in selected_classes]
+    profile.transformers = [
+        transformer
+        for transformer in profile.transformers
+        if transformer.from_kv in selected_classes
+        and transformer.to_kv in selected_classes
+        and (transformer.third_kv is None or transformer.third_kv in selected_classes)
+    ]
+    if profile.architecture == GridArchitecture.M4_EHV_INTERCONNECT and selected_classes == {750, 330}:
+        profile.transformers.append(_catalogue_transformer(750, 330, parallel_count=2, fraction=0.7))
+    if profile.slack_voltage_kv not in selected_classes:
+        profile.slack_voltage_kv = max(selected_classes)
+    profile.architecture = None
+    return profile

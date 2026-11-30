@@ -2,6 +2,7 @@ import json
 import math
 import random
 from concurrent.futures import ThreadPoolExecutor
+from itertools import combinations, pairwise
 from pathlib import Path
 from threading import Barrier
 
@@ -10,11 +11,20 @@ import pytest
 from conftest import SNAPSHOT_FORMAT, snapshot, snapshot_sha256
 
 from GridGenerator import PROFILE_CATALOG, GridProfile, generate_grid, get_profile, grid_generator
+from GridGenerator.grid_profile import ProfileValidationError
 from GridGenerator.model import Bus, BusType, Grid, Line
 
 BASELINE = json.loads(
     (Path(__file__).parent / "baselines" / "current" / "grid_sha256.json").read_text(encoding="utf-8")
 )
+
+
+def voltage_subsets():
+    for name in sorted(PROFILE_CATALOG):
+        voltages = tuple(level.voltage_kv for level in get_profile(name).voltage_levels)
+        for size in range(1, len(voltages)):
+            for selected in combinations(voltages, size):
+                yield pytest.param(name, selected, id=f"{name}-{'-'.join(map(str, selected))}")
 
 
 @pytest.mark.parametrize("profile_name", sorted(PROFILE_CATALOG))
@@ -46,12 +56,41 @@ def test_profiles_produce_connected_electrical_grids(profile_name):
         assert nx.is_tree(grid.graph)
 
 
+@pytest.mark.parametrize(("profile_name", "selected"), list(voltage_subsets()))
+def test_voltage_subsets_produce_connected_grids(profile_name, selected):
+    original = get_profile(profile_name)
+    profile = get_profile(profile_name, voltage_classes=reversed(selected))
+    grid = generate_grid(24, profile, seed=42)
+
+    assert tuple(level.voltage_kv for level in profile.voltage_levels) == selected
+    assert len(grid.bus_list) == 24
+    assert {bus.u_nom for bus in grid.bus_list} == set(selected)
+    assert nx.is_connected(grid.graph)
+    [slack] = [bus for bus in grid.bus_list if bus.type is BusType.VD]
+    expected_slack = original.slack_voltage_kv if original.slack_voltage_kv in selected else max(selected)
+    assert slack.u_nom == expected_slack
+    transformer_pairs = {(line.start_bus.u_nom, line.end_bus.u_nom) for line in grid.line_list if line.is_transformer}
+    assert transformer_pairs == set(pairwise(selected))
+    assert get_profile(profile_name) == original
+
+
+@pytest.mark.parametrize("selected", [(), (220, 750), (float("nan"),), (True,)])
+def test_invalid_voltage_subset_is_rejected(selected):
+    with pytest.raises(ProfileValidationError) as error:
+        get_profile("M1", voltage_classes=selected)
+    assert "voltage_classes" in dict(error.value.errors)
+
+
 @pytest.mark.parametrize("profile_name", sorted(PROFILE_CATALOG))
 def test_seed_reproduces_control_grid(profile_name):
     assert BASELINE["format"] == SNAPSHOT_FORMAT
     count, seed = BASELINE["bus_count"], BASELINE["seed"]
     first = snapshot(generate_grid(count, get_profile(profile_name), seed=seed))
-    second = snapshot(generate_grid(count, get_profile(profile_name), seed=seed))
+    profile = get_profile(profile_name)
+    voltages = tuple(level.voltage_kv for level in reversed(profile.voltage_levels))
+    selected = get_profile(profile_name, voltage_classes=(*voltages, voltages[0]))
+    assert selected == profile
+    second = snapshot(generate_grid(count, selected, seed=seed))
     assert first == second
     assert snapshot_sha256(first) == BASELINE["sha256"][profile_name], (
         "If this change is intentional, record the reason and update the control snapshot."

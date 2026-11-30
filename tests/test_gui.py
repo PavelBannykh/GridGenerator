@@ -52,7 +52,7 @@ def test_form_validates_parsed_generation_arguments_once(monkeypatch):
 def test_form_reports_invalid_profile_fields_in_russian(monkeypatch):
     profile = get_profile("simple_110")
     profile.voltage_levels[0].line_r0 = (-1, 0.5)
-    monkeypatch.setattr("GridVisualization.gui.get_profile", lambda name: profile)
+    monkeypatch.setattr("GridVisualization.gui.get_profile", lambda name, *, voltage_classes=None: profile)
     with pytest.raises(ValueError, match=r"Проверьте параметры профиля simple_110 .*line_r0"):
         parse_settings("simple_110", "2", "42", "Пружинная")
 
@@ -66,6 +66,44 @@ def test_gui_shows_catalogue_level_topologies(app):
     app._update_profile_info()
     assert "10 кВ — радиальная" in app.profile_info_var.get()
     assert "0.4 кВ — радиальная" in app.profile_info_var.get()
+
+
+def test_voltage_checkboxes_follow_profile_and_generate_selected_classes(app):
+    app.profile_var.set("M4")
+    assert tuple(app.voltage_vars) == (750, 500, 330)
+    app.voltage_vars[500].set(False)
+    assert "Минимум узлов: 4" in app.profile_info_var.get()
+    app.profile_var.set("M4")
+    assert not app.voltage_vars[500].get()
+
+    app.profile_var.set("A")
+    assert all(variable.get() for variable in app.voltage_vars.values())
+    checkboxes = {widget.cget("text"): widget for widget in app.voltage_frame.winfo_children()}
+    assert set(checkboxes) == {"10 кВ", "0.4 кВ"}
+    checkboxes["10 кВ"].invoke()
+    assert "Минимум узлов: 2" in app.profile_info_var.get()
+    app.buses_var.set("2")
+    app.layout_var.set("По окружностям")
+    app.generate_button.invoke()
+    assert all(str(widget["state"]) == "disabled" for widget in checkboxes.values())
+    finish_generation(app)
+
+    assert not app.errors
+    assert app.settings.voltage_classes == (0.4,)
+    assert [bus.u_nom for bus in app.grid_model.bus_list] == [0.4, 0.4]
+    assert str(checkboxes["10 кВ"]["state"]) == "normal"
+
+
+def test_gui_rejects_empty_voltage_selection_before_starting_worker(app, monkeypatch):
+    monkeypatch.setattr("GridVisualization.gui.Thread", lambda **kwargs: pytest.fail("Started a worker"))
+    for variable in app.voltage_vars.values():
+        variable.set(False)
+    app.generate_button.invoke()
+
+    [(_, message)] = app.errors
+    assert "Выберите хотя бы один класс напряжения" in message
+    assert app.grid_model is None
+    assert not app.busy
 
 
 def test_generate_populates_network_and_tables(generated_app):

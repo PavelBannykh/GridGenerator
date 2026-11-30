@@ -41,13 +41,15 @@ from GridVisualization._presentation import (
     source_result_rows,
     violation_rows,
 )
-from GridVisualization._widgets import build_ui, replace_rows
+from GridVisualization._widgets import build_ui, replace_rows, set_voltage_choices
 from GridVisualization.grid_visualizer import LAYOUTS as LAYOUT_REGISTRY
 from GridVisualization.grid_visualizer import compute_layout, draw_grid, network_plot_style
 
 LAYOUTS = {spec.label: name for name, spec in LAYOUT_REGISTRY.items()}
 
 MAX_BUSES = 1000
+NO_VOLTAGE_CLASS = "Выберите хотя бы один класс напряжения."
+UNAVAILABLE_VOLTAGE_CLASSES = "Выбранные классы напряжения недоступны для профиля {}."
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,7 @@ class GenerationSettings:
     bus_count: int
     seed: int
     layout: str
+    voltage_classes: tuple[float, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,12 +97,26 @@ def _save_figure_snapshot(grid: Grid, positions: dict, view: _FigureView, filena
         figure.clear()
 
 
-def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> GenerationSettings:
+def parse_settings(
+    profile_name: str,
+    buses: str,
+    seed: str,
+    layout: str,
+    *,
+    voltage_classes: tuple[float, ...] | None = None,
+) -> GenerationSettings:
     """Проверяет поля формы и профиль до запуска фоновой генерации."""
     errors = []
-    profile = get_profile(profile_name) if profile_name in PROFILE_CATALOG else None
-    if profile is None:
+    profile = None
+    if profile_name not in PROFILE_CATALOG:
         errors.append("Выберите профиль из списка.")
+    elif voltage_classes == ():
+        errors.append(NO_VOLTAGE_CLASS)
+    else:
+        try:
+            profile = get_profile(profile_name, voltage_classes=voltage_classes)
+        except ProfileValidationError:
+            errors.append(UNAVAILABLE_VOLTAGE_CLASSES.format(profile_name))
     try:
         bus_count = int(buses)
     except ValueError:
@@ -137,7 +154,7 @@ def parse_settings(profile_name: str, buses: str, seed: str, layout: str) -> Gen
     if errors:
         raise ValueError("\n".join(errors))
     assert bus_count is not None and parsed_seed is not None
-    return GenerationSettings(profile_name, bus_count, parsed_seed, LAYOUTS[layout])
+    return GenerationSettings(profile_name, bus_count, parsed_seed, LAYOUTS[layout], voltage_classes)
 
 
 class GridGeneratorApp:
@@ -162,6 +179,8 @@ class GridGeneratorApp:
         self.status_var = tk.StringVar(root, value="Выберите параметры и создайте сеть.")
         self.summary_var = tk.StringVar(root, value="Сеть ещё не создана")
         self.profile_info_var = tk.StringVar(root)
+        self.voltage_vars: dict[float, tk.BooleanVar] = {}
+        self._voltage_profile_name: str | None = None
         self.power_scale_var = tk.StringVar(root, value="1.0")
         self.q_limits_var = tk.BooleanVar(root, value=False)
         self.power_flow_summary_var = tk.StringVar(root, value="Создайте сеть, затем нажмите «Рассчитать режим».")
@@ -171,7 +190,8 @@ class GridGeneratorApp:
         root.minsize(940, 650)
         root.protocol("WM_DELETE_WINDOW", self.close)
         build_ui(self, tuple(LAYOUTS))
-        self._update_profile_info()
+        self.profile_var.trace_add("write", self._profile_changed)
+        self._profile_changed()
         for variable in (self.power_scale_var, self.q_limits_var):
             variable.trace_add("write", self._power_flow_settings_changed)
         callback_root = root.nametowidget(".")
@@ -246,8 +266,32 @@ class GridGeneratorApp:
         self.power_flow_result = result
         self.status_var.set(f"{acceptance}. {self.settings.profile_name}, seed {self.settings.seed}.")
 
-    def _update_profile_info(self, _event=None):
-        profile = get_profile(self.profile_var.get())
+    def _profile_changed(self, *_args):
+        name = self.profile_var.get()
+        if name == self._voltage_profile_name:
+            return
+        self._voltage_profile_name = name
+        voltages = (level.voltage_kv for level in get_profile(name).voltage_levels) if name in PROFILE_CATALOG else ()
+        set_voltage_choices(self, voltages)
+        self._update_profile_info()
+
+    def _selected_voltages(self) -> tuple[float, ...]:
+        return tuple(voltage for voltage, variable in self.voltage_vars.items() if variable.get())
+
+    def _update_profile_info(self, *_args):
+        name = self.profile_var.get()
+        if name not in PROFILE_CATALOG:
+            self.profile_info_var.set("")
+            return
+        voltages = self._selected_voltages()
+        if not voltages:
+            self.profile_info_var.set(NO_VOLTAGE_CLASS)
+            return
+        try:
+            profile = get_profile(name, voltage_classes=voltages)
+        except ProfileValidationError:
+            self.profile_info_var.set(UNAVAILABLE_VOLTAGE_CLASSES.format(name))
+            return
         topologies = {Topology.MESH: "ячеистая", Topology.RING: "кольцевая", Topology.RADIAL: "радиальная"}
         lines = [f"{level.voltage_kv:g} кВ — {topologies[level.topology]}" for level in profile.voltage_levels]
         lines.append(f"Минимум узлов: {profile.min_bus_count}")
@@ -276,7 +320,11 @@ class GridGeneratorApp:
             return
         try:
             settings = parse_settings(
-                self.profile_var.get(), self.buses_var.get(), self.seed_var.get(), self.layout_var.get()
+                self.profile_var.get(),
+                self.buses_var.get(),
+                self.seed_var.get(),
+                self.layout_var.get(),
+                voltage_classes=self._selected_voltages(),
             )
         except ValueError as error:
             messagebox.showerror("Проверьте параметры", str(error), parent=self.root)
@@ -291,7 +339,8 @@ class GridGeneratorApp:
     @staticmethod
     def _prepare_grid(settings: GenerationSettings) -> tuple[GenerationSettings, Grid, dict]:
         """Строит модель и позиции для отрисовки без обращения к Tk."""
-        grid = generate_grid(settings.bus_count, get_profile(settings.profile_name), seed=settings.seed)
+        profile = get_profile(settings.profile_name, voltage_classes=settings.voltage_classes)
+        grid = generate_grid(settings.bus_count, profile, seed=settings.seed)
         positions = compute_layout(grid.graph, layout=settings.layout)
         return settings, grid, positions
 

@@ -1,7 +1,7 @@
 """Построение виджетов Tk в потоке окна."""
 
 from collections.abc import Iterable
-from tkinter import ttk
+from tkinter import BooleanVar, ttk
 
 from GridGenerator import PROFILE_CATALOG
 from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, TableValues, gui_headers
@@ -18,6 +18,7 @@ def build_ui(app, layout_labels):
     if "clam" in style.theme_names():
         style.theme_use("clam")
     style.configure("TButton", padding=(10, 7))
+    style.configure("Controls.TButton", padding=(10, 3))
     style.configure("Heading.TLabel", font=HEADING_FONT)
     style.configure("Summary.TLabel", font=SUMMARY_FONT)
     style.configure("Treeview", rowheight=TABLE_ROW_HEIGHT)
@@ -35,7 +36,7 @@ def build_ui(app, layout_labels):
 
 
 def _build_controls(app, body, layout_labels):
-    controls = ttk.LabelFrame(body, text="Параметры генерации", padding=14, width=275)
+    controls = ttk.LabelFrame(body, text="Параметры генерации", padding=(14, 12), width=275)
     controls.pack(side="left", fill="y", padx=(0, 16))
     controls.pack_propagate(False)
 
@@ -46,7 +47,7 @@ def _build_controls(app, body, layout_labels):
         ("Seed", app.seed_var, None),
         ("Расположение узлов", app.layout_var, layout_labels),
     ):
-        ttk.Label(controls, text=label).pack(anchor="w", pady=(6, 3))
+        ttk.Label(controls, text=label).pack(anchor="w", pady=(4, 3))
         if values is not None:
             widget = ttk.Combobox(controls, textvariable=variable, values=values, state="readonly")
         else:
@@ -54,29 +55,38 @@ def _build_controls(app, body, layout_labels):
         widget.pack(fill="x")
         app.input_widgets.append((widget, "readonly" if values is not None else "normal"))
         if variable is app.profile_var:
-            widget.bind("<<ComboboxSelected>>", app._update_profile_info)
+            ttk.Label(controls, text="Классы напряжения").pack(anchor="w", pady=(4, 3))
+            app.voltage_frame = ttk.Frame(controls)
+            app.voltage_frame.pack(fill="x")
         if variable is app.seed_var:
             ttk.Label(controls, text="Пустое поле — новая случайная сеть.", wraplength=240).pack(
                 anchor="w", pady=(4, 0)
             )
 
-    ttk.Label(controls, textvariable=app.profile_info_var, wraplength=240, justify="left").pack(fill="x", pady=8)
-    app.generate_button = ttk.Button(controls, text="Сгенерировать сеть", command=app.generate)
+    ttk.Label(controls, textvariable=app.profile_info_var, wraplength=240, justify="left").pack(fill="x", pady=6)
+    app.generate_button = ttk.Button(
+        controls, text="Сгенерировать сеть", command=app.generate, style="Controls.TButton"
+    )
     app.generate_button.pack(fill="x")
     app.progress = ttk.Progressbar(controls, mode="indeterminate")
-    app.progress.pack(fill="x", pady=10)
-    app.save_button = ttk.Button(controls, text="Сохранить схему…", command=app.save_figure, state="disabled")
+    app.progress.pack(fill="x", pady=7)
+    app.save_button = ttk.Button(
+        controls, text="Сохранить схему…", command=app.save_figure, state="disabled", style="Controls.TButton"
+    )
     app.save_button.pack(fill="x")
     file_exports = ttk.Frame(controls)
     file_exports.pack(fill="x", pady=(6, 0))
     file_exports.columnconfigure((0, 1), weight=1, uniform="file_export")
-    app.export_button = ttk.Button(file_exports, text="Экспорт xlsx", command=app.export_xlsx, state="disabled")
+    app.export_button = ttk.Button(
+        file_exports, text="Экспорт xlsx", command=app.export_xlsx, state="disabled", style="Controls.TButton"
+    )
     app.export_button.grid(row=0, column=0, sticky="ew", padx=(0, 3))
     app.export_rg2_button = ttk.Button(
         file_exports,
         text="Экспорт rg2",
         command=app.export_rg2,
         state="disabled",
+        style="Controls.TButton",
     )
     app.export_rg2_button.grid(row=0, column=1, sticky="ew", padx=(3, 0))
     app.export_pandapower_button = ttk.Button(
@@ -84,8 +94,32 @@ def _build_controls(app, body, layout_labels):
         text="Экспорт pandapower",
         command=app.export_pandapower,
         state="disabled",
+        style="Controls.TButton",
     )
     app.export_pandapower_button.pack(fill="x", pady=(6, 0))
+
+
+def set_voltage_choices(app, voltages: Iterable[float]) -> None:
+    """Показывает классы напряжения текущего профиля и отмечает их флажками."""
+    old_buttons = set(app.voltage_frame.winfo_children())
+    app.input_widgets[:] = [(widget, state) for widget, state in app.input_widgets if widget not in old_buttons]
+    for button in old_buttons:
+        button.destroy()
+    app.voltage_vars.clear()
+
+    for index, voltage in enumerate(voltages):
+        variable = BooleanVar(app.root, value=True)
+        variable.trace_add("write", app._update_profile_info)
+        app.voltage_vars[voltage] = variable
+        button = ttk.Checkbutton(
+            app.voltage_frame,
+            text=f"{voltage:g} кВ",
+            variable=variable,
+            state="disabled" if app.busy else "normal",
+        )
+        row, column = divmod(index, 3)
+        button.grid(row=row, column=column, sticky="w", padx=(0, 8))
+        app.input_widgets.append((button, "normal"))
 
 
 def _build_content(app, body):

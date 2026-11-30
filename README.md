@@ -36,6 +36,9 @@ print(f"Сходимость: {result.converged}, допустимость: {res
 print(f"Напряжения: {voltage.min():.4f}–{voltage.max():.4f} о.е.")
 ```
 
+По умолчанию в сеть входят все классы напряжения профиля. Чтобы сгенерировать M4 только с уровнями 750 и 330 кВ,
+передайте `get_profile("M4", voltage_classes=(750, 330))` в `generate_grid`.
+
 `GridGenerator.model` экспортирует `Grid`, `Bus`, `Line`, `BusType` и `BranchKind`.
 Собственные профили задаются через `GridProfile`, `VoltageLevelConfig` и `TransformerConfig`.
 При ручном создании ветви указывайте `kind=BranchKind.LINE` или `kind=BranchKind.TRANSFORMER`, включая
