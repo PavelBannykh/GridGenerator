@@ -1,12 +1,14 @@
 """Проверка ввода в GUI и его взаимодействия с генератором сети."""
 
+from tkinter import ttk
+
 import openpyxl
 import pandapower as pp
 import pytest
 from conftest import snapshot
 from gui_fixtures import finish_generation
 
-from GridGenerator import get_profile
+from GridGenerator import PROFILE_CATALOG, get_profile
 from GridGenerator._export_file import ExportValidationError
 from GridGenerator.grid_profile import GridProfile
 from GridGenerator.rg2_export import export_grid_to_rg2
@@ -53,7 +55,7 @@ def test_form_reports_invalid_profile_fields_in_russian(monkeypatch):
     profile = get_profile("simple_110")
     profile.voltage_levels[0].line_r0 = (-1, 0.5)
     monkeypatch.setattr("GridVisualization.gui.get_profile", lambda name, *, voltage_classes=None: profile)
-    with pytest.raises(ValueError, match=r"Проверьте параметры профиля simple_110 .*line_r0"):
+    with pytest.raises(ValueError, match=r"Проверьте параметры профиля «Учебная сеть» .*line_r0"):
         parse_settings("simple_110", "2", "42", "Пружинная")
 
 
@@ -69,14 +71,20 @@ def test_gui_shows_catalogue_level_topologies(app):
 
 
 def test_voltage_checkboxes_follow_profile_and_generate_selected_classes(app):
-    app.profile_var.set("M4")
+    selector = next(widget for widget, _ in app.input_widgets if isinstance(widget, ttk.Combobox))
+    labels = selector.cget("values")
+    assert selector.get() == "Городское кольцо (220/110 кВ)"
+    assert len(set(labels)) == len(PROFILE_CATALOG)
+    assert set(labels).isdisjoint(PROFILE_CATALOG)
+    m4 = labels.index("Межсистемная сеть (750/500/330 кВ)")
+    selector.current(m4)
     assert tuple(app.voltage_vars) == (750, 500, 330)
     app.voltage_vars[500].set(False)
     assert "Минимум узлов: 4" in app.profile_info_var.get()
-    app.profile_var.set("M4")
+    selector.current(m4)
     assert not app.voltage_vars[500].get()
 
-    app.profile_var.set("A")
+    selector.current(labels.index("Городская кабельная сеть (10/0,4 кВ)"))
     assert all(variable.get() for variable in app.voltage_vars.values())
     checkboxes = {widget.cget("text"): widget for widget in app.voltage_frame.winfo_children()}
     assert set(checkboxes) == {"10 кВ", "0.4 кВ"}
@@ -89,6 +97,9 @@ def test_voltage_checkboxes_follow_profile_and_generate_selected_classes(app):
     finish_generation(app)
 
     assert not app.errors
+    assert app.settings.profile_name == "A"
+    assert "Городская кабельная сеть" in app.figure.axes[0].get_title()
+    assert "Городская кабельная сеть" in app.status_var.get()
     assert app.settings.voltage_classes == (0.4,)
     assert [bus.u_nom for bus in app.grid_model.bus_list] == [0.4, 0.4]
     assert str(checkboxes["10 кВ"]["state"]) == "normal"

@@ -1,9 +1,9 @@
 """Построение виджетов Tk в потоке окна."""
 
 from collections.abc import Iterable
-from tkinter import BooleanVar, ttk
+from math import ceil
+from tkinter import BooleanVar, font, ttk
 
-from GridGenerator import PROFILE_CATALOG
 from GridGenerator.grid_tables import BRANCH_COLUMNS, BUS_COLUMNS, TableValues, gui_headers
 from GridVisualization.grid_visualizer import TITLE_FONT_SIZE
 
@@ -36,13 +36,12 @@ def build_ui(app, layout_labels):
 
 
 def _build_controls(app, body, layout_labels):
-    controls = ttk.LabelFrame(body, text="Параметры генерации", padding=(14, 12), width=275)
+    controls = ttk.LabelFrame(body, text="Параметры генерации", padding=(14, 12))
     controls.pack(side="left", fill="y", padx=(0, 16))
-    controls.pack_propagate(False)
 
     app.input_widgets = []
     for label, variable, values in (
-        ("Профиль сети", app.profile_var, tuple(PROFILE_CATALOG)),
+        ("Профиль сети", app.profile_var, tuple(app.profile_choices)),
         ("Число узлов", app.buses_var, None),
         ("Seed", app.seed_var, None),
         ("Расположение узлов", app.layout_var, layout_labels),
@@ -55,6 +54,9 @@ def _build_controls(app, body, layout_labels):
         widget.pack(fill="x")
         app.input_widgets.append((widget, "readonly" if values is not None else "normal"))
         if variable is app.profile_var:
+            field_font = font.Font(root=app.root, font=widget.cget("font"))
+            label_width = max(field_font.measure(label) for label in values)
+            widget.configure(width=ceil(label_width / field_font.measure("0")) + 1)
             ttk.Label(controls, text="Классы напряжения").pack(anchor="w", pady=(4, 3))
             app.voltage_frame = ttk.Frame(controls)
             app.voltage_frame.pack(fill="x")

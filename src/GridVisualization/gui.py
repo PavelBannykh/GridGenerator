@@ -38,6 +38,8 @@ from GridVisualization._presentation import (
     bus_result_rows,
     grid_summary,
     power_flow_summary,
+    profile_choice_label,
+    profile_title,
     source_result_rows,
     violation_rows,
 )
@@ -49,7 +51,7 @@ LAYOUTS = {spec.label: name for name, spec in LAYOUT_REGISTRY.items()}
 
 MAX_BUSES = 1000
 NO_VOLTAGE_CLASS = "Выберите хотя бы один класс напряжения."
-UNAVAILABLE_VOLTAGE_CLASSES = "Выбранные классы напряжения недоступны для профиля {}."
+UNAVAILABLE_VOLTAGE_CLASSES = "Выбранные классы напряжения недоступны для профиля «{}»."
 
 
 @dataclass(frozen=True)
@@ -116,7 +118,7 @@ def parse_settings(
         try:
             profile = get_profile(profile_name, voltage_classes=voltage_classes)
         except ProfileValidationError:
-            errors.append(UNAVAILABLE_VOLTAGE_CLASSES.format(profile_name))
+            errors.append(UNAVAILABLE_VOLTAGE_CLASSES.format(profile_title(profile_name)))
     try:
         bus_count = int(buses)
     except ValueError:
@@ -142,14 +144,17 @@ def parse_settings(
             for field, _ in error.errors:
                 if field == "bus_count":
                     errors.append(
-                        f"Для профиля {profile_name} задайте от {profile.min_bus_count} до {MAX_BUSES} узлов."
+                        f"Для профиля «{profile_title(profile_name)}» задайте от {profile.min_bus_count} "
+                        f"до {MAX_BUSES} узлов."
                     )
                 elif field == "seed":
                     errors.append(seed_error)
                 else:
                     profile_fields.append(field)
             if profile_fields:
-                errors.append(f"Проверьте параметры профиля {profile_name} ({', '.join(profile_fields)}).")
+                errors.append(
+                    f"Проверьте параметры профиля «{profile_title(profile_name)}» ({', '.join(profile_fields)})."
+                )
 
     if errors:
         raise ValueError("\n".join(errors))
@@ -172,7 +177,8 @@ class GridGeneratorApp:
         self.results: Queue | None = None
         self._worker: Thread | None = None
         self.poll_id: str | None = None
-        self.profile_var = tk.StringVar(root, value="M1")
+        self.profile_choices = {profile_choice_label(key): key for key in PROFILE_CATALOG}
+        self.profile_var = tk.StringVar(root, value=next(iter(self.profile_choices)))
         self.buses_var = tk.StringVar(root, value="24")
         self.seed_var = tk.StringVar(root, value="42")
         self.layout_var = tk.StringVar(root, value=next(iter(LAYOUTS)))
@@ -180,7 +186,7 @@ class GridGeneratorApp:
         self.summary_var = tk.StringVar(root, value="Сеть ещё не создана")
         self.profile_info_var = tk.StringVar(root)
         self.voltage_vars: dict[float, tk.BooleanVar] = {}
-        self._voltage_profile_name: str | None = None
+        self._profile_key = ""
         self.power_scale_var = tk.StringVar(root, value="1.0")
         self.q_limits_var = tk.BooleanVar(root, value=False)
         self.power_flow_summary_var = tk.StringVar(root, value="Создайте сеть, затем нажмите «Рассчитать режим».")
@@ -264,13 +270,14 @@ class GridGeneratorApp:
         acceptance, summary = power_flow_summary(result, p_loss, q_loss)
         self.power_flow_summary_var.set(summary)
         self.power_flow_result = result
-        self.status_var.set(f"{acceptance}. {self.settings.profile_name}, seed {self.settings.seed}.")
+        self.status_var.set(f"{acceptance}. {profile_title(self.settings.profile_name)}, seed {self.settings.seed}.")
 
     def _profile_changed(self, *_args):
-        name = self.profile_var.get()
-        if name == self._voltage_profile_name:
+        choice = self.profile_var.get()
+        name = self.profile_choices.get(choice, choice)
+        if name == self._profile_key:
             return
-        self._voltage_profile_name = name
+        self._profile_key = name
         voltages = (level.voltage_kv for level in get_profile(name).voltage_levels) if name in PROFILE_CATALOG else ()
         set_voltage_choices(self, voltages)
         self._update_profile_info()
@@ -279,7 +286,7 @@ class GridGeneratorApp:
         return tuple(voltage for voltage, variable in self.voltage_vars.items() if variable.get())
 
     def _update_profile_info(self, *_args):
-        name = self.profile_var.get()
+        name = self._profile_key
         if name not in PROFILE_CATALOG:
             self.profile_info_var.set("")
             return
@@ -290,7 +297,7 @@ class GridGeneratorApp:
         try:
             profile = get_profile(name, voltage_classes=voltages)
         except ProfileValidationError:
-            self.profile_info_var.set(UNAVAILABLE_VOLTAGE_CLASSES.format(name))
+            self.profile_info_var.set(UNAVAILABLE_VOLTAGE_CLASSES.format(profile_title(name)))
             return
         topologies = {Topology.MESH: "ячеистая", Topology.RING: "кольцевая", Topology.RADIAL: "радиальная"}
         lines = [f"{level.voltage_kv:g} кВ — {topologies[level.topology]}" for level in profile.voltage_levels]
@@ -320,7 +327,7 @@ class GridGeneratorApp:
             return
         try:
             settings = parse_settings(
-                self.profile_var.get(),
+                self._profile_key,
                 self.buses_var.get(),
                 self.seed_var.get(),
                 self.layout_var.get(),
@@ -427,11 +434,12 @@ class GridGeneratorApp:
 
         # Пока новая схема не готова, сохраняем прежнюю.
         figure = Figure(figsize=self.figure.get_size_inches(), dpi=self.figure.dpi)
+        title = profile_title(settings.profile_name)
         draw_grid(
             grid,
             ax=figure.add_subplot(111),
             pos=positions,
-            title=f"{settings.profile_name} · {len(grid.bus_list)} узлов · seed {settings.seed}",
+            title=f"{title} · {len(grid.bus_list)} узлов · seed {settings.seed}",
             **network_plot_style(len(grid.bus_list)),
         )
         # Панель связывает навигацию с конкретным рисунком, поэтому меняем их вместе.
@@ -460,8 +468,7 @@ class GridGeneratorApp:
         )
         self.summary_var.set(grid_summary(grid))
         self.status_var.set(
-            f"Сеть {settings.profile_name} создана. Seed: {settings.seed}. "
-            "Для расчёта откройте вкладку «Расчёт режима»."
+            f"Создана сеть по профилю «{title}». Seed: {settings.seed}. Для расчёта откройте вкладку «Расчёт режима»."
         )
         self.notebook.select(self.plot_frame)
 

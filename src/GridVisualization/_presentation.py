@@ -6,12 +6,25 @@ import math
 from collections.abc import Iterable, Iterator
 from typing import TYPE_CHECKING
 
+from GridGenerator import get_profile
 from GridGenerator.grid_tables import TableValues, branch_identity
 
 if TYPE_CHECKING:
     from GridGenerator.model import Grid, Line
     from GridGenerator.power_flow import BranchPowerFlow, PowerFlowResult
     from GridGenerator.power_flow_checks import OperatingViolation
+
+_PROFILE_TITLES = {
+    "M1": "Городское кольцо",
+    "M2": "Региональная сеть",
+    "M3": "Межрегиональная магистраль",
+    "M4": "Межсистемная сеть",
+    "M5": "Длинная радиальная сеть",
+    "A": "Городская кабельная сеть",
+    "B": "Сельская воздушная сеть",
+    "C": "Кабельно-воздушная сеть",
+    "simple_110": "Учебная сеть",
+}
 
 _OPERATING_LABELS = {
     "voltage_limit": "Предел напряжения",
@@ -35,6 +48,17 @@ _OPERATING_ELEMENTS = {
 }
 _OPERATING_UNITS = {"pu": "о.е.", "MW": "МВт", "Mvar": "Мвар", "%": "%"}
 _OPERATING_BOUNDS = {"lower": "≥ ", "upper": "≤ ", "absolute": "± "}
+
+
+def profile_title(key: str) -> str:
+    """Возвращает название профиля для схемы и сообщений в окне."""
+    return _PROFILE_TITLES.get(key, key)
+
+
+def profile_choice_label(key: str) -> str:
+    """Добавляет к названию доступные классы напряжения для выбора профиля."""
+    voltages = "/".join(f"{level.voltage_kv:g}" for level in get_profile(key).voltage_levels)
+    return f"{profile_title(key)} ({voltages.replace('.', ',')} кВ)"
 
 
 def bus_result_rows(result: PowerFlowResult) -> Iterator[TableValues]:
