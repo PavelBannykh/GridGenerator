@@ -24,6 +24,9 @@ py -3.13 -m venv .venv
 
 ## Пример API
 
+[Краткий справочник публичного API для экспериментов и ИИ-агентов](docs/PublicAPI.md)
+описывает профили, единицы измерения, ограничения и воспроизводимость запусков.
+
 ```python
 from GridGenerator import generate_grid, get_profile
 from GridGenerator.power_flow import PowerFlowSettings, solve_power_flow
